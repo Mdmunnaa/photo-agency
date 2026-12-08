@@ -28,7 +28,7 @@ class TrialRequestForm(forms.ModelForm):
     photos = MultipleFileField(
         required=False,
         label="Upload up to 3 photos",
-        help_text="JPG, PNG, TIFF, WebP or PSD, up to 25 MB each.",
+        help_text="",
     )
 
     class Meta:
@@ -59,6 +59,10 @@ class TrialRequestForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["service"].queryset = Service.objects.filter(is_active=True)
         self.fields["service"].empty_label = "Not sure yet"
+        self.fields["photos"].help_text = (
+            f"JPG, PNG, TIFF, WebP or PSD, up to {settings.TRIAL_MAX_FILE_MB} MB each. "
+            "Bigger files? Share a link instead."
+        )
         self.fields["photos"].widget.attrs.update({"accept": ",".join(sorted(ALLOWED_EXTENSIONS))})
         self.order_fields(["name", "email", "company", "website", "service", "volume", "photos", "photos_link", "notes"])
 

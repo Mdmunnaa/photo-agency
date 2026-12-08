@@ -715,7 +715,7 @@ button.layer:hover { background: var(--ws-3); }
 .form-card { background: var(--white); border-radius: var(--radius-l); padding: clamp(24px, 4vw, 44px); }
 .form-label { font-weight: 600; font-size: .9375rem; margin-bottom: 6px; }
 .opt { font-weight: 400; color: var(--muted); }
-.form-card input[type="text"], .form-card input[type="email"], .form-card input[type="url"],
+.form-card input[type="text"], .form-card input[type="email"], .form-card input[type="url"], .form-card input[type="password"],
 .form-card select, .form-card textarea {
   display: block; width: 100%; font: inherit; font-size: 1rem; color: var(--ink);
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-m);

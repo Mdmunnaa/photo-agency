@@ -1,5 +1,12 @@
+import mimetypes
+from pathlib import PurePosixPath
+
 from django.conf import settings
-from django.core.mail import send_mail
+from django.contrib.auth import get_user_model, login
+from django.contrib.auth.forms import UserCreationForm
+from django.core.files.storage import default_storage
+from django.core.mail import EmailMessage
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.generic import TemplateView
@@ -89,18 +96,18 @@ def free_test(request):
             admin_url = request.build_absolute_uri(
                 reverse("admin:studio_trialrequest_change", args=[trial.pk])
             )
-            send_mail(
+            EmailMessage(
                 subject=f"Free test request from {trial.name}",
-                message=(
+                body=(
                     f"Name: {trial.name}\nEmail: {trial.email}\nCompany: {trial.company}\n"
                     f"Website: {trial.website}\nService: {trial.service or 'Not sure'}\n"
                     f"Volume: {trial.get_volume_display()}\nLink: {trial.photos_link}\n"
                     f"Files uploaded: {trial.files.count()}\n\nNotes:\n{trial.notes}\n\nOpen in admin: {admin_url}"
                 ),
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[settings.STUDIO["email"]],
-                fail_silently=True,
-            )
+                to=[settings.STUDIO["email"]],
+                reply_to=[trial.email],
+            ).send(fail_silently=True)
             return redirect("studio:free_test_thanks")
     else:
         form = TrialRequestForm(initial=initial)
@@ -112,17 +119,63 @@ def contact(request):
         form = ContactForm(request.POST)
         if form.is_valid():
             msg = form.save()
-            send_mail(
+            EmailMessage(
                 subject=f"Website message: {msg.subject or 'no subject'}",
-                message=f"From: {msg.name} <{msg.email}>\n\n{msg.message}",
+                body=f"From: {msg.name} <{msg.email}>\n\n{msg.message}",
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[settings.STUDIO["email"]],
-                fail_silently=True,
-            )
+                to=[settings.STUDIO["email"]],
+                reply_to=[msg.email],
+            ).send(fail_silently=True)
             return redirect("studio:contact_thanks")
     else:
         form = ContactForm()
     return render(request, "studio/contact.html", {"form": form})
+
+
+def setup_admin(request, token):
+    """Create the first admin user from the browser. Turns itself off afterwards."""
+    from django.utils.crypto import constant_time_compare
+
+    expected = settings.ADMIN_SETUP_TOKEN or ""
+    User = get_user_model()
+    if len(expected) < 16 or not constant_time_compare(token, expected):
+        raise Http404
+    if User.objects.filter(is_superuser=True).exists():
+        raise Http404
+    form = UserCreationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = form.save(commit=False)
+        user.is_staff = True
+        user.is_superuser = True
+        user.save()
+        login(request, user)
+        return redirect("admin:index")
+    return render(request, "studio/setup_admin.html", {"form": form})
+
+
+PRIVATE_MEDIA_PREFIXES = ("trials/",)
+
+
+def media(request, name):
+    """Serve uploaded files. Customers' test photos are only visible to staff."""
+    path = PurePosixPath(name)
+    if ".." in path.parts or path.is_absolute():
+        raise Http404
+    if name.startswith(PRIVATE_MEDIA_PREFIXES) and not request.user.is_staff:
+        raise Http404
+    if not default_storage.exists(name):
+        raise Http404
+    with default_storage.open(name, "rb") as fh:
+        data = fh.read()
+    content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
+    response = HttpResponse(data, content_type=content_type)
+    response["X-Content-Type-Options"] = "nosniff"
+    if name.startswith(PRIVATE_MEDIA_PREFIXES):
+        response["Content-Disposition"] = f'attachment; filename="{path.name}"'
+        response["Cache-Control"] = "private, no-store"
+    else:
+        response["Cache-Control"] = "public, max-age=86400"
+    return response
 
 
 class Page(TemplateView):

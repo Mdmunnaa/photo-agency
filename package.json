@@ -1,0 +1,14 @@
+{
+	"name": "kromapost",
+	"version": "0.1.0",
+	"private": true,
+	"scripts": {
+		"build": "uv run python manage.py collectstatic --noinput",
+		"dev": "npm run build && uv run pywrangler dev",
+		"migrate:remote": "npx wrangler d1 migrations apply kromapost --remote",
+		"deploy": "npm run build && uv run pywrangler deploy"
+	},
+	"devDependencies": {
+		"wrangler": "^4"
+	}
+}

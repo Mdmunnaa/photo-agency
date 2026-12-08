@@ -9,3 +9,12 @@ db.sqlite3
 .DS_Store
 .idea/
 .vscode/
+# Cloudflare / build output
+/public/
+node_modules/
+python_modules/
+.wrangler/
+.dev.vars
+*.sqlite3
+.venv-workers/
+pylock.toml

@@ -1,0 +1,9 @@
+# For running on a normal server or your computer (Cloudflare uses pyproject.toml).
+Django>=5.2,<5.3
+whitenoise>=6.6
+dj-database-url>=2.1
+requests>=2.31
+tzdata
+gunicorn>=22.0
+# PostgreSQL on a server:
+psycopg[binary]>=3.1

@@ -73,6 +73,32 @@ class SiteTests(TestCase):
         self.assertContains(res, "at most 3 photos")
         self.assertFalse(TrialRequest.objects.exists())
 
+    @override_settings(ADMIN_SETUP_TOKEN="a-long-setup-token-123")
+    def test_setup_admin_once(self):
+        from django.contrib.auth import get_user_model
+
+        url = reverse("setup_admin", args=["a-long-setup-token-123"])
+        self.assertEqual(self.client.get(reverse("setup_admin", args=["wrong-token-xxxxxxxx"])).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        res = self.client.post(url, {"username": "munna", "password1": "Very-long-pass-123", "password2": "Very-long-pass-123"})
+        self.assertRedirects(res, reverse("admin:index"))
+        self.assertTrue(get_user_model().objects.get(username="munna").is_superuser)
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_trial_files_are_private(self):
+        from django.contrib.auth import get_user_model
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+
+        name = default_storage.save("trials/2026/12/secret.jpg", ContentFile(b"img"))
+        public = default_storage.save("work/shoe.jpg", ContentFile(b"img"))
+        self.assertEqual(self.client.get(f"/media/{name}").status_code, 404)
+        self.assertEqual(self.client.get(f"/media/{public}").status_code, 200)
+        staff = get_user_model().objects.create_user("staff", password="x", is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(f"/media/{name}").status_code, 200)
+
     def test_contact_form(self):
         res = self.client.post(reverse("studio:contact"), {
             "name": "Ben", "email": "ben@example.com", "subject": "Monthly plan", "message": "Hi there",

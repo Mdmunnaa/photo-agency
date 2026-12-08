@@ -1,5 +1,11 @@
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.urls import reverse
+
+
+# Plain file fields for images, so the site doesn't need Pillow (keeps the
+# Cloudflare Worker small).
+IMAGE_TYPES = FileExtensionValidator(["jpg", "jpeg", "png", "webp", "gif", "avif"])
 
 
 class Service(models.Model):
@@ -19,7 +25,7 @@ class Service(models.Model):
     deliverables = models.CharField(max_length=200, help_text="File types you send back.")
     turnaround = models.CharField(max_length=80, default="Usually back in 24 hours")
     ideal_for = models.CharField(max_length=200)
-    image = models.ImageField(upload_to="services/", blank=True)
+    image = models.FileField(upload_to="services/", blank=True, validators=[IMAGE_TYPES])
     image_url = models.URLField(blank=True, help_text="Used when no image is uploaded.")
     order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
@@ -54,8 +60,8 @@ class PortfolioItem(models.Model):
 
     title = models.CharField(max_length=120)
     service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="portfolio_items")
-    before_image = models.ImageField(upload_to="work/", blank=True)
-    after_image = models.ImageField(upload_to="work/", blank=True)
+    before_image = models.FileField(upload_to="work/", blank=True, validators=[IMAGE_TYPES])
+    after_image = models.FileField(upload_to="work/", blank=True, validators=[IMAGE_TYPES])
     before_url = models.URLField(blank=True)
     after_url = models.URLField(blank=True)
     raw_look = models.BooleanField(
@@ -126,7 +132,7 @@ class TeamMember(models.Model):
     name = models.CharField(max_length=80, blank=True)
     role = models.CharField(max_length=80)
     bio = models.TextField(blank=True)
-    photo = models.ImageField(upload_to="team/", blank=True)
+    photo = models.FileField(upload_to="team/", blank=True, validators=[IMAGE_TYPES])
     order = models.PositiveIntegerField(default=0)
 
     class Meta:
