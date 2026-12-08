@@ -17,24 +17,29 @@ from .models import FAQ, PortfolioItem, Service, TeamMember, TrialFile
 
 
 def _portfolio():
-    return PortfolioItem.objects.for_display().select_related("service")
+    return PortfolioItem.objects.filter(service__is_active=True).for_display().select_related("service")
 
 
 def home(request):
     items = list(_portfolio())
     hero = next((i for i in items if i.featured), items[0] if items else None)
-    # One pair per service for the before/after lab on the home page.
+    rest = [i for i in items if i is not hero]
+    # One pair per service for the before/after lab, the next few for the grid of sliders.
     lab, seen = [], set()
-    for item in items:
-        if item.service_id not in seen and item is not hero:
+    for item in rest:
+        if item.service_id not in seen:
             lab.append(item)
             seen.add(item.service_id)
+    lab = lab[:6]
+    more = [i for i in rest if i not in lab][:6]
     return render(
         request,
         "studio/home.html",
         {
             "hero_item": hero,
-            "lab_items": lab[:5],
+            "lab_items": lab,
+            "more_items": more,
+            "reel_items": items[:16],
             "services": Service.objects.filter(is_active=True),
             "faqs": FAQ.objects.filter(show_on_home=True)[:5],
         },

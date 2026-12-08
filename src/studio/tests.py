@@ -98,7 +98,7 @@ class SiteTests(TestCase):
         Service.objects.all().delete()
         url = reverse("setup_admin", args=["a-long-setup-token-123"])
         self.assertRedirects(self.client.get(url), reverse("admin:index"), fetch_redirect_response=False)
-        self.assertEqual(Service.objects.count(), 7)
+        self.assertEqual(Service.objects.count(), 6)
         self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_trial_files_are_private(self):

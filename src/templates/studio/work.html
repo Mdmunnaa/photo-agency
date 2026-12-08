@@ -1,26 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Our work: before and after | {{ STUDIO.name }}{% endblock %}
-{% block description %}Before and after examples of our product photo retouching: cutouts, ghost mannequin, jewelry, color, shadows, beauty and real estate.{% endblock %}
+{% block description %}Before and after examples of our product photo retouching: cutouts, ghost mannequin, jewelry, color, shadows and beauty.{% endblock %}
 
 {% block content %}
 {% include "partials/page_hero.html" with title="Before and after" lead="Drag the line across any photo to see what we changed. Tap a photo to open it larger." %}
 
-<section class="sec sec--paper">
+<section class="sec sec--alabaster">
   <div class="container-xl">
-    <nav class="pill-tabs pill-tabs--links" aria-label="Filter by type of photo">
-      <a class="pill" href="{% url 'studio:work' %}" {% if not active %}aria-current="page"{% endif %}>All</a>
+    <nav class="cat-tabs" aria-label="Filter by type of photo">
+      <a class="cat-tab" href="{% url 'studio:work' %}" {% if not active %}aria-current="page"{% endif %}>All</a>
       {% for f in filters %}
-      <a class="pill" href="?type={{ f.slug }}" {% if active == f.slug %}aria-current="page"{% endif %}><i class="swatch" style="background:{{ f.color }}"></i>{{ f.tab_label }}</a>
+      <a class="cat-tab" href="?type={{ f.slug }}" {% if active == f.slug %}aria-current="page"{% endif %}>{{ f.tab_label }}</a>
       {% endfor %}
     </nav>
 
     <div class="work-grid">
       {% for item in items %}
-      <figure class="work-card" style="--cat:{{ item.service.color }}">
+      <figure class="work-card">
         {% include "partials/compare.html" with item=item ratio="wide" %}
         <figcaption>
           <span class="work-card__title">{{ item.title }}</span>
-          <a class="work-card__service" href="{{ item.service.get_absolute_url }}"><i class="swatch" style="background:{{ item.service.color }}"></i>{{ item.service.tab_label }}</a>
+          <a class="work-card__service" href="{{ item.service.get_absolute_url }}">{{ item.service.tab_label }}</a>
           <button type="button" class="work-card__open" data-bs-toggle="modal" data-bs-target="#workModal"
                   data-title="{{ item.title }}" data-before="{{ item.before_src }}" data-after="{{ item.after_src }}"
                   data-raw="{% if item.raw_look %}1{% endif %}" data-steps="{{ item.steps|join:'|' }}" data-service="{{ item.service.title }}">Open larger</button>

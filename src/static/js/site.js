@@ -22,70 +22,99 @@
 
   document.querySelectorAll("[data-compare]").forEach(initCompare);
 
-  /* ---------- Home hero: the editor window ---------- */
-  var ws = document.querySelector("[data-workspace]");
-  if (ws) {
-    var compare = ws.querySelector("[data-compare]");
-    var range = compare.querySelector(".compare__range");
-    var canvas = ws.querySelector(".ws__canvas");
-    var loupe = ws.querySelector(".ws__loupe");
-    var loupeImg = ws.querySelector(".ws__loupe-img");
-    var statusEl = ws.querySelector("[data-ws-status]");
+  // Slide a comparer's line from one position to another, once.
+  function sweep(compare, from, to, dur, done) {
+    if (reduceMotion) { setPos(compare, to); if (done) done(); return; }
+    var start = null;
+    compare.dataset.sweeping = "1";
+    function step(t) {
+      if (compare.dataset.sweeping !== "1") return;
+      if (start === null) start = t;
+      var p = Math.min((t - start) / dur, 1);
+      var eased = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      setPos(compare, Math.round((from + (to - from) * eased) * 10) / 10);
+      if (p < 1) requestAnimationFrame(step);
+      else { delete compare.dataset.sweeping; if (done) done(); }
+    }
+    requestAnimationFrame(step);
+  }
+  // Any touch by the visitor stops a sweep in progress.
+  document.querySelectorAll("[data-compare]").forEach(function (c) {
+    ["pointerdown", "keydown", "touchstart"].forEach(function (ev) {
+      c.addEventListener(ev, function () { delete c.dataset.sweeping; }, { passive: true });
+    });
+  });
+
+  /* ---------- Home hero: before/after with loupe and pen path ---------- */
+  var vp = document.querySelector("[data-viewport]");
+  if (vp) {
+    var compare = vp.querySelector("[data-compare]");
+    var stage = vp.querySelector(".viewport__stage");
+    var loupe = vp.querySelector(".loupe");
+    var loupeImg = vp.querySelector(".loupe__img");
+    var statusEl = vp.querySelector("[data-viewport-status]");
     var afterImg = compare.querySelector(".compare__img");
     var beforeImg = compare.querySelector(".compare__before .compare__img");
-    var state = { compare: true, retouch: true, loupe: false, path: false, last: 50 };
-    var touched = false;
-    var LOUPE = 150, ZOOM = 2.2;
+    var state = { loupe: false, path: false };
+    var LOUPE = 144, ZOOM = 2.2;
+    var defaultStatus = statusEl ? statusEl.textContent : "";
+
+    // Draw anchor points and handles along the pen path, like Photoshop shows them.
+    var svg = vp.querySelector("[data-pen-path]");
+    if (svg) {
+      var d = svg.querySelector("path").getAttribute("d") || "";
+      var NS = "http://www.w3.org/2000/svg";
+      var re = /([MLC])\s*([-\d.,\s]+)/gi, m;
+      function add(tag, attrs) {
+        var el = document.createElementNS(NS, tag);
+        Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+        svg.appendChild(el);
+      }
+      var anchors = [];
+      while ((m = re.exec(d))) {
+        var nums = m[2].trim().split(/[\s,]+/).map(Number);
+        if (m[1].toUpperCase() === "C" && nums.length >= 6) {
+          var prev = anchors[anchors.length - 1];
+          if (prev) add("line", { x1: prev[0], y1: prev[1], x2: nums[0], y2: nums[1], "class": "handle" });
+          add("line", { x1: nums[2], y1: nums[3], x2: nums[4], y2: nums[5], "class": "handle" });
+          [[nums[0], nums[1]], [nums[2], nums[3]]].forEach(function (h) {
+            add("circle", { cx: h[0], cy: h[1], r: 3.5, "class": "handle-end" });
+          });
+          anchors.push([nums[4], nums[5]]);
+        } else if (nums.length >= 2) {
+          anchors.push([nums[nums.length - 2], nums[nums.length - 1]]);
+        }
+      }
+      anchors.forEach(function (a) { add("rect", { x: a[0] - 4, y: a[1] - 4, width: 8, height: 8, "class": "anchor" }); });
+    }
 
     function say(text) { if (statusEl) statusEl.textContent = text; }
-
-    function press(selector, on) {
-      ws.querySelectorAll(selector).forEach(function (b) { b.setAttribute("aria-pressed", on ? "true" : "false"); });
-    }
-
-    function apply() {
-      var live = state.compare && state.retouch;
-      range.disabled = !live;
-      compare.classList.toggle("is-static", !live);
-      if (!state.retouch) { setPos(compare, 100); say("Showing the original photo, straight from the camera."); }
-      else if (!state.compare) { setPos(compare, 0); say("Showing the retouched photo."); }
-      else { setPos(compare, state.last); say("Drag the line across the photo to compare."); }
-      press('[data-tool="compare"]', state.compare);
-      press('[data-layer="retouch"]', state.retouch);
-      press('[data-tool="loupe"]', state.loupe);
-      press('[data-tool="path"], [data-layer="path"]', state.path);
-      ws.classList.toggle("loupe-on", state.loupe);
-      ws.classList.toggle("show-path", state.path);
-    }
-
-    range.addEventListener("input", function () { touched = true; state.last = Number(range.value); });
-    range.addEventListener("pointerdown", function () { touched = true; });
-
-    ws.addEventListener("click", function (e) {
-      var btn = e.target.closest("[data-tool], [data-layer]");
+    vp.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-tool]");
       if (!btn) return;
-      touched = true;
-      var key = btn.dataset.tool || btn.dataset.layer;
-      if (key === "compare") state.compare = !state.compare;
-      if (key === "retouch") state.retouch = !state.retouch;
-      if (key === "path") state.path = !state.path;
-      if (key === "loupe") state.loupe = !state.loupe;
-      if (key === "retouch" && state.retouch) state.compare = true;
-      apply();
-      if (key === "loupe") say(state.loupe ? "Move over the photo to check the edges at 200%." : "Drag the line across the photo to compare.");
+      var key = btn.dataset.tool;
+      state[key] = !state[key];
+      btn.setAttribute("aria-pressed", state[key] ? "true" : "false");
+      vp.classList.toggle("loupe-on", state.loupe);
+      vp.classList.toggle("show-path", state.path);
+      if (key === "path") {
+        delete compare.dataset.sweeping;
+        setPos(compare, state.path ? 24 : 50);
+        say(state.path ? "The outline we drew by hand with the pen tool." : defaultStatus);
+      }
+      if (key === "loupe") say(state.loupe ? "Move over the photo to see it at 200%." : defaultStatus);
     });
 
     // The loupe shows whichever side of the line the pointer is on, zoomed in.
     function moveLoupe(e) {
       if (!state.loupe) return;
       var c = compare.getBoundingClientRect();
-      var k = canvas.getBoundingClientRect();
+      var k = stage.getBoundingClientRect();
       var x = e.clientX - c.left, y = e.clientY - c.top;
       if (x < 0 || y < 0 || x > c.width || y > c.height) { loupe.classList.remove("is-visible"); return; }
       loupe.classList.add("is-visible");
       loupe.style.left = (e.clientX - k.left) + "px";
       loupe.style.top = (e.clientY - k.top) + "px";
-
       var pos = parseFloat(getComputedStyle(compare).getPropertyValue("--pos")) || 50;
       var onBefore = (x / c.width) * 100 < pos;
       var img = onBefore ? beforeImg : afterImg;
@@ -97,30 +126,20 @@
       loupeImg.style.backgroundSize = (rw * ZOOM) + "px " + (rh * ZOOM) + "px";
       loupeImg.style.backgroundPosition = (-((x - ox) * ZOOM - LOUPE / 2)) + "px " + (-((y - oy) * ZOOM - LOUPE / 2)) + "px";
     }
-    canvas.addEventListener("pointermove", moveLoupe);
-    canvas.addEventListener("pointerleave", function () { loupe.classList.remove("is-visible"); });
+    stage.addEventListener("pointermove", moveLoupe);
+    stage.addEventListener("pointerleave", function () { loupe.classList.remove("is-visible"); });
 
-    // One short intro: the retouch sweeps across the original photo, once.
+    // On load the retouch sweeps across the original photo, once.
     function intro() {
-      if (reduceMotion) { apply(); return; }
       setPos(compare, 100);
-      say("Retouching...");
-      var start = null, from = 100, to = 50, dur = 1500;
-      function step(t) {
-        if (touched) { apply(); return; }
-        if (start === null) start = t;
-        var p = Math.min((t - start) / dur, 1);
-        var eased = 1 - Math.pow(1 - p, 3);
-        setPos(compare, from + (to - from) * eased);
-        if (p < 1) requestAnimationFrame(step); else apply();
-      }
-      setTimeout(function () { requestAnimationFrame(step); }, 650);
+      setTimeout(function () { sweep(compare, 100, 50, 1500); }, 700);
     }
-    if (afterImg.complete) intro(); else afterImg.addEventListener("load", intro, { once: true });
-    afterImg.addEventListener("error", apply, { once: true });
+    if (reduceMotion) setPos(compare, 50);
+    else if (afterImg.complete) intro();
+    else afterImg.addEventListener("load", intro, { once: true });
   }
 
-  /* ---------- Tabs (home page lab) ---------- */
+  /* ---------- Tabs (home page lab and services) ---------- */
   document.querySelectorAll("[data-tabs]").forEach(function (box) {
     var tabs = Array.prototype.slice.call(box.querySelectorAll('[role="tab"]'));
     function select(tab, focus) {
@@ -132,28 +151,46 @@
         if (pane) pane.hidden = !on;
       });
       if (focus) tab.focus();
+      box.dispatchEvent(new CustomEvent("tabs:change", { detail: document.getElementById(tab.getAttribute("aria-controls")) }));
     }
     tabs.forEach(function (tab, i) {
-      tab.addEventListener("click", function () { select(tab); });
+      tab.addEventListener("click", function () { if (tab.getAttribute("aria-selected") !== "true") select(tab); });
       tab.addEventListener("keydown", function (e) {
         var next = null;
-        if (e.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
-        if (e.key === "ArrowLeft") next = tabs[(i - 1 + tabs.length) % tabs.length];
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") next = tabs[(i + 1) % tabs.length];
+        if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = tabs[(i - 1 + tabs.length) % tabs.length];
         if (next) { e.preventDefault(); select(next, true); }
       });
     });
   });
 
-  /* ---------- Filmstrip arrows ---------- */
-  var strip = document.querySelector("[data-strip]");
-  if (strip) {
-    var behavior = reduceMotion ? "auto" : "smooth";
-    document.querySelectorAll("[data-strip-prev]").forEach(function (b) {
-      b.addEventListener("click", function () { strip.scrollBy({ left: -strip.clientWidth * 0.75, behavior: behavior }); });
+  /* ---------- Lab: split readout, reset, and a sweep when you switch photos ---------- */
+  var lab = document.querySelector("[data-lab]");
+  if (lab) {
+    lab.querySelectorAll(".lab__pane").forEach(function (pane) {
+      var c = pane.querySelector("[data-compare]");
+      var out = pane.querySelector("[data-readout]");
+      c.addEventListener("compare:move", function (e) { out.textContent = Math.round(e.detail) + "%"; });
+      pane.querySelector("[data-reset]").addEventListener("click", function () { delete c.dataset.sweeping; setPos(c, 50); });
     });
-    document.querySelectorAll("[data-strip-next]").forEach(function (b) {
-      b.addEventListener("click", function () { strip.scrollBy({ left: strip.clientWidth * 0.75, behavior: behavior }); });
+    lab.addEventListener("tabs:change", function (e) {
+      var c = e.detail && e.detail.querySelector("[data-compare]");
+      if (c) sweep(c, 100, 50, 900);
     });
+  }
+
+  /* ---------- Grid of sliders: each nudges once when it scrolls into view ---------- */
+  if (!reduceMotion && "IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        io.unobserve(entry.target);
+        var c = entry.target.querySelector("[data-compare]");
+        var delay = Array.prototype.indexOf.call(entry.target.parentNode.children, entry.target) % 3 * 140;
+        setTimeout(function () { sweep(c, 50, 68, 600, function () { sweep(c, 68, 50, 700); }); }, 250 + delay);
+      });
+    }, { threshold: 0.6 });
+    document.querySelectorAll("[data-nudge]").forEach(function (el) { io.observe(el); });
   }
 
   /* ---------- Time zones: your clock vs the studio's ---------- */
