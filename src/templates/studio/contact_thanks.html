@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Message sent | {{ STUDIO.name }}{% endblock %}
+{% block cta %}{% endblock %}
+
+{% block content %}
+<section class="thanks">
+  <div class="container-xl">
+    <div class="thanks__chart" aria-hidden="true">{% for c in COLOR_CHART %}<i style="background:{{ c }}"></i>{% endfor %}</div>
+    <h1 class="page-hero__title">Message sent.</h1>
+    <p class="page-hero__lead">Thanks for writing. We'll reply within one working day (Bangladesh time, GMT+6).</p>
+    <div class="hero__actions">
+      <a class="btn-gold" href="{% url 'studio:free_test' %}">Send 3 photos free</a>
+      <a class="link-light" href="{% url 'studio:home' %}">Back to the home page</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

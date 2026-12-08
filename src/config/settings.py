@@ -1,0 +1,218 @@
+"""
+Django settings for the Kroma Post website.
+
+The same code runs in two places:
+
+* Cloudflare Workers (the live site): database in D1, uploaded files in R2,
+  settings and secrets from wrangler.jsonc and `wrangler secret put`.
+* A normal computer or server: SQLite (or DATABASE_URL), files on disk,
+  settings from environment variables or a .env file next to manage.py.
+"""
+import os
+from pathlib import Path
+
+SRC_DIR = Path(__file__).resolve().parent.parent  # .../src
+BASE_DIR = SRC_DIR.parent  # repository root
+
+try:  # Only importable inside the Cloudflare Workers runtime.
+    from workers import env as cf_env  # type: ignore
+
+    ON_CLOUDFLARE = True
+except ImportError:
+    cf_env = None
+    ON_CLOUDFLARE = False
+
+
+def load_env_file(path):
+    """Tiny .env reader so we don't need an extra package."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+if not ON_CLOUDFLARE:
+    load_env_file(BASE_DIR / ".env")
+
+
+def setting(name, default=""):
+    """Read a setting from Cloudflare vars/secrets, or from the environment."""
+    if ON_CLOUDFLARE:
+        value = getattr(cf_env, name, None)
+        return default if value is None else str(value)
+    return os.environ.get(name, default)
+
+
+def setting_bool(name, default=False):
+    return setting(name, str(default)).lower() in ("1", "true", "yes", "on")
+
+
+def setting_list(name, default=""):
+    return [item.strip() for item in setting(name, default).split(",") if item.strip()]
+
+
+DEBUG = setting_bool("DEBUG", not ON_CLOUDFLARE)
+SECRET_KEY = setting("DJANGO_SECRET_KEY") or setting("SECRET_KEY")
+if not SECRET_KEY:
+    if ON_CLOUDFLARE and not DEBUG:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured("Set the DJANGO_SECRET_KEY secret on the Worker.")
+    SECRET_KEY = "dev-only-change-me-kroma-post"
+ALLOWED_HOSTS = setting_list("ALLOWED_HOSTS", "*" if ON_CLOUDFLARE else "localhost,127.0.0.1")
+CSRF_TRUSTED_ORIGINS = setting_list(
+    "CSRF_TRUSTED_ORIGINS", "https://*.workers.dev" if ON_CLOUDFLARE else ""
+)
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "django.contrib.sitemaps",
+    "studio",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+if not ON_CLOUDFLARE:
+    # On Cloudflare, static files are served by Workers Static Assets instead.
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [SRC_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "studio.context_processors.studio",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+
+if ON_CLOUDFLARE:
+    # D1 database, bound as "DB" in wrangler.jsonc. Schema changes are applied with
+    # `wrangler d1 migrations apply`, using the SQL files in cloudflare/migrations.
+    DATABASES = {"default": {"ENGINE": "django_cf.db.backends.d1", "CLOUDFLARE_BINDING": "DB"}}
+else:
+    import dj_database_url
+
+    DATABASES = {
+        "default": dj_database_url.config(
+            default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+            conn_max_age=600,
+        )
+    }
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "Asia/Dhaka"
+USE_I18N = True
+USE_TZ = True
+
+# Static files: source files in src/static, collected into public/static.
+# Cloudflare serves public/ directly; elsewhere WhiteNoise serves it.
+STATIC_URL = "/static/"
+STATICFILES_DIRS = [SRC_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "public" / "static"
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+if ON_CLOUDFLARE:
+    STORAGES = {
+        "default": {
+            "BACKEND": "django_cf.storage.R2Storage",
+            "OPTIONS": {"binding": "MEDIA", "location": "media", "allow_overwrite": False},
+        },
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+else:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if DEBUG
+            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        },
+    }
+
+# Uploaded files are served by Django (studio.views.media), so customers' test
+# photos can be kept private to logged-in staff.
+SERVE_MEDIA = True
+
+# Free-test uploads. A Cloudflare Worker has 128 MB of memory, so keep files small
+# there and ask for a link for anything bigger.
+TRIAL_MAX_FILES = 3
+TRIAL_MAX_FILE_MB = int(setting("TRIAL_MAX_FILE_MB", "8" if ON_CLOUDFLARE else "25"))
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = (TRIAL_MAX_FILE_MB * TRIAL_MAX_FILES + 2) * 1024 * 1024
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Email. Free-test requests and contact messages are always saved in the admin.
+# To also get them by email, set RESEND_API_KEY (works everywhere, including
+# Cloudflare) or the SMTP EMAIL_* settings (normal servers only).
+RESEND_API_KEY = setting("RESEND_API_KEY")
+if RESEND_API_KEY:
+    EMAIL_BACKEND = "studio.email.ResendEmailBackend"
+elif ON_CLOUDFLARE or DEBUG:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = setting("EMAIL_HOST")
+EMAIL_PORT = int(setting("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = setting("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = setting("EMAIL_HOST_PASSWORD")
+EMAIL_USE_TLS = setting_bool("EMAIL_USE_TLS", True)
+DEFAULT_FROM_EMAIL = setting("DEFAULT_FROM_EMAIL", "Kroma Post <hello@kromapost.com>")
+
+# One-time admin setup: open /setup/<ADMIN_SETUP_TOKEN>/ to create the first
+# admin user. The page switches itself off once an admin exists.
+ADMIN_SETUP_TOKEN = setting("ADMIN_SETUP_TOKEN")
+
+# Studio details used across the site (footer, contact page, emails).
+STUDIO = {
+    "name": setting("STUDIO_NAME", "Kroma Post"),
+    "email": setting("STUDIO_EMAIL", "hello@kromapost.com"),
+    "whatsapp": setting("STUDIO_WHATSAPP"),  # digits only, e.g. 8801XXXXXXXXX
+    "location": setting("STUDIO_LOCATION", "Savar, Dhaka, Bangladesh"),
+    "legal_entity": setting("STUDIO_LEGAL_ENTITY", "Edumi"),
+    "site_url": setting("SITE_URL", "https://kromapost.com"),
+}
+
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    if not ON_CLOUDFLARE:
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+        SECURE_SSL_REDIRECT = setting_bool("SECURE_SSL_REDIRECT", True)
+        SECURE_HSTS_SECONDS = int(setting("SECURE_HSTS_SECONDS", "0"))

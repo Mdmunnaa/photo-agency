@@ -1,0 +1,22 @@
+[project]
+name = "kromapost"
+version = "0.1.0"
+description = "Kroma Post website (Django on Cloudflare Python Workers)"
+readme = "README.md"
+requires-python = ">=3.13"
+# Packages bundled into the Cloudflare Worker.
+dependencies = [
+    "django>=5.2,<5.3",
+    "django-cf>=0.2.17",
+    "requests",
+    "tzdata",
+]
+
+[dependency-groups]
+# Tools used on your computer or in GitHub Actions, not inside the Worker.
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+    "dj-database-url",
+    "whitenoise",
+]

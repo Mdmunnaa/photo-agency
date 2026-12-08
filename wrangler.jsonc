@@ -1,0 +1,39 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "kromapost",
+	"main": "src/entry.py",
+	"compatibility_date": "2026-10-01",
+	"compatibility_flags": ["python_workers"],
+
+	// CSS, JS and images collected by `manage.py collectstatic` into public/static.
+	"assets": { "directory": "./public" },
+
+	// Database. Create it once with `npx wrangler d1 create kromapost` (or in the
+	// Cloudflare dashboard) and paste its ID below.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "kromapost",
+			"database_id": "d7b71a92-c610-4bc2-9585-508159488d19",
+			"migrations_dir": "./cloudflare/migrations"
+		}
+	],
+
+	// Uploaded photos. Create it once with `npx wrangler r2 bucket create kromapost-media`.
+	"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "kromapost-media" }],
+
+	// Public settings. Secrets (DJANGO_SECRET_KEY, ADMIN_SETUP_TOKEN, RESEND_API_KEY)
+	// are added with `npx wrangler secret put NAME` or in the dashboard, never here.
+	"vars": {
+		"STUDIO_NAME": "Kroma Post",
+		"STUDIO_EMAIL": "hello@kromapost.com",
+		"STUDIO_LOCATION": "Savar, Dhaka, Bangladesh",
+		"STUDIO_LEGAL_ENTITY": "Edumi",
+		"SITE_URL": "https://kromapost.com",
+		"ALLOWED_HOSTS": "*",
+		"CSRF_TRUSTED_ORIGINS": "https://*.workers.dev,https://kromapost.com,https://www.kromapost.com",
+		"DEFAULT_FROM_EMAIL": "Kroma Post <hello@kromapost.com>"
+	},
+
+	"observability": { "enabled": true }
+}

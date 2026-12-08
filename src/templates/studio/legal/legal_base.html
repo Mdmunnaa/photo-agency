@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block cta %}{% endblock %}
+{% block content %}
+<section class="page-hero page-hero--short">
+  <div class="container-xl">
+    <h1 class="page-hero__title">{% block legal_title %}{% endblock %}</h1>
+    <p class="page-hero__lead">Last updated: {% block updated %}8 December 2026{% endblock %}</p>
+  </div>
+</section>
+<section class="sec sec--white">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-3">
+        <nav class="side-nav" aria-label="Policies">
+          <a href="{% url 'studio:privacy' %}" {% if request.resolver_match.url_name == 'privacy' %}aria-current="page"{% endif %}>Privacy policy</a>
+          <a href="{% url 'studio:terms' %}" {% if request.resolver_match.url_name == 'terms' %}aria-current="page"{% endif %}>Terms of service</a>
+          <a href="{% url 'studio:refunds' %}" {% if request.resolver_match.url_name == 'refunds' %}aria-current="page"{% endif %}>Refunds and revisions</a>
+        </nav>
+      </div>
+      <div class="col-lg-8">
+        <article class="legal">{% block legal_body %}{% endblock %}</article>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

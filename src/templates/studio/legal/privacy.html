@@ -1,0 +1,38 @@
+{% extends "studio/legal/legal_base.html" %}
+{% block title %}Privacy policy | {{ STUDIO.name }}{% endblock %}
+{% block legal_title %}Privacy policy{% endblock %}
+{% block legal_body %}
+<p>This policy explains what {{ STUDIO.name }} ("we", "us"), run by {{ STUDIO.legal_entity }}, {{ STUDIO.location }}, collects through this website and how we use it. If you have a question, email <a href="mailto:{{ STUDIO.email }}">{{ STUDIO.email }}</a>.</p>
+
+<h2>What we collect</h2>
+<ul>
+  <li>What you type into our forms: your name, email, company, website and message.</li>
+  <li>Photos you upload or share with us for editing.</li>
+  <li>Basic technical data your browser sends when you visit, such as your IP address and browser type, kept in our server logs.</li>
+</ul>
+
+<h2>How we use it</h2>
+<ul>
+  <li>To reply to you, prepare quotes and do the work you ask for.</li>
+  <li>To send invoices and keep the business records the law requires.</li>
+  <li>We don't sell your data, and we don't use it for advertising.</li>
+</ul>
+
+<h2>Your photos</h2>
+<p>Photos you send are used only to do your job. Only our own team works on them. We never post, publish or share them, including in our portfolio, without your written permission. We delete photos 30 days after delivery unless you ask us to keep them longer.</p>
+
+<h2>Cookies</h2>
+<p>This site only uses the cookies it needs to work, such as the one that protects our forms from misuse. We don't use advertising or tracking cookies.</p>
+
+<h2>Who else sees your data</h2>
+<p>We use a small number of service providers to run the business, such as our web host, email provider and payment providers. They only get what they need to provide their service.</p>
+
+<h2>How long we keep it</h2>
+<p>Messages and quote requests are kept for up to two years so we can refer back to them. Invoices and payment records are kept as long as the law requires.</p>
+
+<h2>Your rights</h2>
+<p>You can ask us to show you, correct or delete the personal data we hold about you. Email <a href="mailto:{{ STUDIO.email }}">{{ STUDIO.email }}</a> and we'll reply within 30 days.</p>
+
+<h2>Changes</h2>
+<p>If we change this policy, we'll update the date at the top of this page.</p>
+{% endblock %}

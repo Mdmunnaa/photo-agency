@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Send 3 photos free | {{ STUDIO.name }}{% endblock %}
+{% block description %}Send us 3 product photos. We'll retouch them and send them back with an exact price. Free, no card needed.{% endblock %}
+{% block cta %}{% endblock %}
+
+{% block content %}
+{% include "partials/page_hero.html" with title="Send 3 photos free" lead="We'll retouch them, send them back, and give you an exact price per photo. No card, no catch." %}
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4 order-lg-2">
+        <aside class="aside-card">
+          <h2 class="aside-card__title">What happens next</h2>
+          <ol class="aside-steps">
+            <li>We look at your photos and reply within one working day (GMT+6).</li>
+            <li>We retouch the 3 photos and send them back as a download link.</li>
+            <li>You get an exact per-photo price for the rest of the shoot.</li>
+          </ol>
+          <p class="aside-card__note">Prefer email? Send your link to <a href="mailto:{{ STUDIO.email }}">{{ STUDIO.email }}</a>.</p>
+        </aside>
+      </div>
+      <div class="col-lg-8 order-lg-1">
+        <form class="form-card" method="post" enctype="multipart/form-data" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}<div class="form-alert" role="alert">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+
+          <div class="row g-3">
+            {% for field in form %}
+              {% if field.name == "photos" %}
+              <div class="col-12">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                <label class="dropzone" for="{{ field.id_for_label }}" data-dropzone>
+                  <span class="dropzone__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+                  <span class="dropzone__text"><b>Choose photos</b> or drag them here</span>
+                  <span class="dropzone__hint">{{ field.help_text }}</span>
+                  <span class="dropzone__files" data-dropzone-files></span>
+                  {{ field }}
+                </label>
+                {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+              </div>
+              {% else %}
+              <div class="{% if field.name == 'notes' or field.name == 'photos_link' %}col-12{% else %}col-md-6{% endif %}">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="opt">(optional)</span>{% endif %}</label>
+                {{ field }}
+                {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+              </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+          <div class="form-foot">
+            <p>We only use your details to reply about your photos. See our <a href="{% url 'studio:privacy' %}">privacy policy</a>.</p>
+            <button type="submit" class="btn-ink">Send 3 photos free</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}How we work | {{ STUDIO.name }}{% endblock %}
+{% block description %}How your photos move through our studio: sending files, retouching, quality checks at 200%, delivery, revisions and privacy.{% endblock %}
+
+{% block content %}
+{% include "partials/page_hero.html" with title="How we work" lead="The same six steps for every batch, whether it's 3 photos or 3,000." %}
+
+<section class="sec sec--white">
+  <div class="container-xl">
+    <div class="row g-5">
+    <div class="col-lg-8">
+    <ol class="timeline">
+      <li class="timeline__item">
+        <span class="timeline__n">1</span>
+        <div><h2 class="timeline__title">You send the photos</h2>
+        <p>Upload them on the free test page, share a Google Drive, Dropbox or WeTransfer link, or drop them in your shared folder if you work with us every month. Add your style guide or a few lines on how you want them to look.</p></div>
+      </li>
+      <li class="timeline__item">
+        <span class="timeline__n">2</span>
+        <div><h2 class="timeline__title">We read your brief</h2>
+        <p>Before anyone opens Photoshop, we check the files and your instructions. If something is unclear, like the background color or the margins, we ask you first rather than guess.</p></div>
+      </li>
+      <li class="timeline__item">
+        <span class="timeline__n">3</span>
+        <div><h2 class="timeline__title">A retoucher edits each photo</h2>
+        <p>Paths are drawn by hand with the pen tool. Cleanup, color and shadows are done on separate layers, so changes later are quick and nothing is baked in.</p></div>
+      </li>
+      <li class="timeline__item">
+        <span class="timeline__n">4</span>
+        <div><h2 class="timeline__title">A second person checks it at 200%</h2>
+        <p>Someone who didn't edit the photo goes over it zoomed in, against the checklist below. Anything that doesn't pass goes back to the retoucher.</p></div>
+      </li>
+      <li class="timeline__item">
+        <span class="timeline__n">5</span>
+        <div><h2 class="timeline__title">You get the files</h2>
+        <p>Named the way you asked, in the formats you need, sent as a download link or into your shared folder.</p></div>
+      </li>
+      <li class="timeline__item">
+        <span class="timeline__n">6</span>
+        <div><h2 class="timeline__title">You ask for changes, if any</h2>
+        <p>Reply with what's off and we fix it, free. When you're happy, we send the invoice.</p></div>
+      </li>
+    </ol>
+    </div>
+    <div class="col-lg-4">
+      <aside class="timing-card">
+        <h2 class="timing-card__title">Typical timing</h2>
+        <dl>
+          <div><dt>Free test</dt><dd>1 working day</dd></div>
+          <div><dt>Standard batch</dt><dd>24 hours</dd></div>
+          <div><dt>Rush</dt><dd>12 hours</dd></div>
+          <div><dt>Large batches</dt><dd>Date agreed first</dd></div>
+          <div><dt>Revisions</dt><dd>Free</dd></div>
+        </dl>
+        <a class="btn-gold" href="{% url 'studio:free_test' %}">Send 3 photos free</a>
+      </aside>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--dark">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-5">
+        <h2 class="sec-title">What we check before a file leaves</h2>
+        <p class="sec-lead">This is the checklist the second person works through. We add your own rules to it when you send a style guide.</p>
+      </div>
+      <div class="col-lg-7">
+        <ul class="checklist">
+          <li><b>Edges</b> Smooth at 200%, no jagged steps, no leftover background, no halo.</li>
+          <li><b>Dust and marks</b> No dust, lint, fingerprints, scratches or stray threads left.</li>
+          <li><b>Background</b> Pure white really is #FFFFFF everywhere, with no grey patches.</li>
+          <li><b>Color</b> Matches your sample or reference, and stays the same across the batch.</li>
+          <li><b>Crop and size</b> Margins, alignment, dimensions and resolution match your brief.</li>
+          <li><b>Files</b> Right format, layers named, paths saved, file names as you asked.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-6">
+        <h2 class="sec-title">Files in, files out</h2>
+        <table class="table-simple">
+          <thead><tr><th>We accept</th><th>We deliver</th></tr></thead>
+          <tbody>
+            <tr><td>JPG, PNG, WebP</td><td>JPG at any size or quality</td></tr>
+            <tr><td>TIFF (8 or 16-bit)</td><td>Layered PSD with paths</td></tr>
+            <tr><td>PSD</td><td>TIFF (8 or 16-bit)</td></tr>
+            <tr><td>RAW from most cameras</td><td>Transparent PNG, WebP</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="col-lg-6">
+        <h2 class="sec-title">Keeping your photos private</h2>
+        <ul class="tick-list">
+          <li>Your photos are only seen by our own team, never by outside freelancers.</li>
+          <li>We never post or share your photos without written permission.</li>
+          <li>Files are deleted 30 days after delivery unless you ask us to keep them.</li>
+          <li>We'll sign your NDA before you send anything.</li>
+        </ul>
+        <p class="note">More detail in our <a href="{% url 'studio:privacy' %}">privacy policy</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

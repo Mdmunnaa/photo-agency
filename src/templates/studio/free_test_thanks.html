@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Got your photos | {{ STUDIO.name }}{% endblock %}
+{% block cta %}{% endblock %}
+
+{% block content %}
+<section class="thanks">
+  <div class="container-xl">
+    <div class="thanks__chart" aria-hidden="true">{% for c in COLOR_CHART %}<i style="background:{{ c }}"></i>{% endfor %}</div>
+    <h1 class="page-hero__title">Got them. Thank you.</h1>
+    <p class="page-hero__lead">We'll email you within one working day (Bangladesh time, GMT+6). If your files are large or we need anything else, we'll ask in that email.</p>
+    <div class="hero__actions">
+      <a class="btn-gold" href="{% url 'studio:work' %}">See more of our work</a>
+      <a class="link-light" href="{% url 'studio:home' %}">Back to the home page</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
