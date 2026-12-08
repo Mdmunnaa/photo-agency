@@ -4,7 +4,7 @@ Write the SQL files that set up the Cloudflare D1 database.
 Cloudflare doesn't run `manage.py migrate`. Instead, D1 applies plain SQL files from
 cloudflare/migrations with `npx wrangler d1 migrations apply kromapost --remote`.
 
-    # First time: full schema plus the starting content
+    # First time: the full schema. (Starting content is loaded by the /setup/ page.)
     python manage.py export_d1_sql --initial
 
     # After you change a model and run makemigrations, e.g. studio/0002_packages.py:
@@ -23,8 +23,6 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 
 OUT_DIR = Path(settings.BASE_DIR) / "cloudflare" / "migrations"
-# Starting content, in an order that respects foreign keys.
-CONTENT_TABLES = ("studio_service", "studio_portfolioitem", "studio_faq", "studio_teammember")
 # Django bookkeeping rows that other rows point at go first.
 FIRST_TABLES = ("django_migrations", "django_content_type", "auth_permission")
 
@@ -71,8 +69,10 @@ class Command(BaseCommand):
             db_path = Path(tmp) / "d1.sqlite3"
             env = {**os.environ, "DATABASE_URL": f"sqlite:///{db_path}", "DEBUG": "True"}
             manage = Path(settings.BASE_DIR) / "manage.py"
-            for cmd in (["migrate", "--noinput", "-v0"], ["seed_studio"]):
-                subprocess.run([sys.executable, str(manage), *cmd], env=env, check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(
+                [sys.executable, str(manage), "migrate", "--noinput", "-v0"],
+                env=env, check=True, stdout=subprocess.DEVNULL,
+            )
 
             conn = sqlite3.connect(db_path)
             tables, indexes, rows = [], [], {}
@@ -90,18 +90,14 @@ class Command(BaseCommand):
         def ordered(names):
             return [stmt for name in names for stmt in rows.get(name, [])]
 
-        other = sorted(t for t in rows if t not in FIRST_TABLES and t not in CONTENT_TABLES)
+        other = sorted(t for t in rows if t not in FIRST_TABLES)
         schema = tables + indexes + ordered(FIRST_TABLES) + ordered(other)
-        data = ordered(CONTENT_TABLES)
 
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         (OUT_DIR / "0001_schema.sql").write_text(
             "-- Tables, indexes and Django's own bookkeeping rows.\n" + clean("\n".join(schema))
         )
-        (OUT_DIR / "0002_starting_content.sql").write_text(
-            "-- Services, FAQs, team and demo before/after pairs (from seed_studio).\n" + clean("\n".join(data))
-        )
-        self.stdout.write(self.style.SUCCESS(f"Wrote 0001_schema.sql and 0002_starting_content.sql to {OUT_DIR}"))
+        self.stdout.write(self.style.SUCCESS(f"Wrote 0001_schema.sql to {OUT_DIR}"))
 
     def single(self, app, migration, name):
         from io import StringIO

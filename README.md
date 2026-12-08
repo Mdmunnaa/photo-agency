@@ -29,7 +29,7 @@ src/                  Django code (config/, studio/, templates/, static/) and en
 cloudflare/migrations SQL that sets up the D1 database
 wrangler.jsonc        Cloudflare settings: D1, R2, public settings
 pyproject.toml        Python packages for the Worker
-.github/workflows     Automatic deploy to Cloudflare on every push to main
+.github/workflows     Runs the tests on every push
 ```
 
 ## Run it on your computer
@@ -60,23 +60,26 @@ Open http://127.0.0.1:8000 and the admin at http://127.0.0.1:8000/admin/.
 
 ## Deploying to Cloudflare (the live site)
 
-Every push to `main` runs `.github/workflows/deploy.yml`, which runs the tests, collects static files, applies new D1 migrations and deploys the Worker.
+Deploys are done by **Cloudflare Workers Builds**: the Worker is connected to this GitHub repo in the Cloudflare dashboard, and every push to the production branch builds and deploys it.
 
-One-time setup:
+One-time setup (already done: D1 database `kromapost` with the tables from `cloudflare/migrations/0001_schema.sql`, and R2 bucket `kromapost-media`):
 
-1. Cloudflare plan: Python Workers running Django need the **Workers Paid** plan ($5/month).
-2. D1 database `kromapost` and R2 bucket `kromapost-media` (already created; the database ID is in `wrangler.jsonc`).
-3. Create a Cloudflare API token (My Profile > API Tokens > Create Token > "Edit Cloudflare Workers" template, then add **Account > D1 > Edit**).
-4. In GitHub (Settings > Secrets and variables > Actions) add `CLOUDFLARE_API_TOKEN`, `DJANGO_SECRET_KEY` and `ADMIN_SETUP_TOKEN`. Optional: `CLOUDFLARE_ACCOUNT_ID`, `RESEND_API_KEY`.
-5. Merge to `main` (or run the workflow from the Actions tab).
-6. Open `https://<your-worker-url>/setup/<ADMIN_SETUP_TOKEN>/` once to create the admin account. The page switches itself off afterwards.
+1. Cloudflare dashboard > Workers & Pages > Create application > Import a repository > `Mdmunnaa/photo-agency`.
+2. Project name: `kromapost` (must match `name` in `wrangler.jsonc`).
+3. Build command: `pip install uv && uv sync && uv run python manage.py collectstatic --noinput`
+4. Deploy command: `uv run pywrangler deploy`
+5. After the first build: Worker > Settings > Variables and Secrets > add secrets `DJANGO_SECRET_KEY` and `ADMIN_SETUP_TOKEN` (long random strings). Optional: `RESEND_API_KEY`.
+6. Open `https://kromapost.<your-subdomain>.workers.dev/setup/<ADMIN_SETUP_TOKEN>/` once. It creates the admin account and loads the starting content (services, FAQs, team, demo pairs), then switches itself off.
+
+Python Workers running Django need the Workers Paid plan.
 
 Changing a model later:
 
 ```bash
 python manage.py makemigrations studio
 python manage.py export_d1_sql --app studio --migration 0002   # writes cloudflare/migrations/000N_*.sql
-git commit -am "..." && git push                               # the workflow applies it to D1
+npx wrangler d1 migrations apply kromapost --remote             # apply it to the live database
+git commit -am "..." && git push                               # Cloudflare deploys the new code
 ```
 
 Run the Worker on your computer: `npm install && uv sync && npm run dev` (uses a local copy of D1; apply migrations first with `npx wrangler d1 migrations apply kromapost --local`). Put local settings in `.dev.vars`, e.g. `DEBUG=True`.

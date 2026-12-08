@@ -1,0 +1,17 @@
+# Runs the test suite on every push and pull request.
+# Deploying is done by Cloudflare Workers Builds (connected to this repo in the
+# Cloudflare dashboard), not by GitHub Actions.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run python manage.py test studio

@@ -80,9 +80,11 @@ class SiteTests(TestCase):
         url = reverse("setup_admin", args=["a-long-setup-token-123"])
         self.assertEqual(self.client.get(reverse("setup_admin", args=["wrong-token-xxxxxxxx"])).status_code, 404)
         self.assertEqual(self.client.get(url).status_code, 200)
+        Service.objects.all().delete()  # a fresh site has no content yet
         res = self.client.post(url, {"username": "munna", "password1": "Very-long-pass-123", "password2": "Very-long-pass-123"})
         self.assertRedirects(res, reverse("admin:index"))
         self.assertTrue(get_user_model().objects.get(username="munna").is_superuser)
+        self.assertTrue(Service.objects.exists())
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 404)
 

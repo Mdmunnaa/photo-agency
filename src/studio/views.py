@@ -1,4 +1,5 @@
 import mimetypes
+from io import StringIO
 from pathlib import PurePosixPath
 
 from django.conf import settings
@@ -148,6 +149,11 @@ def setup_admin(request, token):
         user.is_staff = True
         user.is_superuser = True
         user.save()
+        # Fresh site: load the starting services, FAQs, team and demo pairs.
+        if not Service.objects.exists():
+            from django.core.management import call_command
+
+            call_command("seed_studio", stdout=StringIO())
         login(request, user)
         return redirect("admin:index")
     return render(request, "studio/setup_admin.html", {"form": form})
