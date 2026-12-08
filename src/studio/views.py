@@ -133,27 +133,37 @@ def contact(request):
     return render(request, "studio/contact.html", {"form": form})
 
 
+def load_starting_content():
+    from django.core.management import call_command
+
+    call_command("seed_studio", stdout=StringIO())
+
+
 def setup_admin(request, token):
-    """Create the first admin user from the browser. Turns itself off afterwards."""
+    """
+    One-time setup: create the first admin and load the starting content.
+    Needs the ADMIN_SETUP_TOKEN. Turns itself off once both are done.
+    """
     from django.utils.crypto import constant_time_compare
 
     expected = settings.ADMIN_SETUP_TOKEN or ""
-    User = get_user_model()
     if len(expected) < 16 or not constant_time_compare(token, expected):
         raise Http404
+    User = get_user_model()
     if User.objects.filter(is_superuser=True).exists():
-        raise Http404
+        # Admin already exists. If loading the content failed last time, finish it now.
+        if Service.objects.exists():
+            raise Http404
+        load_starting_content()
+        return redirect("admin:index")
     form = UserCreationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save(commit=False)
         user.is_staff = True
         user.is_superuser = True
         user.save()
-        # Fresh site: load the starting services, FAQs, team and demo pairs.
         if not Service.objects.exists():
-            from django.core.management import call_command
-
-            call_command("seed_studio", stdout=StringIO())
+            load_starting_content()
         login(request, user)
         return redirect("admin:index")
     return render(request, "studio/setup_admin.html", {"form": form})

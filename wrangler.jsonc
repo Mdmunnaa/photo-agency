@@ -5,6 +5,10 @@
 	"compatibility_date": "2026-10-01",
 	"compatibility_flags": ["python_workers"],
 
+	// Keep variables added in the Cloudflare dashboard when a new version deploys.
+	// (Secrets are always kept; plain variables would otherwise be removed.)
+	"keep_vars": true,
+
 	// CSS, JS and images collected by `manage.py collectstatic` into public/static.
 	"assets": { "directory": "./public" },
 
