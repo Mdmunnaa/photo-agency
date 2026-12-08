@@ -5,7 +5,7 @@
 {% block og_description %}{{ service.summary }}{% endblock %}
 
 {% block content %}
-<section class="service-hero" style="--cat:{{ service.color }}">
+<section class="service-hero">
   <div class="container-xl">
     <div class="row g-5 align-items-center">
       <div class="col-lg-6">
@@ -13,8 +13,8 @@
         <h1 class="page-hero__title">{{ service.title }}</h1>
         <p class="page-hero__lead">{{ service.summary }}</p>
         <div class="hero__actions">
-          <a class="btn-gold" href="{% url 'studio:free_test' %}?service={{ service.slug }}">Send 3 photos free</a>
-          <a class="link-light" href="#examples">See examples</a>
+          <a class="btn-main" href="{% url 'studio:free_test' %}?service={{ service.slug }}">Send 3 photos free</a>
+          <a class="link-arrow" href="#examples">See examples</a>
         </div>
       </div>
       <div class="col-lg-6">
@@ -24,7 +24,7 @@
   </div>
 </section>
 
-<section class="sec sec--white">
+<section class="sec sec--paper">
   <div class="container-xl">
     <div class="row g-5">
       <div class="col-lg-6">
@@ -32,7 +32,7 @@
         <p class="prose">{{ service.intro }}</p>
       </div>
       <div class="col-lg-6">
-        <ul class="tick-list tick-list--large" style="--cat:{{ service.color }}">
+        <ul class="tick-list tick-list--large">
           {% for line in service.included_list %}<li>{{ line }}</li>{% endfor %}
         </ul>
         <dl class="spec spec--boxed">
@@ -47,7 +47,7 @@
 </section>
 
 {% if items %}
-<section class="sec sec--paper" id="examples">
+<section class="sec sec--alabaster" id="examples">
   <div class="container-xl">
     <div class="sec-head">
       <h2 class="sec-title">Examples</h2>
@@ -70,14 +70,14 @@
 </section>
 {% endif %}
 
-<section class="sec sec--white">
+<section class="sec sec--paper">
   <div class="container-xl">
     <div class="sec-head"><h2 class="sec-title">Other services</h2></div>
     <div class="mini-grid">
       {% for s in others %}
       <a class="mini-card" href="{{ s.get_absolute_url }}">
         <span class="mini-card__img"><img src="{{ s.image_src }}" alt="" loading="lazy"></span>
-        <span class="mini-card__name"><i class="swatch" style="background:{{ s.color }}"></i>{{ s.title }}</span>
+        <span class="mini-card__name">{{ s.title }}</span>
       </a>
       {% endfor %}
     </div>

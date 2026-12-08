@@ -2,159 +2,240 @@
 {% block body_class %}page-home{% endblock %}
 
 {% block content %}
-<!-- Hero: a retouching workspace with a live before/after -->
+<!-- Hero: headline on the left, a working before/after on the right -->
 <section class="hero">
   <div class="container-xl">
     <div class="row g-5 align-items-center">
-      <div class="col-lg-5">
-        <h1 class="hero__title">Product photos, retouched by hand while you sleep.</h1>
-        <p class="hero__lead">We're a small retouching studio near Dhaka, Bangladesh. Send your shoot at the end of your day. We cut out, clean up and color-correct every photo in Photoshop, check it a second time, and have it back by your morning.</p>
-        <div class="hero__actions">
-          <a class="btn-gold" href="{% url 'studio:free_test' %}">Send 3 photos free</a>
-          <a class="link-light" href="{% url 'studio:work' %}">See our before and after</a>
+      <div class="col-lg-6">
+        <h1 class="hero__title rise">Product photos, retouched by hand <em>while you sleep.</em></h1>
+        <p class="hero__lead rise rise-2">We're a small retouching studio near Dhaka, Bangladesh. Send your shoot at the end of your day. We cut out, clean up and color-correct every photo in Photoshop, check it a second time, and have it back by your morning.</p>
+        <div class="hero__actions rise rise-3">
+          <a class="btn-main" href="{% url 'studio:free_test' %}">Send 3 photos free
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a>
+          <a class="btn-ghost" href="#lab">See before and after</a>
         </div>
-        <ul class="hero__facts">
-          <li><b>24 hours</b> for most batches, 12 if it's urgent</li>
-          <li><b>Free revisions</b> until it matches your brief</li>
-          <li><b>NDA</b> signed on request, files deleted after 30 days</li>
+        <ul class="hero__facts rise rise-4">
+          <li><b>24 hours</b><span>for most batches</span></li>
+          <li><b>12 hours</b><span>when it's urgent</span></li>
+          <li><b>Free fixes</b><span>until it matches your brief</span></li>
+          <li><b>NDA</b><span>signed on request</span></li>
         </ul>
       </div>
 
-      <div class="col-lg-7">
+      <div class="col-lg-6">
         {% if hero_item %}
-        <div class="ws" data-workspace>
-          <div class="ws__bar">
-            <span class="ws__tab">{{ hero_item.file_name|default:"product_photo.tif" }} @ 100% (RGB/16)</span>
-            <span class="ws__bar-note">{{ hero_item.service.tab_label }}</span>
-          </div>
-          <div class="ws__body">
-            <div class="ws__tools" role="toolbar" aria-label="Viewing tools">
-              <button type="button" class="ws__tool" data-tool="compare" aria-pressed="true" title="Compare before and after">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 2v20"/></svg>
-                <span class="visually-hidden">Compare before and after</span>
-              </button>
-              <button type="button" class="ws__tool" data-tool="loupe" aria-pressed="false" title="Loupe: check edges at 200%">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 10.5h5M10.5 8v5"/></svg>
-                <span class="visually-hidden">Loupe at 200%</span>
-              </button>
-              {% if hero_item.pen_path %}
-              <button type="button" class="ws__tool" data-tool="path" aria-pressed="false" title="Show the pen path">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20 9 5l6 6L20 4"/><rect x="2.5" y="18.5" width="3" height="3"/><rect x="7.5" y="3.5" width="3" height="3"/><rect x="18.5" y="2.5" width="3" height="3"/></svg>
-                <span class="visually-hidden">Show the pen path</span>
-              </button>
-              {% endif %}
+        <div class="viewport rise rise-3" data-viewport>
+          <div class="viewport__bar">
+            <p class="viewport__file m-0"><b>{{ hero_item.service.tab_label }}</b><span>{{ hero_item.file_name|default:"product_photo.tif" }}</span></p>
+            <div class="viewport__tools">
+              <button type="button" class="toggle" data-tool="loupe" aria-pressed="false">2&times; loupe</button>
+              {% if hero_item.pen_path %}<button type="button" class="toggle" data-tool="path" aria-pressed="false">Pen path</button>{% endif %}
             </div>
-
-            <div class="ws__canvas">
-              {% include "partials/compare.html" with item=hero_item ratio="photo" eager=True %}
-              {% if hero_item.pen_path %}
-              <svg class="ws__path" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <path d="{{ hero_item.pen_path }}" />
-              </svg>
-              {% endif %}
-              <div class="ws__loupe" aria-hidden="true"><div class="ws__loupe-img" style="background-image:url('{{ hero_item.after_src }}')"></div><span>200%</span></div>
-            </div>
-
-            <aside class="ws__panel" aria-label="Layers">
-              <p class="ws__panel-title">Layers</p>
-              <ul class="layers">
-                {% if hero_item.pen_path %}
-                <li><button type="button" class="layer" data-layer="path" aria-pressed="false"><span class="layer__eye"></span><span class="layer__thumb layer__thumb--path"></span>Pen path</button></li>
-                {% endif %}
-                <li><button type="button" class="layer" data-layer="retouch" aria-pressed="true"><span class="layer__eye"></span><span class="layer__thumb" style="background-image:url('{{ hero_item.after_src }}')"></span>Retouched</button></li>
-                <li><span class="layer layer--locked"><span class="layer__eye is-on"></span><span class="layer__thumb is-raw" style="background-image:url('{{ hero_item.before_src }}')"></span>Original</span></li>
-              </ul>
-              <p class="ws__panel-title">Info</p>
-              <dl class="ws__info">
-                <div><dt>Service</dt><dd>{{ hero_item.service.tab_label }}</dd></div>
-                <div><dt>Turnaround</dt><dd>{{ hero_item.turnaround|default:"24 hours" }}</dd></div>
-                <div><dt>Checked at</dt><dd>200% zoom</dd></div>
-              </dl>
-            </aside>
           </div>
-          <div class="ws__status" data-ws-status>Drag the line across the photo to compare.</div>
+          <div class="viewport__stage">
+            {% include "partials/compare.html" with item=hero_item ratio="photo" eager=True %}
+            {% if hero_item.pen_path %}
+            <svg class="pen-path" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-pen-path>
+              <path class="outline" d="{{ hero_item.pen_path }}" />
+            </svg>
+            {% endif %}
+            <div class="loupe" aria-hidden="true"><div class="loupe__img"></div><span><i>200%</i></span></div>
+          </div>
+          <div class="viewport__foot">
+            <span data-viewport-status>Drag the line to compare. Turn on the loupe to check edges up close.</span>
+            <b>Checked at 200%</b>
+          </div>
         </div>
-        <div class="chart-strip" aria-hidden="true">{% for c in COLOR_CHART %}<i style="background:{{ c }}"></i>{% endfor %}</div>
         {% endif %}
       </div>
     </div>
   </div>
 </section>
 
-<!-- Filmstrip of services -->
-<section class="sec sec--paper">
+<!-- A slow strip of finished photos -->
+{% if reel_items %}
+<section class="reel" aria-labelledby="reel-title">
   <div class="container-xl">
-    <div class="sec-head sec-head--split">
-      <div>
-        <h2 class="sec-title">What we retouch</h2>
-        <p class="sec-lead">Seven kinds of work, each done by someone who does it every day.</p>
-      </div>
-      <div class="strip-nav" aria-hidden="true">
-        <button type="button" class="round-btn" data-strip-prev aria-label="Scroll back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 5-7 7 7 7"/></svg></button>
-        <button type="button" class="round-btn" data-strip-next aria-label="Scroll forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7"/></svg></button>
-      </div>
+    <div class="reel__head">
+      <h2 class="reel__title" id="reel-title">Before and after, at a glance</h2>
+      <p class="reel__hint">{% if reel_items.0.is_demo %}Sample photos. {% endif %}Hover a photo to see the original.</p>
     </div>
   </div>
-  <div class="strip" data-strip>
-    {% for s in services %}
-    <a class="tile" href="{{ s.get_absolute_url }}">
-      <span class="tile__img"><img src="{{ s.image_src }}" alt="" loading="lazy"></span>
-      <span class="tile__body">
-        <span class="tile__name"><i class="swatch" style="background:{{ s.color }}"></i>{{ s.title }}</span>
-        <span class="tile__text">{{ s.summary }}</span>
-      </span>
-    </a>
-    {% endfor %}
+  <div class="reel__window">
+    <div class="reel__track">
+      {% for copy in "ab" %}
+      {% for item in reel_items %}
+      <a class="reel__item" href="{{ item.service.get_absolute_url }}" {% if copy == "b" %}data-reel-copy aria-hidden="true" tabindex="-1"{% endif %}>
+        <span class="reel__img">
+          <img src="{{ item.after_src }}" alt="{% if copy == 'a' %}{{ item.title }}, retouched{% endif %}" loading="lazy">
+          <img class="reel__before {% if item.raw_look %}is-raw{% endif %}" src="{{ item.before_src }}" alt="" loading="lazy">
+          <span class="compare__tag compare__tag--before">Before</span>
+        </span>
+        <span class="reel__cap"><b>{{ item.title }}</b><span>{{ item.service.tab_label }}</span></span>
+      </a>
+      {% endfor %}
+      {% endfor %}
+    </div>
   </div>
 </section>
+{% endif %}
 
 <!-- Before and after lab -->
 {% if lab_items %}
-<section class="sec sec--white" id="lab">
+<section class="sec sec--alabaster" id="lab">
   <div class="container-xl">
-    <div class="sec-head">
-      <h2 class="sec-title">Before and after</h2>
-      <p class="sec-lead">Pick a type of photo, then drag the line to see what changed.</p>
+    <div class="sec-head sec-head--split">
+      <div>
+        <h2 class="sec-title">Before and after</h2>
+        <p class="sec-lead">Pick a type of photo, then drag the line to see what changed.</p>
+      </div>
     </div>
-    <div class="lab" data-tabs>
-      <div class="pill-tabs" role="tablist" aria-label="Type of photo">
+    <div class="lab" data-tabs data-lab>
+      <div class="cat-tabs" role="tablist" aria-label="Type of photo">
         {% for item in lab_items %}
-        <button type="button" class="pill" role="tab" id="lab-tab-{{ forloop.counter }}" aria-controls="lab-pane-{{ forloop.counter }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" {% if not forloop.first %}tabindex="-1"{% endif %}>
-          <i class="swatch" style="background:{{ item.service.color }}"></i>{{ item.service.tab_label }}
-        </button>
+        <button type="button" class="cat-tab" role="tab" id="lab-tab-{{ forloop.counter }}" aria-controls="lab-pane-{{ forloop.counter }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" {% if not forloop.first %}tabindex="-1"{% endif %}>{{ item.service.tab_label }}</button>
         {% endfor %}
       </div>
       {% for item in lab_items %}
-      <div class="lab__pane" role="tabpanel" id="lab-pane-{{ forloop.counter }}" aria-labelledby="lab-tab-{{ forloop.counter }}" {% if not forloop.first %}hidden{% endif %} style="--cat:{{ item.service.color }}">
-        <div class="row g-4 g-lg-5 align-items-start">
+      <div class="lab__pane" role="tabpanel" id="lab-pane-{{ forloop.counter }}" aria-labelledby="lab-tab-{{ forloop.counter }}" {% if not forloop.first %}hidden{% endif %}>
+        <div class="row g-4 align-items-stretch">
           <div class="col-lg-8">
-            <p class="file-line">{{ item.file_name|default:item.title }}</p>
-            {% include "partials/compare.html" with item=item ratio="wide" %}
+            <div class="lab__stage">
+              <div class="lab__stage-bar">
+                <b>{{ item.file_name|default:item.title }}</b>
+                <span class="lab__readout">Split <output data-readout>50%</output><button type="button" class="mini-btn" data-reset>Reset</button></span>
+              </div>
+              {% include "partials/compare.html" with item=item ratio="wide" %}
+              <div class="lab__stage-foot"><span>Drag the handle, or use the arrow keys</span><span>{{ item.service.title }}</span></div>
+            </div>
           </div>
           <div class="col-lg-4">
-            <h3 class="lab__title">{{ item.title }}</h3>
-            <p class="lab__service"><a href="{{ item.service.get_absolute_url }}">{{ item.service.title }}</a></p>
-            <ul class="tick-list">{% for step in item.steps %}<li>{{ step }}</li>{% endfor %}</ul>
-            <p class="lab__time">{{ item.turnaround|default:"Usually back in 24 hours" }}</p>
+            <div class="lab__side">
+              <h3 class="lab__title">{{ item.title }}</h3>
+              <p class="lab__service"><a href="{{ item.service.get_absolute_url }}">{{ item.service.title }}</a></p>
+              <dl class="facts">
+                <div><dt>Turnaround</dt><dd>{{ item.turnaround|default:item.service.turnaround }}</dd></div>
+                <div><dt>Checked at</dt><dd class="is-accent">200% zoom</dd></div>
+                <div><dt>Revisions</dt><dd>Free</dd></div>
+              </dl>
+              {% if item.steps %}
+              <p class="lab__did">What we did</p>
+              <ul class="plus-list">{% for step in item.steps %}<li>{{ step }}</li>{% endfor %}</ul>
+              {% endif %}
+              <a class="btn-main" href="{% url 'studio:free_test' %}?service={{ item.service.slug }}">Try it on your photos</a>
+            </div>
           </div>
         </div>
       </div>
       {% endfor %}
     </div>
-    <p class="sec-more"><a class="link-arrow" href="{% url 'studio:work' %}">See all our work</a></p>
   </div>
 </section>
 {% endif %}
 
+<!-- More sliders -->
+{% if more_items %}
+<section class="sec sec--paper sec--line">
+  <div class="container-xl">
+    <div class="sec-head sec-head--split">
+      <div>
+        <h2 class="sec-title">More before and after</h2>
+        <p class="sec-lead">Every photo here has a slider. Drag it to see the original.</p>
+      </div>
+      <a class="link-arrow" href="{% url 'studio:work' %}">See all our work</a>
+    </div>
+    <div class="pair-grid">
+      {% for item in more_items %}
+      <figure class="pair" data-nudge>
+        {% include "partials/compare.html" with item=item ratio="square" %}
+        <figcaption>
+          <span class="pair__title">{{ item.title }}</span>
+          <a class="pair__service" href="{{ item.service.get_absolute_url }}">{{ item.service.tab_label }}</a>
+        </figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Services: index and details -->
+{% if services %}
+<section class="sec sec--alabaster sec--line">
+  <div class="container-xl">
+    <div class="sec-head">
+      <h2 class="sec-title">What we retouch</h2>
+      <p class="sec-lead">Each kind of work is done by someone who does it every day. Pick one to see what's included.</p>
+    </div>
+    <div class="row g-4" data-tabs>
+      <div class="col-lg-5">
+        <div class="svc-index" role="tablist" aria-label="Services" aria-orientation="vertical">
+          {% for s in services %}
+          <button type="button" class="svc-tab" role="tab" id="svc-tab-{{ forloop.counter }}" aria-controls="svc-pane-{{ forloop.counter }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" {% if not forloop.first %}tabindex="-1"{% endif %}>
+            <span><span class="svc-tab__name">{{ s.title }}</span><span class="svc-tab__time">{{ s.turnaround }}</span></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="col-lg-7">
+        {% for s in services %}
+        <div class="svc-pane" role="tabpanel" id="svc-pane-{{ forloop.counter }}" aria-labelledby="svc-tab-{{ forloop.counter }}" {% if not forloop.first %}hidden{% endif %}>
+          <div class="svc-pane__img"><img src="{{ s.image_src }}" alt="" loading="lazy"></div>
+          <h3 class="svc-pane__title">{{ s.title }}</h3>
+          <p class="svc-pane__text">{{ s.summary }}</p>
+          <dl class="svc-pane__specs">
+            <div><dt>You get</dt><dd>{{ s.deliverables }}</dd></div>
+            <div><dt>Turnaround</dt><dd>{{ s.turnaround }}</dd></div>
+            <div><dt>Good for</dt><dd>{{ s.ideal_for }}</dd></div>
+          </dl>
+          <div class="svc-pane__actions">
+            <a class="btn-main" href="{{ s.get_absolute_url }}">About {{ s.tab_label|lower }}</a>
+            <a class="link-arrow" href="{% url 'studio:free_test' %}?service={{ s.slug }}">Try it free</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Process -->
+<section class="sec sec--dark">
+  <div class="container-xl">
+    <div class="sec-head sec-head--split">
+      <div>
+        <h2 class="sec-title">How a batch moves through the studio</h2>
+        <p class="sec-lead">The same four steps every time, whether it's 3 photos or 3,000.</p>
+      </div>
+      <a class="link-light" href="{% url 'studio:process' %}">The full process</a>
+    </div>
+    <ol class="flow">
+      <li><span class="flow__n">01</span><h3>You share the photos</h3><p>Upload them, or send a Drive, Dropbox or WeTransfer link with your style guide.</p></li>
+      <li><span class="flow__n">02</span><h3>We retouch them</h3><p>One retoucher edits each photo in Photoshop, following your brief.</p></li>
+      <li><span class="flow__n">03</span><h3>A second person checks</h3><p>Every file is checked zoomed in to 200% before it leaves the studio.</p></li>
+      <li><span class="flow__n">04</span><h3>You get them back</h3><p>Download, review, and ask for changes if anything is off. Then we invoice.</p></li>
+    </ol>
+    <div class="strip-note">
+      <div>
+        <h3>Your photos stay private</h3>
+        <p>We'll sign your NDA before you send anything. We never post or share your photos, and we delete them 30 days after delivery.</p>
+      </div>
+      <a class="btn-outline-sand btn-small" href="{% url 'studio:privacy' %}">How we handle files</a>
+    </div>
+  </div>
+</section>
+
 <!-- Time zones -->
-<section class="sec sec--dark overnight" data-overnight data-work-start="9" data-work-end="18">
+<section class="sec sec--paper overnight" data-overnight data-work-start="9" data-work-end="18">
   <div class="container-xl">
     <div class="row g-5 align-items-center">
       <div class="col-lg-5">
         <h2 class="sec-title">Your evening is our morning.</h2>
         <p class="sec-lead">Dhaka is 4 to 14 hours ahead of Europe and North America. That gap does a lot of the work: we retouch while your studio is closed.</p>
         <label class="overnight__label" for="client-city">Where are you?</label>
-        <select id="client-city" class="dark-select" data-city>
+        <select id="client-city" class="select-plain" data-city>
           <option value="America/New_York">New York</option>
           <option value="America/Chicago">Chicago</option>
           <option value="America/Los_Angeles">Los Angeles</option>
@@ -192,7 +273,7 @@
 </section>
 
 <!-- Hand work vs automatic tools -->
-<section class="sec sec--paper">
+<section class="sec sec--alabaster sec--line">
   <div class="container-xl">
     <div class="row g-5">
       <div class="col-lg-4">
@@ -216,33 +297,15 @@
   </div>
 </section>
 
-<!-- Process overview -->
-<section class="sec sec--white">
-  <div class="container-xl">
-    <div class="sec-head sec-head--split">
-      <div>
-        <h2 class="sec-title">How a batch moves through the studio</h2>
-      </div>
-      <a class="link-arrow" href="{% url 'studio:process' %}">The full process</a>
-    </div>
-    <ol class="steps">
-      <li><span class="steps__n">1</span><h3>You share the photos</h3><p>Upload them, or send a Drive, Dropbox or WeTransfer link with your style guide.</p></li>
-      <li><span class="steps__n">2</span><h3>We retouch them</h3><p>One retoucher edits each photo in Photoshop, following your brief.</p></li>
-      <li><span class="steps__n">3</span><h3>A second person checks</h3><p>Every file is checked zoomed in to 200% before it leaves the studio.</p></li>
-      <li><span class="steps__n">4</span><h3>You get them back</h3><p>Download, review, and ask for changes if anything is off. Then we invoice.</p></li>
-    </ol>
-  </div>
-</section>
-
 <!-- FAQ teaser -->
 {% if faqs %}
-<section class="sec sec--paper">
+<section class="sec sec--paper sec--line">
   <div class="container-xl">
     <div class="row g-5">
       <div class="col-lg-4">
         <h2 class="sec-title">Questions we hear first</h2>
         <p class="sec-lead">Something else on your mind? <a href="{% url 'studio:contact' %}">Ask us directly.</a></p>
-        <a class="link-arrow" href="{% url 'studio:faq' %}">All questions</a>
+        <p class="sec-more mt-4"><a class="link-arrow" href="{% url 'studio:faq' %}">All questions</a></p>
       </div>
       <div class="col-lg-8">
         <div class="qa">

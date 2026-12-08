@@ -5,7 +5,7 @@
 {% block content %}
 {% include "partials/page_hero.html" with title="A small studio, on purpose" lead="We started Kroma Post in 2026 in Savar, just outside Dhaka. One of us worked as a retoucher at a Dhaka photo-editing agency. The other builds software. We wanted to run the kind of studio we'd hire ourselves." %}
 
-<section class="sec sec--white">
+<section class="sec sec--paper">
   <div class="container-xl">
     <div class="row g-5 align-items-center">
       <div class="col-lg-6">
@@ -15,9 +15,9 @@
       </div>
       <div class="col-lg-6">
         <div class="values">
-          <div class="value"><i class="swatch" style="background:#383D96"></i><h3>Hand work, checked twice</h3><p>Automatic tools for the boring steps, a person for everything that shows. Every file gets a second pair of eyes.</p></div>
-          <div class="value"><i class="swatch" style="background:#469449"></i><h3>Straight answers</h3><p>If we can't hit a deadline, or a photo can't be saved, we say so before you pay for it.</p></div>
-          <div class="value"><i class="swatch" style="background:#E0A32E"></i><h3>Your photos stay yours</h3><p>We don't post client work without permission, and we delete files after 30 days.</p></div>
+          <div class="value"><h3>Hand work, checked twice</h3><p>Automatic tools for the boring steps, a person for everything that shows. Every file gets a second pair of eyes.</p></div>
+          <div class="value"><h3>Straight answers</h3><p>If we can't hit a deadline, or a photo can't be saved, we say so before you pay for it.</p></div>
+          <div class="value"><h3>Your photos stay yours</h3><p>We don't post client work without permission, and we delete files after 30 days.</p></div>
         </div>
       </div>
     </div>
@@ -25,7 +25,7 @@
 </section>
 
 {% if team %}
-<section class="sec sec--paper">
+<section class="sec sec--alabaster">
   <div class="container-xl">
     <div class="sec-head">
       <h2 class="sec-title">Who you'll be working with</h2>
@@ -36,7 +36,7 @@
       <article class="person">
         <div class="person__photo">
           {% if m.photo %}<img src="{{ m.photo.url }}" alt="{{ m }}">{% else %}
-          <span class="person__initials" style="background:{% cycle '#383D96' '#576C43' '#735244' '#5E3C6C' %}">{{ m.initials }}</span>{% endif %}
+          <span class="person__initials">{{ m.initials }}</span>{% endif %}
         </div>
         <div>
           <h3 class="person__name">{% if m.name %}{{ m.name }}{% else %}{{ m.role }}{% endif %}</h3>
