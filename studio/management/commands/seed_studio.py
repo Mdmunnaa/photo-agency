@@ -1,0 +1,220 @@
+"""
+Fill the site with starting content: services, FAQs, team and demo before/after pairs.
+
+    python manage.py seed_studio
+
+Safe to run again: it updates existing rows instead of duplicating them.
+Demo pairs use stock photos and disappear from the site automatically as soon as
+you upload one real before/after pair in the admin.
+"""
+from django.core.management.base import BaseCommand
+
+from studio.models import FAQ, PortfolioItem, Service, TeamMember
+
+
+def unsplash(photo_id, width=1600):
+    return f"https://images.unsplash.com/photo-{photo_id}?auto=format&fit=crop&w={width}&q=80"
+
+
+SERVICES = [
+    {
+        "slug": "clipping-path",
+        "title": "Clipping path and background removal",
+        "tab_label": "Cutouts",
+        "color": "#735244",
+        "summary": "Products cut out by hand with the pen tool, on pure white or transparent, with clean edges that hold up when zoomed in.",
+        "intro": "Automatic background removers are fast, but they leave soft halos, chew through laces and straps, and guess wrong on anything see-through. We trace every product by hand with Photoshop's pen tool, so the edge sits exactly where the product ends.",
+        "included": "Hand-drawn path around the product\nSeparate paths for parts you may want to recolor, like soles or straps\nPure white (#FFFFFF) or transparent background\nCrop, straighten and resize to your marketplace's rules\nPath kept inside the file so your team can reuse it",
+        "deliverables": "JPG on white, transparent PNG, PSD or TIFF with the path saved",
+        "turnaround": "Usually back in 24 hours",
+        "ideal_for": "Amazon and Shopify sellers, catalogs, shoes, bags and electronics",
+        "image_url": unsplash("1542291026-7eec264c27ff"),
+        "order": 1,
+    },
+    {
+        "slug": "ghost-mannequin",
+        "title": "Ghost mannequin",
+        "tab_label": "Ghost mannequin",
+        "color": "#505BA6",
+        "summary": "Clothing that keeps its 3D shape with no mannequin in sight, made by joining the outside shot with the inside of the collar.",
+        "intro": "Shoot the garment on a mannequin, then shoot the inside of the neck and back. We remove the mannequin, place the inner collar where it belongs, and shape the result so it looks worn by someone who isn't there.",
+        "included": "Mannequin removed and inner neck added\nSleeves, shoulders and hem evened out\nLint, dust, loose threads and creases cleaned\nSoft shadow inside the collar for depth\nColor matched to the real fabric",
+        "deliverables": "Layered PSD, JPG on white or grey, transparent PNG",
+        "turnaround": "Usually back in 24 hours",
+        "ideal_for": "Clothing brands, fashion stores and lookbook studios",
+        "image_url": unsplash("1591047139829-d91aecb6caea"),
+        "order": 2,
+    },
+    {
+        "slug": "jewelry-retouching",
+        "title": "Jewelry and watch retouching",
+        "tab_label": "Jewelry",
+        "color": "#E0A32E",
+        "summary": "Dust, scratches and studio reflections removed, metal cleaned up and stones given back their sparkle, without a fake, plastic look.",
+        "intro": "Macro lenses show everything: dust, fingerprints, tiny scratches, and the lights and camera reflected in polished metal. We clean all of that up and rebuild smooth, believable reflections, so the piece looks the way it does in the hand.",
+        "included": "Dust, fingerprints and fine scratches removed\nReflections of lights and camera toned down\nMetal surfaces smoothed with natural gradients\nStones sharpened and their color corrected\nPure white background and a soft shadow if you want one",
+        "deliverables": "16-bit TIFF, layered PSD, JPG and transparent PNG",
+        "turnaround": "24 to 48 hours, depending on detail",
+        "ideal_for": "Jewelers, watch sellers and auction houses",
+        "image_url": unsplash("1515562141207-7a88fb7ce338"),
+        "order": 3,
+    },
+    {
+        "slug": "color-correction",
+        "title": "Color correction and color variants",
+        "tab_label": "Color",
+        "color": "#C15A63",
+        "summary": "Photos matched to the real product, and extra colorways made from a single shot so you don't have to reshoot.",
+        "intro": "Returns often start with 'it looked different online'. We correct white balance and color so the photo matches the product, and if you sell the same item in several colors, we can make the other colorways from one photo, matched to your fabric swatch or Pantone reference.",
+        "included": "White balance and exposure fixed\nColor matched to a sample, swatch or Pantone code you send\nNew colorways made from one photo, keeping texture and highlights\nConsistent look across a whole collection\nWeb-ready and print-ready versions",
+        "deliverables": "Layered PSD with adjustment layers, JPG, WebP",
+        "turnaround": "Usually back in 24 hours",
+        "ideal_for": "Clothing, home goods, eyewear and anything sold in several colors",
+        "image_url": unsplash("1521572163474-6864f9cf17ab"),
+        "order": 4,
+    },
+    {
+        "slug": "shadows-and-reflections",
+        "title": "Shadows and reflections",
+        "tab_label": "Shadows",
+        "color": "#0885A1",
+        "summary": "A product on pure white can look like it's floating. We keep the real shadow or add a natural one, plus a mirror reflection if you like.",
+        "intro": "A cutout with no shadow looks pasted on. We keep the shadow from your original shot, or build a natural one that matches the light, and can add a soft mirror reflection for glossy products.",
+        "included": "Original shadow kept and cleaned\nNew drop shadow that matches the light direction\nMirror reflection for glossy products\nShadow on its own layer so you can switch it off\nGlass and liquid cleaned up for bottles and jars",
+        "deliverables": "Layered PSD, JPG on white, transparent PNG",
+        "turnaround": "Usually back in 24 hours",
+        "ideal_for": "Cosmetics, electronics, packaging and drinkware",
+        "image_url": unsplash("1556228578-0d85b1a4d571"),
+        "order": 5,
+    },
+    {
+        "slug": "beauty-retouching",
+        "title": "Skin and beauty retouching",
+        "tab_label": "Beauty",
+        "color": "#BB5695",
+        "summary": "Even skin tone and tidy hair, while keeping real skin texture. People should still look like themselves.",
+        "intro": "Good beauty retouching is hard to spot. We even out blemishes and tone, tidy stray hairs and fabric, and shape light with dodge and burn, while keeping pores and texture so skin still looks like skin.",
+        "included": "Blemishes and temporary marks removed\nSkin tone evened out, texture kept\nStray hairs and lint cleaned up\nLight shaped with dodge and burn\nClothing creases and background tidied",
+        "deliverables": "16-bit TIFF, layered PSD, JPG",
+        "turnaround": "24 to 48 hours",
+        "ideal_for": "Model shots, lookbooks, beauty and portrait photographers",
+        "image_url": unsplash("1534528741775-53994a69daeb"),
+        "order": 6,
+    },
+    {
+        "slug": "real-estate",
+        "title": "Real estate and interior photos",
+        "tab_label": "Property",
+        "color": "#576C43",
+        "summary": "Bracketed exposures blended by hand, so the room and the view out of the window both look right.",
+        "intro": "Send us your bracketed shots and we blend them by hand. Windows show the view instead of a white glare, lines stand straight, and yellow lamps and blue daylight stop fighting each other.",
+        "included": "3 to 5 exposures blended by hand\nWindows pulled so the view shows\nVertical lines straightened\nMixed lighting balanced\nSky replaced on request",
+        "deliverables": "High-resolution JPG or TIFF, sized for listings",
+        "turnaround": "12 to 24 hours",
+        "ideal_for": "Real estate photographers, agents and interior designers",
+        "image_url": unsplash("1600585154340-be6161a56a0c"),
+        "order": 7,
+    },
+]
+
+PORTFOLIO = [
+    ("Chronograph watch", "jewelry-retouching", "1523275335684-37898b6baf30", "chronograph_macro_08.tif",
+     "Removed dust and fine scratches on the glass\nToned down the softbox reflections on the case\nCleaned up the strap stitching\nCut out on pure white with a soft shadow",
+     "24 to 48 hours", True),
+    ("Denim jacket", "ghost-mannequin", "1591047139829-d91aecb6caea", "jacket_aw26_014.psd",
+     "Removed the mannequin and added the inner collar\nCleaned off lint, dust and loose threads\nEvened out the sleeves and shoulders\nAdded a soft shadow inside the neck",
+     "Usually back in 24 hours", False),
+    ("Ring and necklace set", "jewelry-retouching", "1515562141207-7a88fb7ce338", "pave_ring_108.tif",
+     "Removed dust and fingerprints\nSmoothed the gold without making it look plastic\nBrought back sparkle in the stones\nEvened out the background",
+     "24 to 48 hours", False),
+    ("Running shoe", "clipping-path", "1542291026-7eec264c27ff", "runner_sku44.psd",
+     "Hand-drawn path, with a separate one for the sole\nCleaned glue marks and scuffs\nPure white background for Amazon\nKept a natural shadow under the shoe",
+     "Usually back in 24 hours", False),
+    ("Serum bottle", "shadows-and-reflections", "1556228578-0d85b1a4d571", "serum_glass_09.tif",
+     "Cleaned the glass edges and reflections\nSharpened the label text\nMatched the color to the real product\nAdded a soft reflection underneath",
+     "Usually back in 24 hours", False),
+    ("Plain tee colorways", "color-correction", "1521572163474-6864f9cf17ab", "tee_basic_red.psd",
+     "Fixed white balance from the studio lights\nMatched red to the fabric swatch\nKept the knit texture and folds\nExported web and print versions",
+     "Usually back in 24 hours", False),
+    ("Wireless headphones", "shadows-and-reflections", "1505740420928-5e560c06d30e", "headphones_hero_02.psd",
+     "Removed dust and fingerprints on the ear cups\nBuilt a soft contact shadow\nShadow kept on its own layer\nBrightened the background evenly",
+     "Usually back in 24 hours", False),
+    ("Portrait for a lookbook", "beauty-retouching", "1534528741775-53994a69daeb", "lookbook_portrait_11.tif",
+     "Evened out skin tone, kept texture\nTidied stray hairs\nShaped light with dodge and burn\nCleaned up the background",
+     "24 to 48 hours", False),
+    ("Living room listing", "real-estate", "1600585154340-be6161a56a0c", "living_room_hdr_03.tif",
+     "Blended 5 exposures by hand\nPulled the window view\nStraightened vertical lines\nBalanced lamp and daylight color",
+     "12 to 24 hours", False),
+]
+
+# Outline of the demo watch, used for the "Pen path" layer in the home page hero.
+WATCH_PATH = (
+    "M 352 108 L 448 108 L 458 188 C 514 214, 538 274, 528 336 C 518 392, 482 422, 446 432 "
+    "L 436 514 L 364 514 L 354 432 C 308 416, 276 370, 276 310 C 276 248, 308 208, 352 188 Z"
+)
+
+FAQS = [
+    ("files", "What files can I send?", "JPG, PNG, TIFF, PSD, and RAW files from most cameras. We send back whatever you need: layered PSD, TIFF, transparent PNG, or JPG sized for your store.", True, 1),
+    ("files", "How do I send my photos?", "For a free test, upload up to 3 photos on the free test page, or paste a Google Drive, Dropbox or WeTransfer link. For regular work we set up a shared folder so you can just drop new shoots in.", True, 2),
+    ("files", "Can you work from my style guide?", "Yes, please send it. Background color, margins, shadow, crop, file names and sizes: we save it as a checklist for your account and follow it on every batch.", False, 3),
+    ("work", "How fast will I get them back?", "Within 24 hours for most batches, or 12 hours if you ask for rush. Very large batches get an agreed date before we start. We're on Bangladesh time (GMT+6), so photos sent at the end of your day in Europe or the US are usually back by your morning.", True, 4),
+    ("work", "What if I don't like the result?", "Tell us what's off and we'll redo it at no charge. Revisions are free until the photo matches what you asked for.", True, 5),
+    ("work", "Do you use AI or automatic tools?", "We use automatic tools to speed up boring steps, like a first rough mask. The cutout, the cleanup and the final check are done by hand, by a person, in Photoshop.", False, 6),
+    ("work", "Who actually edits my photos?", "Our own retouchers, working from our studio near Dhaka. We don't pass your photos on to freelancers or other companies.", False, 7),
+    ("pricing", "How much does it cost?", "You pay per photo, and the price depends on how complex the photo is. After your free test we'll tell you the exact per-photo price for your kind of work. Regular monthly volume gets a lower price.", True, 8),
+    ("pricing", "How do I pay?", "We email an invoice in US dollars for each batch, or once a month if you're on a monthly plan. You can pay by card or bank transfer.", False, 9),
+    ("pricing", "Do I have to pay for the free test?", "No. Send up to 3 photos and you'll get them back edited, with no payment details needed.", False, 10),
+    ("privacy", "Are my photos kept private?", "We never share or post your photos without your written permission. Files are deleted 30 days after delivery unless you ask us to keep them longer.", False, 11),
+    ("privacy", "Will you sign an NDA?", "Yes. Send us yours before you send any photos, or ask for ours.", False, 12),
+]
+
+TEAM = [
+    {"name": "", "role": "Lead retoucher", "order": 1,
+     "bio": "Worked full-time in Photoshop at a Dhaka photo-editing agency before we started Kroma Post. Does the hardest cutouts and checks every file before it goes out."},
+    {"name": "Munna", "role": "Operations and technology", "order": 2,
+     "bio": "Software developer. Answers your emails, sends quotes and invoices, and built the tools we use to move your files safely."},
+]
+
+
+class Command(BaseCommand):
+    help = "Add starting content (services, FAQs, team, demo before/after pairs)."
+
+    def handle(self, *args, **options):
+        services = {}
+        for data in SERVICES:
+            slug = data["slug"]
+            obj, _ = Service.objects.update_or_create(slug=slug, defaults=data)
+            services[slug] = obj
+
+        for order, (title, service_slug, photo_id, file_name, steps, turnaround, featured) in enumerate(PORTFOLIO, 1):
+            url = unsplash(photo_id)
+            PortfolioItem.objects.update_or_create(
+                title=title,
+                is_demo=True,
+                defaults={
+                    "service": services[service_slug],
+                    "before_url": url,
+                    "after_url": url,
+                    "raw_look": True,
+                    "file_name": file_name,
+                    "what_we_did": steps,
+                    "turnaround": turnaround,
+                    "featured": featured,
+                    "pen_path": WATCH_PATH if featured else "",
+                    "order": order,
+                },
+            )
+
+        for topic, question, answer, on_home, order in FAQS:
+            FAQ.objects.update_or_create(
+                question=question,
+                defaults={"topic": topic, "answer": answer, "show_on_home": on_home, "order": order},
+            )
+
+        for member in TEAM:
+            TeamMember.objects.update_or_create(role=member["role"], defaults=member)
+
+        self.stdout.write(self.style.SUCCESS(
+            f"Ready: {Service.objects.count()} services, {PortfolioItem.objects.count()} portfolio pairs, "
+            f"{FAQ.objects.count()} FAQs, {TeamMember.objects.count()} team members."
+        ))

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ service.title }} | {{ STUDIO.name }}{% endblock %}
+{% block description %}{{ service.summary }}{% endblock %}
+{% block og_title %}{{ service.title }} | {{ STUDIO.name }}{% endblock %}
+{% block og_description %}{{ service.summary }}{% endblock %}
+
+{% block content %}
+<section class="service-hero" style="--cat:{{ service.color }}">
+  <div class="container-xl">
+    <div class="row g-5 align-items-center">
+      <div class="col-lg-6">
+        <p class="crumb"><a href="{% url 'studio:services' %}">Services</a></p>
+        <h1 class="page-hero__title">{{ service.title }}</h1>
+        <p class="page-hero__lead">{{ service.summary }}</p>
+        <div class="hero__actions">
+          <a class="btn-gold" href="{% url 'studio:free_test' %}?service={{ service.slug }}">Send 3 photos free</a>
+          <a class="link-light" href="#examples">See examples</a>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="service-hero__img"><img src="{{ service.image_src }}" alt="" ></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--white">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-6">
+        <h2 class="sec-title">What we do</h2>
+        <p class="prose">{{ service.intro }}</p>
+      </div>
+      <div class="col-lg-6">
+        <ul class="tick-list tick-list--large" style="--cat:{{ service.color }}">
+          {% for line in service.included_list %}<li>{{ line }}</li>{% endfor %}
+        </ul>
+        <dl class="spec spec--boxed">
+          <div><dt>You get</dt><dd>{{ service.deliverables }}</dd></div>
+          <div><dt>Turnaround</dt><dd>{{ service.turnaround }}</dd></div>
+          <div><dt>Good for</dt><dd>{{ service.ideal_for }}</dd></div>
+          <div><dt>Price</dt><dd>Per photo, based on complexity. <a href="{% url 'studio:pricing' %}">How pricing works</a></dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if items %}
+<section class="sec sec--paper" id="examples">
+  <div class="container-xl">
+    <div class="sec-head">
+      <h2 class="sec-title">Examples</h2>
+      <p class="sec-lead">Drag the line across each photo to compare.</p>
+    </div>
+    <div class="row g-4 g-lg-5">
+      {% for item in items %}
+      <div class="{% if items|length == 1 %}col-lg-9{% else %}col-lg-6{% endif %}">
+        <figure class="work-card">
+          {% include "partials/compare.html" with item=item ratio="wide" %}
+          <figcaption>
+            <span class="work-card__title">{{ item.title }}</span>
+            {% if item.steps %}<ul class="work-card__steps">{% for step in item.steps %}<li>{{ step }}</li>{% endfor %}</ul>{% endif %}
+          </figcaption>
+        </figure>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="sec sec--white">
+  <div class="container-xl">
+    <div class="sec-head"><h2 class="sec-title">Other services</h2></div>
+    <div class="mini-grid">
+      {% for s in others %}
+      <a class="mini-card" href="{{ s.get_absolute_url }}">
+        <span class="mini-card__img"><img src="{{ s.image_src }}" alt="" loading="lazy"></span>
+        <span class="mini-card__name"><i class="swatch" style="background:{{ s.color }}"></i>{{ s.title }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

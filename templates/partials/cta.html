@@ -1,0 +1,20 @@
+<section class="cta-band">
+  <div class="container-xl">
+    <div class="row g-5 align-items-center">
+      <div class="col-lg-7">
+        <h2 class="cta-band__title">See what we'd do with your photos.</h2>
+        <p class="cta-band__text">Send us 3 photos. We'll retouch them and send them back with an exact price. It's free, and you don't need a card.</p>
+        <div class="cta-band__actions">
+          <a class="btn-gold" href="{% url 'studio:free_test' %}">Send 3 photos free</a>
+          <a class="link-light" href="mailto:{{ STUDIO.email }}">or email {{ STUDIO.email }}</a>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="target-card" aria-hidden="true">
+          <div class="target-card__grid">{% for c in COLOR_CHART %}<i style="background:{{ c }}"></i>{% endfor %}</div>
+          <div class="target-card__foot"><span>{{ STUDIO.name }}</span><span>Reference chart, 24 patches</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Services | {{ STUDIO.name }}{% endblock %}
+{% block description %}Clipping paths, ghost mannequin, jewelry, color correction, shadows, beauty and real estate retouching, done by hand.{% endblock %}
+
+{% block content %}
+{% include "partials/page_hero.html" with title="Services" lead="Everything is done by hand in Photoshop, checked by a second retoucher, and sent back in the file format you need." %}
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="service-rows">
+      {% for s in services %}
+      <article class="service-row{% cycle '' ' service-row--flip' %}" style="--cat:{{ s.color }}">
+        <a class="service-row__img" href="{{ s.get_absolute_url }}" tabindex="-1" aria-hidden="true">
+          <img src="{{ s.image_src }}" alt="" loading="lazy">
+        </a>
+        <div class="service-row__body">
+          <p class="service-row__tag"><i class="swatch" style="background:{{ s.color }}"></i>{{ s.tab_label }}</p>
+          <h2 class="service-row__title"><a href="{{ s.get_absolute_url }}">{{ s.title }}</a></h2>
+          <p class="service-row__text">{{ s.summary }}</p>
+          <dl class="spec">
+            <div><dt>You get</dt><dd>{{ s.deliverables }}</dd></div>
+            <div><dt>Turnaround</dt><dd>{{ s.turnaround }}</dd></div>
+            <div><dt>Good for</dt><dd>{{ s.ideal_for }}</dd></div>
+          </dl>
+          <div class="service-row__actions">
+            <a class="btn-ink" href="{{ s.get_absolute_url }}">About {{ s.tab_label|lower }}</a>
+            <a class="link-arrow" href="{% url 'studio:free_test' %}?service={{ s.slug }}">Try it free</a>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /free-test/thanks/
+Disallow: /contact/thanks/
+
+Sitemap: {{ STUDIO.site_url }}/sitemap.xml

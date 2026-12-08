@@ -1,0 +1,8 @@
+{% comment %}Inner page header. Pass title, lead, and optionally crumb (parent label) and crumb_url.{% endcomment %}
+<section class="page-hero">
+  <div class="container-xl">
+    {% if crumb %}<p class="crumb"><a href="{{ crumb_url }}">{{ crumb }}</a></p>{% endif %}
+    <h1 class="page-hero__title">{{ title }}</h1>
+    {% if lead %}<p class="page-hero__lead">{{ lead }}</p>{% endif %}
+  </div>
+</section>

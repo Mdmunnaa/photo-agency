@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Pricing | {{ STUDIO.name }}{% endblock %}
+{% block description %}How our per-photo pricing works, what makes a photo simple or complex, and how to pay.{% endblock %}
+
+{% block content %}
+{% include "partials/page_hero.html" with title="How pricing works" lead="You pay per photo. A plain box on white costs much less than a diamond necklace, so the price depends on how much work a photo needs." %}
+
+<section class="sec sec--white">
+  <div class="container-xl">
+    <div class="sec-head">
+      <h2 class="sec-title">What makes a photo more work</h2>
+      <p class="sec-lead">After your free test we'll tell you which level your photos fall into and the exact price per photo.</p>
+    </div>
+    <div class="levels">
+      <article class="level">
+        <div class="level__meter" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+        <h3>Simple</h3>
+        <p>Solid shapes with few curves and no holes.</p>
+        <p class="level__eg">Boxes, books, phones, bottles</p>
+      </article>
+      <article class="level">
+        <div class="level__meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+        <h3>Medium</h3>
+        <p>More curves and a few gaps you can see through.</p>
+        <p class="level__eg">Shoes, mugs, bags with handles</p>
+      </article>
+      <article class="level">
+        <div class="level__meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+        <h3>Complex</h3>
+        <p>Lots of curves, holes and thin parts, or several products in one shot.</p>
+        <p class="level__eg">Jewelry, chairs, bicycles, ghost mannequin</p>
+      </article>
+      <article class="level">
+        <div class="level__meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+        <h3>Very complex</h3>
+        <p>Fine detail everywhere: hair, lace, chains, plants, see-through fabric.</p>
+        <p class="level__eg">Lace dresses, fur, plants, fine chains</p>
+      </article>
+    </div>
+    <p class="note">Extras like shadows, color variants or retouching on top of a cutout are priced per photo too. Everything is in your quote before we start.</p>
+  </div>
+</section>
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="sec-head">
+      <h2 class="sec-title">Ways to work with us</h2>
+    </div>
+    <div class="plans">
+      <article class="plan">
+        <h3 class="plan__name">One batch</h3>
+        <p class="plan__for">For a new collection or a one-off shoot.</p>
+        <ul class="tick-list">
+          <li>Quote before we start</li>
+          <li>Pay when the batch is done</li>
+          <li>Free revisions</li>
+        </ul>
+        <a class="btn-ink" href="{% url 'studio:free_test' %}">Start with a free test</a>
+      </article>
+      <article class="plan plan--dark">
+        <h3 class="plan__name">Monthly</h3>
+        <p class="plan__for">For brands and studios that shoot every week.</p>
+        <ul class="tick-list">
+          <li>Lower price per photo for steady volume</li>
+          <li>Your style guide saved as a checklist</li>
+          <li>Shared folder: drop photos in, get them back</li>
+          <li>One invoice at the end of the month</li>
+        </ul>
+        <a class="btn-gold" href="{% url 'studio:contact' %}">Talk to us</a>
+      </article>
+      <article class="plan">
+        <h3 class="plan__name">Your own retoucher</h3>
+        <p class="plan__for">For large, steady volume, usually 2,000+ photos a month.</p>
+        <ul class="tick-list">
+          <li>A retoucher who works only on your photos</li>
+          <li>Trained on your brand and products</li>
+          <li>Fixed monthly price</li>
+        </ul>
+        <a class="btn-ink" href="{% url 'studio:contact' %}">Ask about it</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--white">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-5">
+        <h2 class="sec-title">Paying us</h2>
+      </div>
+      <div class="col-lg-7">
+        <dl class="spec spec--boxed">
+          <div><dt>Currency</dt><dd>US dollars</dd></div>
+          <div><dt>Invoices</dt><dd>By email, per batch or once a month</dd></div>
+          <div><dt>How to pay</dt><dd>Card or bank transfer</dd></div>
+          <div><dt>Free test</dt><dd>Up to 3 photos, no card needed</dd></div>
+          <div><dt>Not happy?</dt><dd>We redo it free. See our <a href="{% url 'studio:refunds' %}">refund and revision policy</a>.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Page not found | {{ STUDIO.name }}{% endblock %}
+{% block cta %}{% endblock %}
+{% block content %}
+<section class="thanks">
+  <div class="container-xl">
+    <div class="thanks__chart" aria-hidden="true">{% for c in COLOR_CHART %}<i style="background:{{ c }}"></i>{% endfor %}</div>
+    <h1 class="page-hero__title">This page has been cropped out.</h1>
+    <p class="page-hero__lead">The link may be old, or the address mistyped. Try one of these instead.</p>
+    <div class="hero__actions">
+      <a class="btn-gold" href="{% url 'studio:home' %}">Home page</a>
+      <a class="link-light" href="{% url 'studio:work' %}">Our work</a>
+      <a class="link-light" href="{% url 'studio:contact' %}">Contact us</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

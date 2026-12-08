@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Contact | {{ STUDIO.name }}{% endblock %}
+{% block description %}Email {{ STUDIO.name }} or send us a message. We reply within one working day.{% endblock %}
+{% block cta %}{% endblock %}
+
+{% block content %}
+{% include "partials/page_hero.html" with title="Talk to us" lead="Questions, a monthly plan, an NDA, a big batch with a tight deadline: write to us and one of us will reply within one working day." %}
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <div class="contact-list">
+          <div><p class="contact-list__k">Email</p><p class="contact-list__v"><a href="mailto:{{ STUDIO.email }}">{{ STUDIO.email }}</a></p></div>
+          {% if STUDIO.whatsapp %}<div><p class="contact-list__k">WhatsApp</p><p class="contact-list__v"><a href="https://wa.me/{{ STUDIO.whatsapp }}" rel="noopener">Message us</a></p></div>{% endif %}
+          <div><p class="contact-list__k">Studio</p><p class="contact-list__v">{{ STUDIO.location }}</p></div>
+          <div><p class="contact-list__k">Hours</p><p class="contact-list__v">Sunday to Thursday, 9 am to 6 pm GMT+6</p></div>
+          <div><p class="contact-list__k">Want to try us first?</p><p class="contact-list__v"><a href="{% url 'studio:free_test' %}">Send 3 photos free</a></p></div>
+        </div>
+      </div>
+      <div class="col-lg-8">
+        <form class="form-card" method="post" novalidate>
+          {% csrf_token %}
+          <div class="row g-3">
+            {% for field in form %}
+            <div class="{% if field.name == 'message' or field.name == 'subject' %}col-12{% else %}col-md-6{% endif %}">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="opt">(optional)</span>{% endif %}</label>
+              {{ field }}
+              {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+            </div>
+            {% endfor %}
+          </div>
+          <div class="form-foot">
+            <p>We only use your details to reply to you.</p>
+            <button type="submit" class="btn-ink">Send message</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

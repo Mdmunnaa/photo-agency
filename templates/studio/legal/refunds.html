@@ -1,0 +1,19 @@
+{% extends "studio/legal/legal_base.html" %}
+{% block title %}Refunds and revisions | {{ STUDIO.name }}{% endblock %}
+{% block legal_title %}Refunds and revisions{% endblock %}
+{% block legal_body %}
+<p>We'd rather fix a photo than refund it, but if we can't get it right, you shouldn't pay for it.</p>
+
+<h2>Free test</h2>
+<p>The free test of up to 3 photos costs nothing and you don't need to give us payment details.</p>
+
+<h2>Revisions</h2>
+<p>If an edited photo doesn't match the brief you gave us, tell us within 14 days of delivery. We'll redo it free, as many times as it takes to match the brief.</p>
+
+<h2>Refunds</h2>
+<p>If we still can't deliver a photo that matches your brief after revisions, we'll refund what you paid for that photo, or take it off your invoice if you haven't paid yet.</p>
+<p>We don't refund work that matched the brief, or changes you decide on after delivery. We're happy to do those as new work.</p>
+
+<h2>How to ask</h2>
+<p>Email <a href="mailto:{{ STUDIO.email }}">{{ STUDIO.email }}</a> with your invoice number and the photos you're unhappy with. Refunds go back the way you paid, usually within 10 working days.</p>
+{% endblock %}
