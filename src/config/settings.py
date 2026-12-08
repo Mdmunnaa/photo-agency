@@ -115,7 +115,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 if ON_CLOUDFLARE:
     # D1 database, bound as "DB" in wrangler.jsonc. Schema changes are applied with
     # `wrangler d1 migrations apply`, using the SQL files in cloudflare/migrations.
-    DATABASES = {"default": {"ENGINE": "django_cf.db.backends.d1", "CLOUDFLARE_BINDING": "DB"}}
+    DATABASES = {"default": {"ENGINE": "studio.d1", "CLOUDFLARE_BINDING": "DB"}}
 else:
     import dj_database_url
 

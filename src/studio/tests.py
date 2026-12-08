@@ -90,6 +90,17 @@ class SiteTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 404)
 
+    @override_settings(ADMIN_SETUP_TOKEN="a-long-setup-token-123")
+    def test_setup_finishes_content_if_admin_already_exists(self):
+        from django.contrib.auth import get_user_model
+
+        get_user_model().objects.create_superuser("masteradmin", password="Very-long-pass-123")
+        Service.objects.all().delete()
+        url = reverse("setup_admin", args=["a-long-setup-token-123"])
+        self.assertRedirects(self.client.get(url), reverse("admin:index"), fetch_redirect_response=False)
+        self.assertEqual(Service.objects.count(), 7)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
     def test_trial_files_are_private(self):
         from django.contrib.auth import get_user_model
         from django.core.files.base import ContentFile
