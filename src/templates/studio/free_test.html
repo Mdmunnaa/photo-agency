@@ -27,7 +27,8 @@
 
           <div class="row g-3">
             {% for field in form %}
-              {% if field.name == "photos" %}
+              {% if field.name == "news" %}{% include "partials/checkbox.html" %}
+              {% elif field.name == "photos" %}
               <div class="col-12">
                 <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
                 <label class="dropzone" for="{{ field.id_for_label }}" data-dropzone>
@@ -49,7 +50,7 @@
             {% endfor %}
           </div>
           <div class="form-foot">
-            <p>We only use your details to reply about your photos. See our <a href="{% url 'studio:privacy' %}">privacy policy</a>.</p>
+            <p>We use your details to reply about your photos. We only send news if you tick the box. See our <a href="{% url 'studio:privacy' %}">privacy policy</a>.</p>
             <button type="submit" class="btn-main">Send 3 photos free</button>
           </div>
         </form>

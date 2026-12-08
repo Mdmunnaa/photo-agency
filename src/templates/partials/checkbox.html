@@ -1,0 +1,4 @@
+<div class="col-12">
+  <label class="check" for="{{ field.id_for_label }}">{{ field }}<span>{{ field.label }}</span></label>
+  {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+</div>

@@ -1,0 +1,23 @@
+{% extends "app_base.html" %}
+{% block title %}Start a project | {{ STUDIO.name }}{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{% url 'portal:home' %}">My projects</a></p>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <h1 class="app-title">Start a project</h1>
+    <p class="app-lead">Tell us what you need. On the next page you can upload your photos, at full quality.</p>
+    <form method="post" class="form-card mt-4" novalidate>
+      {% csrf_token %}
+      <div class="row g-3">
+        {% with field=form.title col="col-md-7" %}{% include "partials/field.html" %}{% endwith %}
+        {% with field=form.service col="col-md-5" %}{% include "partials/field.html" %}{% endwith %}
+        {% with field=form.message %}{% include "partials/field.html" %}{% endwith %}
+      </div>
+      <div class="form-foot">
+        <p>You'll be able to add files and keep talking in the project chat.</p>
+        <button type="submit" class="btn-main">Start project</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

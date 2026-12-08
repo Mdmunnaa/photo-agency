@@ -1,0 +1,21 @@
+{% extends "app_base.html" %}
+{% block shell %}
+<div class="hq">
+  <nav class="hq-nav" aria-label="HQ">
+    <a href="{% url 'hq:home' %}" {% if nav == "home" %}aria-current="page"{% endif %}>Overview</a>
+    <a href="{% url 'hq:inbox' %}" {% if nav == "inbox" %}aria-current="page"{% endif %}>Projects and chat{% if hq_counts.unread %}<b>{{ hq_counts.unread }}</b>{% endif %}</a>
+    <a href="{% url 'hq:tests' %}" {% if nav == "tests" %}aria-current="page"{% endif %}>Free tests{% if hq_counts.tests %}<b>{{ hq_counts.tests }}</b>{% endif %}</a>
+    <a href="{% url 'hq:inquiries' %}" {% if nav == "inquiries" %}aria-current="page"{% endif %}>Website messages{% if hq_counts.inquiries %}<b>{{ hq_counts.inquiries }}</b>{% endif %}</a>
+    <a href="{% url 'hq:clients' %}" {% if nav == "clients" %}aria-current="page"{% endif %}>Clients</a>
+    <span class="hq-nav__group">Email marketing</span>
+    <a href="{% url 'hq:contacts' %}" {% if nav == "contacts" %}aria-current="page"{% endif %}>Contacts</a>
+    <a href="{% url 'hq:campaigns' %}" {% if nav == "campaigns" %}aria-current="page"{% endif %}>Campaigns</a>
+    <span class="hq-nav__group">Website</span>
+    <a href="{% url 'admin:index' %}">Edit site content</a>
+  </nav>
+  <main id="main" class="hq-main">
+    {% include "partials/messages.html" %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "portal/_auth_layout.html" %}
+{% block title %}Log in | {{ STUDIO.name }}{% endblock %}
+{% block card %}
+<h1 class="auth__title">Log in</h1>
+<p class="auth__lead">See your projects, send photos and talk to the retoucher working on them.</p>
+{% include "portal/_google_button.html" %}
+<form method="post" novalidate class="row g-3">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  {% if form.non_field_errors %}<div class="col-12"><div class="form-alert" role="alert">Email or password is wrong. Please try again.</div></div>{% endif %}
+  {% with field=form.username %}{% include "partials/field.html" %}{% endwith %}
+  {% with field=form.password %}{% include "partials/field.html" %}{% endwith %}
+  <div class="col-12 auth__row">
+    <button type="submit" class="btn-main">Log in</button>
+    <a class="auth__small" href="{% url 'portal:password_reset' %}">Forgot your password?</a>
+  </div>
+</form>
+<p class="auth__switch">New here? <a href="{% url 'portal:signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Create an account</a></p>
+{% endblock %}

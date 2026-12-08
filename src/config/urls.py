@@ -4,6 +4,7 @@ from django.urls import include, path
 from django.views.generic import TemplateView
 
 from studio.sitemaps import ServiceSitemap, StaticSitemap
+from hq.views import unsubscribe
 from studio.views import media, setup_admin
 
 admin.site.site_header = "Kroma Post admin"
@@ -16,6 +17,9 @@ urlpatterns = [
     path("robots.txt", TemplateView.as_view(template_name="robots.txt", content_type="text/plain")),
     path("media/<path:name>", media, name="media"),
     path("setup/<str:token>/", setup_admin, name="setup_admin"),
+    path("hq/", include("hq.urls")),
+    path("unsubscribe/<str:token>/", unsubscribe, name="unsubscribe"),
+    path("", include("portal.urls")),
     path("", include("studio.urls")),
 ]
 

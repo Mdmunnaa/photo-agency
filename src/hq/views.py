@@ -1,0 +1,349 @@
+import csv
+import logging
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import user_passes_test
+from django.core.mail import EmailMultiAlternatives
+from django.db.models import Count, F, Q
+from django.http import Http404, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
+from portal.models import Attachment, Project
+from portal.views import thread_context
+from studio.email import send_batch
+from studio.http import HttpError
+from studio.models import ContactMessage, TrialRequest
+
+from . import emails
+from .forms import CampaignForm, ContactForm, ImportForm, StatusForm
+from .models import Campaign, Contact
+
+log = logging.getLogger(__name__)
+User = get_user_model()
+
+staff_required = user_passes_test(lambda u: u.is_active and u.is_staff, login_url="portal:login")
+BATCH_SIZE = 50
+
+
+def base_url(request):
+    url = request.build_absolute_uri("/").rstrip("/")
+    if settings.ON_CLOUDFLARE and url.startswith("http://"):
+        url = "https://" + url[len("http://"):]
+    return url
+
+
+def unread_projects():
+    return Project.objects.filter(last_client_message_at__isnull=False).filter(
+        Q(staff_read_at__isnull=True) | Q(staff_read_at__lt=F("last_client_message_at"))
+    )
+
+
+def sending_ready():
+    return bool(settings.RESEND_API_KEY) or not settings.ON_CLOUDFLARE
+
+
+# ---------- Overview ----------
+
+@staff_required
+def home(request):
+    week = timezone.now() - timedelta(days=7)
+    stats = {
+        "unread": unread_projects().count(),
+        "open": Project.objects.exclude(status=Project.Status.CLOSED).count(),
+        "tests": TrialRequest.objects.filter(status="new").count(),
+        "inquiries": ContactMessage.objects.filter(handled=False).count(),
+        "clients": User.objects.filter(is_staff=False).count(),
+        "new_clients": User.objects.filter(is_staff=False, date_joined__gte=week).count(),
+        "subscribed": Contact.objects.filter(subscribed=True).count(),
+    }
+    return render(request, "hq/home.html", {
+        "stats": stats,
+        "projects": Project.objects.select_related("client")[:8],
+        "tests": TrialRequest.objects.select_related("service")[:6],
+        "nav": "home",
+    })
+
+
+# ---------- Projects and chat ----------
+
+@staff_required
+def inbox(request):
+    projects = Project.objects.select_related("client", "service").annotate(n_files=Count("files", filter=Q(files__is_uploaded=True)))
+    show = request.GET.get("show", "open")
+    if show == "unread":
+        projects = projects.filter(pk__in=unread_projects().values("pk"))
+    elif show == "open":
+        projects = projects.exclude(status=Project.Status.CLOSED)
+    elif show in Project.Status.values:
+        projects = projects.filter(status=show)
+    return render(request, "hq/inbox.html", {"projects": projects, "show": show, "statuses": Project.Status.choices, "nav": "inbox"})
+
+
+@staff_required
+def project(request, pk):
+    project = get_object_or_404(Project.objects.select_related("client", "service", "client__client_profile"), pk=pk)
+    project.mark_read(request.user)
+    ctx = thread_context(request, project)
+    ctx.update({"status_form": StatusForm(instance=project), "nav": "inbox"})
+    return render(request, "hq/project.html", ctx)
+
+
+@staff_required
+@require_POST
+def project_status(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    form = StatusForm(request.POST, instance=project)
+    if form.is_valid():
+        form.save()
+        messages.success(request, f"Marked as {project.get_status_display().lower()}.")
+    return redirect("hq:project", pk=pk)
+
+
+@staff_required
+def clients(request):
+    people = (
+        User.objects.filter(is_staff=False)
+        .select_related("client_profile")
+        .annotate(n_projects=Count("projects"))
+        .order_by("-date_joined")
+    )
+    q = request.GET.get("q", "").strip()
+    if q:
+        people = people.filter(Q(email__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(client_profile__company__icontains=q))
+    return render(request, "hq/clients.html", {"people": people, "q": q, "nav": "clients"})
+
+
+# ---------- Website requests ----------
+
+@staff_required
+def tests(request):
+    items = TrialRequest.objects.select_related("service").annotate(n_files=Count("files"))
+    show = request.GET.get("show", "")
+    if show:
+        items = items.filter(status=show)
+    return render(request, "hq/tests.html", {"items": items, "show": show, "statuses": TrialRequest.STATUS, "nav": "tests"})
+
+
+@staff_required
+def test_detail(request, pk):
+    item = get_object_or_404(TrialRequest.objects.select_related("service"), pk=pk)
+    if request.method == "POST":
+        status = request.POST.get("status")
+        if status in dict(TrialRequest.STATUS):
+            item.status = status
+            item.save(update_fields=["status"])
+            messages.success(request, "Status saved.")
+        return redirect("hq:test", pk=pk)
+    return render(request, "hq/test_detail.html", {"item": item, "statuses": TrialRequest.STATUS, "nav": "tests"})
+
+
+@staff_required
+def inquiries(request):
+    if request.method == "POST":
+        ContactMessage.objects.filter(pk=request.POST.get("id")).update(handled=request.POST.get("handled") == "1")
+        return redirect(request.get_full_path())
+    items = ContactMessage.objects.order_by("handled", "-created")
+    return render(request, "hq/inquiries.html", {"items": items, "nav": "inquiries"})
+
+
+# ---------- Contacts ----------
+
+@staff_required
+def contacts(request):
+    items = Contact.objects.all()
+    q = request.GET.get("q", "").strip()
+    show = request.GET.get("show", "")
+    if q:
+        items = items.filter(Q(email__icontains=q) | Q(name__icontains=q) | Q(company__icontains=q))
+    if show == "subscribed":
+        items = items.filter(subscribed=True)
+    elif show == "unsubscribed":
+        items = items.filter(subscribed=False)
+    elif show in Contact.Source.values:
+        items = items.filter(source=show)
+
+    if request.GET.get("export") == "csv":
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="contacts.csv"'
+        writer = csv.writer(response)
+        writer.writerow(["email", "name", "company", "source", "subscribed", "added"])
+        for c in items:
+            writer.writerow([c.email, c.name, c.company, c.get_source_display(), "yes" if c.subscribed else "no", c.created.date()])
+        return response
+
+    form = ContactForm(request.POST or None, initial={"subscribed": True})
+    if request.method == "POST":
+        if "toggle" in request.POST:
+            c = get_object_or_404(Contact, pk=request.POST["toggle"])
+            if c.subscribed:
+                c.unsubscribe()
+            else:
+                c.subscribed, c.unsubscribed_at = True, None
+                c.save(update_fields=["subscribed", "unsubscribed_at"])
+            return redirect(request.get_full_path())
+        if form.is_valid():
+            contact = form.save(commit=False)
+            contact.source = Contact.Source.MANUAL
+            contact.save()
+            messages.success(request, f"Added {contact.email}.")
+            return redirect("hq:contacts")
+    counts = {
+        "all": Contact.objects.count(),
+        "subscribed": Contact.objects.filter(subscribed=True).count(),
+    }
+    return render(request, "hq/contacts.html", {
+        "items": items[:500], "total": items.count(), "q": q, "show": show, "form": form,
+        "counts": counts, "sources": Contact.Source.choices, "nav": "contacts",
+    })
+
+
+@staff_required
+def contacts_import(request):
+    form = ImportForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        added = updated = 0
+        for email, name, company in form.rows():
+            exists = Contact.objects.filter(email=email).exists()
+            contact = Contact.remember(email, name, company, Contact.Source.IMPORT, opted_in=False)
+            if not exists:
+                contact.subscribed = True
+                contact.save(update_fields=["subscribed"])
+                added += 1
+            else:
+                updated += 1
+        messages.success(request, f"Added {added} new contacts. {updated} were already in the list and were left as they were.")
+        return redirect("hq:contacts")
+    return render(request, "hq/contacts_import.html", {"form": form, "nav": "contacts"})
+
+
+# ---------- Campaigns ----------
+
+@staff_required
+def campaigns(request):
+    return render(request, "hq/campaigns.html", {
+        "items": Campaign.objects.all(), "nav": "campaigns", "sending_ready": sending_ready(),
+        "subscribed": Contact.objects.filter(subscribed=True).count(),
+    })
+
+
+@staff_required
+def campaign_edit(request, pk=None):
+    campaign = get_object_or_404(Campaign, pk=pk) if pk else None
+    if campaign and campaign.status != Campaign.Status.DRAFT:
+        messages.info(request, "This campaign has been sent, so it can't be changed. Make a copy instead.")
+        return redirect("hq:campaign", pk=campaign.pk)
+    form = CampaignForm(request.POST or None, instance=campaign)
+    if request.method == "POST" and form.is_valid():
+        campaign = form.save()
+        messages.success(request, "Saved.")
+        return redirect("hq:campaign", pk=campaign.pk)
+    return render(request, "hq/campaign_edit.html", {"form": form, "campaign": campaign, "nav": "campaigns"})
+
+
+@staff_required
+def campaign(request, pk):
+    campaign = get_object_or_404(Campaign, pk=pk)
+    sample = campaign.recipients().first() or Contact(email="preview@example.com", name="Anna Berg")
+    preview = emails.build(campaign, sample, base_url(request))
+    return render(request, "hq/campaign.html", {
+        "campaign": campaign,
+        "preview_html": preview.alternatives[0][0],
+        "audience_count": campaign.recipients().count(),
+        "sending_ready": sending_ready(),
+        "nav": "campaigns",
+    })
+
+
+@staff_required
+@require_POST
+def campaign_test(request, pk):
+    campaign = get_object_or_404(Campaign, pk=pk)
+    to = (request.POST.get("to") or request.user.email or "").strip()
+    if not to:
+        messages.error(request, "Add an email address to send the test to.")
+        return redirect("hq:campaign", pk=pk)
+    contact = Contact(email=to, name=request.user.get_full_name() or "")
+    msg = emails.build(campaign, contact, base_url(request))
+    msg.subject = f"[Test] {msg.subject}"
+    try:
+        send_batch([msg])
+        messages.success(request, f"Test sent to {to}.")
+    except Exception as exc:
+        log.exception("Test email failed")
+        messages.error(request, f"The test didn't send: {getattr(exc, 'text', exc)}")
+    return redirect("hq:campaign", pk=pk)
+
+
+@staff_required
+@require_POST
+def campaign_copy(request, pk):
+    old = get_object_or_404(Campaign, pk=pk)
+    new = Campaign.objects.create(
+        subject=old.subject, preview_text=old.preview_text, body=old.body,
+        button_text=old.button_text, button_url=old.button_url, audience=old.audience,
+    )
+    return redirect("hq:campaign_edit", pk=new.pk)
+
+
+@staff_required
+@require_POST
+def campaign_start(request, pk):
+    campaign = get_object_or_404(Campaign, pk=pk)
+    if not sending_ready():
+        messages.error(request, "Email sending isn't set up yet. Add RESEND_API_KEY to the Worker first.")
+        return redirect("hq:campaign", pk=pk)
+    if campaign.status == Campaign.Status.DRAFT:
+        campaign.status = Campaign.Status.SENDING
+        campaign.total = campaign.recipients().count()
+        campaign.started_at = timezone.now()
+        campaign.save(update_fields=["status", "total", "started_at"])
+    return redirect("hq:campaign", pk=pk)
+
+
+@staff_required
+@require_POST
+def campaign_send_batch(request, pk):
+    """Send the next batch. The campaign page calls this in a loop until done."""
+    campaign = get_object_or_404(Campaign, pk=pk)
+    if campaign.status != Campaign.Status.SENDING:
+        return JsonResponse({"error": "This campaign isn't sending."}, status=400)
+    batch = list(campaign.recipients().filter(id__gt=campaign.last_contact_id)[:BATCH_SIZE])
+    if batch:
+        site = base_url(request)
+        try:
+            accepted = send_batch([emails.build(campaign, c, site) for c in batch])
+        except HttpError as exc:
+            log.error("Campaign %s batch failed: %s", campaign.pk, exc)
+            return JsonResponse({"error": f"Resend refused the batch: {exc.text[:200]}"}, status=502)
+        except Exception as exc:
+            log.exception("Campaign %s batch failed", campaign.pk)
+            return JsonResponse({"error": str(exc)[:200]}, status=502)
+        campaign.sent_count += accepted
+        campaign.last_contact_id = batch[-1].pk
+    done = not campaign.recipients().filter(id__gt=campaign.last_contact_id).exists()
+    if done:
+        campaign.status = Campaign.Status.SENT
+        campaign.finished_at = timezone.now()
+    campaign.save(update_fields=["sent_count", "last_contact_id", "status", "finished_at"])
+    return JsonResponse({"sent": campaign.sent_count, "total": campaign.total, "done": done})
+
+
+# ---------- Unsubscribe (public) ----------
+
+@csrf_exempt
+def unsubscribe(request, token):
+    contact = Contact.objects.filter(token=token).first()
+    if contact is None:
+        raise Http404
+    if request.method == "POST":
+        contact.unsubscribe()
+        if request.POST.get("List-Unsubscribe") == "One-Click":
+            return HttpResponse("Unsubscribed.")
+        return render(request, "hq/unsubscribed.html", {"contact": contact, "done": True})
+    return render(request, "hq/unsubscribed.html", {"contact": contact, "done": not contact.subscribed})

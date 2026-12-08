@@ -1,0 +1,21 @@
+<section class="thread" data-thread data-url="{% url 'portal:thread' project.pk %}" data-start-url="{% url 'portal:file_start' project.pk %}" data-last-id="{{ last_id }}" data-max-mb="{{ max_mb }}">
+  <div class="thread__log" data-log aria-live="polite">
+    {% if thread %}{% include "portal/_messages.html" %}{% else %}<p class="thread__empty" data-empty>No messages yet.</p>{% endif %}
+  </div>
+  <form class="composer" data-composer novalidate>
+    {% csrf_token %}
+    <ul class="composer__files" data-pending></ul>
+    <label class="visually-hidden" for="composer-body">Message</label>
+    <textarea id="composer-body" name="body" rows="3" placeholder="Write a message" data-body></textarea>
+    <div class="composer__bar">
+      <label class="composer__attach">
+        <input type="file" multiple data-file-input>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.6 8.5a2 2 0 0 1-2.8-2.8L15.5 7"/></svg>
+        Add files
+      </label>
+      <span class="composer__hint">Original quality, up to {{ max_mb }} MB a file. Drop files anywhere here.</span>
+      <button type="submit" class="btn-main btn-small" data-send>Send</button>
+    </div>
+    <p class="composer__error" data-error role="alert" hidden></p>
+  </form>
+</section>

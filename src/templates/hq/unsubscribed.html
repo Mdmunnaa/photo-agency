@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Email preferences | {{ STUDIO.name }}{% endblock %}
+{% block cta %}{% endblock %}
+{% block content %}
+<section class="auth"><div class="container-xl"><div class="auth__card">
+{% if done %}
+  <h1 class="auth__title">You're unsubscribed</h1>
+  <p class="auth__lead">{{ contact.email }} won't get any more news from {{ STUDIO.name }}. If you have a project with us, you'll still get messages about it.</p>
+  <a class="btn-main" href="{% url 'studio:home' %}">Go to the website</a>
+{% else %}
+  <h1 class="auth__title">Unsubscribe?</h1>
+  <p class="auth__lead">Stop sending news and offers to {{ contact.email }}.</p>
+  <form method="post">{% csrf_token %}<button type="submit" class="btn-main">Unsubscribe</button></form>
+{% endif %}
+</div></div></section>
+{% endblock %}

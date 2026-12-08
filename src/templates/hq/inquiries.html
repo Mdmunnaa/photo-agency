@@ -1,0 +1,19 @@
+{% extends "hq/_layout.html" %}
+{% block title %}Website messages | HQ{% endblock %}
+{% block content %}
+<div class="app-head"><div><h1 class="app-title">Website messages</h1><p class="app-lead">From the contact form. Mark each one as answered when you've replied.</p></div></div>
+<div class="stack">
+{% for m in items %}
+  <article class="panel inquiry {% if m.handled %}is-done{% endif %}">
+    <div class="panel__head">
+      <h2>{{ m.subject|default:"No subject" }}</h2>
+      <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ m.pk }}"><input type="hidden" name="handled" value="{% if m.handled %}0{% else %}1{% endif %}"><button class="mini-btn">{% if m.handled %}Mark as not answered{% else %}Mark as answered{% endif %}</button></form>
+    </div>
+    <p class="inquiry__from">{{ m.name }}, <a href="mailto:{{ m.email }}?subject=Re: {{ m.subject|urlencode }}">{{ m.email }}</a>, {{ m.created|date:"j M, g:i a" }}</p>
+    <p class="pre">{{ m.message|linebreaksbr }}</p>
+  </article>
+{% empty %}
+  <p class="side-empty">No messages yet.</p>
+{% endfor %}
+</div>
+{% endblock %}

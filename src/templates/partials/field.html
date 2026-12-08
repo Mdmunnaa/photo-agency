@@ -1,0 +1,7 @@
+{% if field.field.widget.input_type == "checkbox" %}{% include "partials/checkbox.html" %}{% else %}
+<div class="{{ col|default:'col-12' }}">
+  <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="opt">(optional)</span>{% endif %}</label>
+  {{ field }}
+  {% if field.help_text %}<p class="field-help">{{ field.help_text }}</p>{% endif %}
+  {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+</div>{% endif %}

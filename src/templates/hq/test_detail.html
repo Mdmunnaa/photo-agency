@@ -1,0 +1,38 @@
+{% extends "hq/_layout.html" %}
+{% block title %}{{ item.name }} | Free tests | HQ{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{% url 'hq:tests' %}">Free tests</a></p>
+<div class="app-head">
+  <div><h1 class="app-title">{{ item.name }}</h1><p class="app-lead">{{ item.created|date:"j F Y, g:i a" }}</p></div>
+  <form method="post" class="status-form">{% csrf_token %}
+    <label class="visually-hidden" for="status">Status</label>
+    <select id="status" name="status">{% for value, label in statuses %}<option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <button type="submit" class="mini-btn">Save</button>
+  </form>
+</div>
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="panel">
+      <dl class="facts facts--plain">
+        <div><dt>Email</dt><dd><a href="mailto:{{ item.email }}?subject=Your free test from {{ STUDIO.name|urlencode }}">{{ item.email }}</a></dd></div>
+        <div><dt>Company</dt><dd>{{ item.company|default:"Not given" }}</dd></div>
+        <div><dt>Website</dt><dd>{{ item.website|default:"Not given" }}</dd></div>
+        <div><dt>Type of work</dt><dd>{{ item.service.title|default:"Not sure" }}</dd></div>
+        <div><dt>Volume</dt><dd>{{ item.get_volume_display }}</dd></div>
+        {% if item.photos_link %}<div><dt>Link</dt><dd><a href="{{ item.photos_link }}" rel="noopener" target="_blank">{{ item.photos_link|truncatechars:60 }}</a></dd></div>{% endif %}
+      </dl>
+      {% if item.notes %}<h2 class="panel__sub">Notes</h2><p class="pre">{{ item.notes|linebreaksbr }}</p>{% endif %}
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <aside class="side-card">
+      <h2 class="side-card__title">Uploaded photos</h2>
+      {% with files=item.files.all %}
+      {% if files %}
+      <ul class="file-list">{% for f in files %}<li><a class="file-chip file-chip--row" href="{{ f.file.url }}"><span class="file-chip__ext">IMG</span><span class="file-chip__name">Photo {{ forloop.counter }}<small>{{ f.file.name|cut:"trials/" }}</small></span></a></li>{% endfor %}</ul>
+      {% else %}<p class="side-empty">No files uploaded{% if item.photos_link %}; they sent a link instead{% endif %}.</p>{% endif %}
+      {% endwith %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

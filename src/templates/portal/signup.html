@@ -1,0 +1,17 @@
+{% extends "portal/_auth_layout.html" %}
+{% block title %}Create an account | {{ STUDIO.name }}{% endblock %}
+{% block card %}
+<h1 class="auth__title">Create an account</h1>
+<p class="auth__lead">Start projects, send your photos at full quality, and chat with the person retouching them.</p>
+{% include "portal/_google_button.html" %}
+<form method="post" novalidate class="row g-3">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  {% for field in form %}{% include "partials/field.html" %}{% endfor %}
+  <div class="col-12 auth__row">
+    <button type="submit" class="btn-main">Create account</button>
+  </div>
+  <p class="col-12 auth__small m-0">By creating an account you agree to our <a href="{% url 'studio:terms' %}">terms</a> and <a href="{% url 'studio:privacy' %}">privacy policy</a>.</p>
+</form>
+<p class="auth__switch">Already have an account? <a href="{% url 'portal:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Log in</a></p>
+{% endblock %}

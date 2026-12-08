@@ -1,0 +1,20 @@
+{% extends "hq/_layout.html" %}
+{% block title %}{% if campaign %}Edit campaign{% else %}New campaign{% endif %} | HQ{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{% url 'hq:campaigns' %}">Campaigns</a></p>
+<div class="app-head"><div><h1 class="app-title">{% if campaign %}Edit campaign{% else %}New campaign{% endif %}</h1><p class="app-lead">Write it like a short email to one person. You'll see a preview before anything is sent.</p></div></div>
+<div class="row"><div class="col-xl-8">
+<form method="post" class="form-card" novalidate>
+  {% csrf_token %}
+  <div class="row g-3">
+    {% with field=form.subject %}{% include "partials/field.html" %}{% endwith %}
+    {% with field=form.preview_text %}{% include "partials/field.html" %}{% endwith %}
+    {% with field=form.body %}{% include "partials/field.html" %}{% endwith %}
+    {% with field=form.button_text col="col-md-5" %}{% include "partials/field.html" %}{% endwith %}
+    {% with field=form.button_url col="col-md-7" %}{% include "partials/field.html" %}{% endwith %}
+    {% with field=form.audience %}{% include "partials/field.html" %}{% endwith %}
+  </div>
+  <div class="form-foot"><p>Saving doesn't send anything.</p><button type="submit" class="btn-main">Save and preview</button></div>
+</form>
+</div></div>
+{% endblock %}

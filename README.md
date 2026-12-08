@@ -110,6 +110,28 @@ gunicorn config.wsgi:application --chdir src   # PythonAnywhere: point its WSGI 
 
 Static files are served by WhiteNoise. Uploaded files are served by Django at `/media/`; customers' free-test photos there are only visible to logged-in staff.
 
+## Client accounts, HQ and email marketing
+
+- **Clients** sign up at `/account/signup/` (email and password, or Google) and get a portal at `/portal/`: one chat per project, with files in both directions.
+- **HQ** at `/hq/` is for staff accounts: project chats, free tests, website messages, clients, contacts and campaigns. Site content is still edited in `/admin/`.
+- **Files are never changed.** With R2 API keys set, browsers upload straight to R2 (any size) and downloads are the original object. Without them, files go through the Worker and are limited to `PORTAL_DIRECT_MAX_MB` (8 MB on Cloudflare).
+- **Campaigns** go to contacts who opted in or were imported. Every email has an unsubscribe link and one-click unsubscribe headers.
+
+Secrets to add to the Worker (Settings > Variables and Secrets, type Secret):
+
+| Name | What for |
+| --- | --- |
+| `RESEND_API_KEY` | Campaigns, chat notifications, password resets. Verify your domain in Resend first. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google". Redirect URI: `https://<your-domain>/account/google/callback/` |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Direct uploads and downloads. Create an R2 API token with Object Read & Write on `kromapost-media`. |
+
+The R2 bucket also needs a CORS rule so browsers can upload to it:
+
+```json
+[{"AllowedOrigins": ["https://kromapost.smmahib.workers.dev", "https://kromapost.com", "https://www.kromapost.com"],
+  "AllowedMethods": ["PUT", "GET", "HEAD"], "AllowedHeaders": ["content-type"], "ExposeHeaders": ["ETag"], "MaxAgeSeconds": 3600}]
+```
+
 ## Payments
 
 Not built yet. Note that Paddle's rules say it isn't a fit for businesses whose main offer is human services such as design, so check with Paddle before building on it. Invoicing through Payoneer or bank transfer works today.

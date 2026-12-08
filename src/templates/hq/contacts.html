@@ -1,0 +1,50 @@
+{% extends "hq/_layout.html" %}
+{% block title %}Contacts | HQ{% endblock %}
+{% block content %}
+<div class="app-head">
+  <div><h1 class="app-title">Contacts</h1><p class="app-lead">{{ counts.subscribed }} of {{ counts.all }} people get your campaigns. People are added when they sign up, ask for a free test or write to you, and only get campaigns if they ticked the box.</p></div>
+  <div class="head-actions">
+    <a class="btn-ghost btn-small" href="{% url 'hq:contacts_import' %}">Import</a>
+    <a class="btn-ghost btn-small" href="?{% if q %}q={{ q|urlencode }}&{% endif %}{% if show %}show={{ show }}&{% endif %}export=csv">Download CSV</a>
+  </div>
+</div>
+<div class="toolbar">
+  <div class="cat-tabs cat-tabs--tight">
+    <a class="cat-tab" href="?" {% if not show %}aria-current="page"{% endif %}>All</a>
+    <a class="cat-tab" href="?show=subscribed" {% if show == "subscribed" %}aria-current="page"{% endif %}>Subscribed</a>
+    <a class="cat-tab" href="?show=unsubscribed" {% if show == "unsubscribed" %}aria-current="page"{% endif %}>Not subscribed</a>
+    {% for value, label in sources %}<a class="cat-tab" href="?show={{ value }}" {% if show == value %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </div>
+  <form class="search" method="get">{% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}<input type="search" name="q" value="{{ q }}" placeholder="Email, name or company" aria-label="Search contacts"><button class="mini-btn">Search</button></form>
+</div>
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="table-card">
+      <table class="data-table">
+        <thead><tr><th>Email</th><th>Name</th><th>Came from</th><th>Campaigns</th></tr></thead>
+        <tbody>
+        {% for c in items %}
+          <tr>
+            <td>{{ c.email }}</td>
+            <td>{{ c.name }}{% if c.company %}<small class="d-block">{{ c.company }}</small>{% endif %}</td>
+            <td>{{ c.get_source_display }}</td>
+            <td><form method="post">{% csrf_token %}<input type="hidden" name="toggle" value="{{ c.pk }}"><button class="pill-toggle {% if c.subscribed %}is-on{% endif %}" title="{% if c.subscribed %}Click to stop sending campaigns{% else %}Click to send campaigns again{% endif %}">{% if c.subscribed %}Subscribed{% else %}Not subscribed{% endif %}</button></form></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="table-empty">No contacts here yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if total > 500 %}<p class="note">Showing the newest 500 of {{ total }}. Search to find someone, or download the CSV for everyone.</p>{% endif %}
+  </div>
+  <div class="col-xl-4">
+    <form method="post" class="side-card" novalidate>
+      {% csrf_token %}
+      <h2 class="side-card__title">Add a contact</h2>
+      <div class="row g-3">{% for field in form %}{% include "partials/field.html" %}{% endfor %}</div>
+      <button type="submit" class="btn-main btn-small mt-3">Add</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

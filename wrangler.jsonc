@@ -36,7 +36,9 @@
 		"SITE_URL": "https://kromapost.com",
 		"ALLOWED_HOSTS": "*",
 		"CSRF_TRUSTED_ORIGINS": "https://*.workers.dev,https://kromapost.com,https://www.kromapost.com",
-		"DEFAULT_FROM_EMAIL": "Kroma Post <hello@kromapost.com>"
+		"DEFAULT_FROM_EMAIL": "Kroma Post <hello@kromapost.com>",
+		"R2_ACCOUNT_ID": "0c5dc12c8f2cb73f93d85be7d218f5c7",
+		"R2_BUCKET": "kromapost-media"
 	},
 
 	"observability": { "enabled": true }

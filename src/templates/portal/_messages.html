@@ -1,0 +1,16 @@
+{% for m in thread %}
+<article class="msg {% if m.sender_id == user.pk %}msg--mine{% elif m.from_staff and user.is_staff %}msg--team{% endif %} {% if m.from_staff %}msg--studio{% endif %}" data-id="{{ m.pk }}">
+  <header class="msg__head">
+    <b>{% if m.sender_id == user.pk %}You{% elif m.from_staff %}{% if user.is_staff %}{{ m.sender.get_full_name|default:m.sender.username }}{% else %}{{ STUDIO.name }}{% endif %}{% else %}{{ m.sender.get_full_name|default:m.sender.email|default:"Client" }}{% endif %}</b>
+    <time datetime="{{ m.created|date:'c' }}">{{ m.created|date:"j M, g:i a" }}</time>
+  </header>
+  {% if m.body %}<div class="msg__body">{{ m.body|urlize|linebreaksbr }}</div>{% endif %}
+  {% if m.attachments.all %}
+  <ul class="msg__files">
+    {% for f in m.attachments.all %}
+    <li><a class="file-chip" href="{{ f.get_download_url }}"><span class="file-chip__ext">{{ f.extension }}</span><span class="file-chip__name">{{ f.name }}</span><span class="file-chip__size">{{ f.human_size }}</span></a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</article>
+{% endfor %}

@@ -1,0 +1,48 @@
+{% extends "hq/_layout.html" %}
+{% block title %}{{ campaign.subject }} | HQ{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{% url 'hq:campaigns' %}">Campaigns</a></p>
+<div class="app-head">
+  <div><h1 class="app-title">{{ campaign.subject }}</h1><p class="app-lead">{{ campaign.get_audience_display }}: {{ audience_count }} {{ audience_count|pluralize:"person,people" }} right now.</p></div>
+  <span class="status status--{{ campaign.status }}">{{ campaign.get_status_display }}</span>
+</div>
+{% if not sending_ready %}{% include "hq/_sending_setup.html" %}{% endif %}
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="email-preview">
+      <p class="email-preview__meta"><b>Subject:</b> {{ campaign.subject }}{% if campaign.preview_text %}<br><b>Preview:</b> {{ campaign.preview_text }}{% endif %}</p>
+      <iframe title="Email preview" srcdoc="{{ preview_html|force_escape }}" sandbox></iframe>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    {% if campaign.status == "draft" %}
+    <div class="side-card">
+      <h2 class="side-card__title">1. Check it</h2>
+      <p class="side-card__note">Send yourself a test and read it on your phone.</p>
+      <form method="post" action="{% url 'hq:campaign_test' campaign.pk %}" class="inline-form">{% csrf_token %}
+        <label class="visually-hidden" for="test-to">Send test to</label>
+        <input id="test-to" type="email" name="to" value="{{ user.email }}" placeholder="you@example.com">
+        <button class="btn-ghost btn-small" {% if not sending_ready %}disabled{% endif %}>Send test</button>
+      </form>
+      <p class="mt-3 mb-0"><a class="link-arrow" href="{% url 'hq:campaign_edit' campaign.pk %}">Edit</a></p>
+    </div>
+    <div class="side-card mt-4">
+      <h2 class="side-card__title">2. Send it</h2>
+      <p class="side-card__note">Goes to {{ audience_count }} {{ audience_count|pluralize:"person,people" }}. Once it starts, it can't be changed.</p>
+      <form method="post" action="{% url 'hq:campaign_start' campaign.pk %}" data-confirm="Send this campaign to {{ audience_count }} {{ audience_count|pluralize:'person,people' }}?">{% csrf_token %}
+        <button class="btn-main" {% if not sending_ready or not audience_count %}disabled{% endif %}>Send to {{ audience_count }} {{ audience_count|pluralize:"person,people" }}</button>
+      </form>
+    </div>
+    {% else %}
+    <div class="side-card" data-sender data-url="{% url 'hq:campaign_send_batch' campaign.pk %}" data-status="{{ campaign.status }}">
+      <h2 class="side-card__title">{% if campaign.status == "sent" %}Sent{% else %}Sending{% endif %}</h2>
+      <div class="meter"><span data-meter style="width: {% widthratio campaign.sent_count campaign.total|default:1 100 %}%"></span></div>
+      <p class="side-card__note" data-progress>{{ campaign.sent_count }} of {{ campaign.total }} sent{% if campaign.finished_at %}, finished {{ campaign.finished_at|date:"j M, g:i a" }}{% endif %}.</p>
+      {% if campaign.status == "sending" %}<p class="side-card__note">Keep this page open until it says Sent. If you close it, open it again to carry on from where it stopped.</p>{% endif %}
+      <p class="composer__error" data-error role="alert" hidden></p>
+      <form method="post" action="{% url 'hq:campaign_copy' campaign.pk %}" class="mt-3">{% csrf_token %}<button class="btn-ghost btn-small">Make a copy</button></form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
