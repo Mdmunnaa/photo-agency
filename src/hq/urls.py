@@ -1,0 +1,26 @@
+from django.urls import path
+
+from . import views
+
+app_name = "hq"
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("inbox/", views.inbox, name="inbox"),
+    path("p/<int:pk>/", views.project, name="project"),
+    path("p/<int:pk>/status/", views.project_status, name="project_status"),
+    path("clients/", views.clients, name="clients"),
+    path("free-tests/", views.tests, name="tests"),
+    path("free-tests/<int:pk>/", views.test_detail, name="test"),
+    path("messages/", views.inquiries, name="inquiries"),
+    path("contacts/", views.contacts, name="contacts"),
+    path("contacts/import/", views.contacts_import, name="contacts_import"),
+    path("campaigns/", views.campaigns, name="campaigns"),
+    path("campaigns/new/", views.campaign_edit, name="campaign_new"),
+    path("campaigns/<int:pk>/", views.campaign, name="campaign"),
+    path("campaigns/<int:pk>/edit/", views.campaign_edit, name="campaign_edit"),
+    path("campaigns/<int:pk>/test/", views.campaign_test, name="campaign_test"),
+    path("campaigns/<int:pk>/copy/", views.campaign_copy, name="campaign_copy"),
+    path("campaigns/<int:pk>/start/", views.campaign_start, name="campaign_start"),
+    path("campaigns/<int:pk>/send-batch/", views.campaign_send_batch, name="campaign_send_batch"),
+]

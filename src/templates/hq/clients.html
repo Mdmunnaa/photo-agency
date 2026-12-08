@@ -1,0 +1,26 @@
+{% extends "hq/_layout.html" %}
+{% block title %}Clients | HQ{% endblock %}
+{% block content %}
+<div class="app-head"><div><h1 class="app-title">Clients</h1><p class="app-lead">Everyone with an account, newest first.</p></div>
+  <form class="search" method="get"><input type="search" name="q" value="{{ q }}" placeholder="Name, email or company" aria-label="Search clients"><button class="mini-btn">Search</button></form>
+</div>
+<div class="table-card">
+  <table class="data-table">
+    <thead><tr><th>Name</th><th>Email</th><th>Company</th><th>Projects</th><th>Joined</th><th>Signs in with</th></tr></thead>
+    <tbody>
+    {% for u in people %}
+      <tr>
+        <td>{{ u.get_full_name|default:"Not given" }}</td>
+        <td><a href="mailto:{{ u.email }}">{{ u.email }}</a></td>
+        <td>{{ u.client_profile.company|default:"" }}</td>
+        <td>{% if u.n_projects %}<a href="{% url 'hq:inbox' %}?show=all">{{ u.n_projects }}</a>{% else %}0{% endif %}</td>
+        <td>{{ u.date_joined|date:"j M Y" }}</td>
+        <td>{% if u.client_profile.google_sub %}Google{% if u.has_usable_password %} and password{% endif %}{% else %}Password{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="table-empty">No clients yet. They can sign up from the Log in link on the website.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -77,6 +77,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.sitemaps",
     "studio",
+    "portal",
+    "hq",
 ]
 
 MIDDLEWARE = [
@@ -105,6 +107,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "studio.context_processors.studio",
+                "hq.context_processors.hq_counts",
             ],
         },
     },
@@ -206,6 +209,31 @@ EMAIL_HOST_USER = setting("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = setting("EMAIL_HOST_PASSWORD")
 EMAIL_USE_TLS = setting_bool("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = setting("DEFAULT_FROM_EMAIL", "Kroma Post <hello@kromapost.com>")
+
+# Client accounts. Clients sign up with email and password, or with Google.
+LOGIN_URL = "portal:login"
+LOGIN_REDIRECT_URL = "portal:home"
+LOGOUT_REDIRECT_URL = "studio:home"
+# "Sign in with Google": create an OAuth client at console.cloud.google.com.
+# The Google button only shows once both are set.
+GOOGLE_CLIENT_ID = setting("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = setting("GOOGLE_CLIENT_SECRET")
+
+# Project files. With an R2 API token, browsers upload straight to R2 and files of
+# any size are stored byte for byte. Without one, files go through the site and
+# are limited to PORTAL_DIRECT_MAX_MB each.
+R2_ACCOUNT_ID = setting("R2_ACCOUNT_ID")
+R2_ACCESS_KEY_ID = setting("R2_ACCESS_KEY_ID")
+R2_SECRET_ACCESS_KEY = setting("R2_SECRET_ACCESS_KEY")
+R2_BUCKET = setting("R2_BUCKET", "kromapost-media")
+# R2Storage keeps files under "media/", so direct uploads use the same prefix.
+R2_KEY_PREFIX = "media/" if ON_CLOUDFLARE else ""
+PORTAL_MAX_FILE_MB = int(setting("PORTAL_MAX_FILE_MB", "4096"))
+PORTAL_DIRECT_MAX_MB = int(setting("PORTAL_DIRECT_MAX_MB", "8" if ON_CLOUDFLARE else "100"))
+
+# Email marketing (HQ > Campaigns). Sending needs RESEND_API_KEY and a domain
+# verified in Resend.
+MARKETING_FROM_EMAIL = setting("MARKETING_FROM_EMAIL") or setting("DEFAULT_FROM_EMAIL", "Kroma Post <hello@kromapost.com>")
 
 # One-time admin setup: open /setup/<ADMIN_SETUP_TOKEN>/ to create the first
 # admin user. The page switches itself off once an admin exists.

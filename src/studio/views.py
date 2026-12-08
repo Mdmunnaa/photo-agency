@@ -12,6 +12,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.generic import TemplateView
 
+from hq.models import Contact
+
 from .forms import ContactForm, TrialRequestForm
 from .models import FAQ, PortfolioItem, Service, TeamMember, TrialFile
 
@@ -97,18 +99,17 @@ def free_test(request):
         form = TrialRequestForm(request.POST, request.FILES)
         if form.is_valid():
             trial = form.save()
+            Contact.remember(trial.email, trial.name, trial.company, Contact.Source.FREE_TEST, form.cleaned_data.get("news"))
             for f in form.cleaned_data.get("photos", []):
                 TrialFile.objects.create(request=trial, file=f)
-            admin_url = request.build_absolute_uri(
-                reverse("admin:studio_trialrequest_change", args=[trial.pk])
-            )
+            admin_url = request.build_absolute_uri(reverse("hq:test", args=[trial.pk]))
             EmailMessage(
                 subject=f"Free test request from {trial.name}",
                 body=(
                     f"Name: {trial.name}\nEmail: {trial.email}\nCompany: {trial.company}\n"
                     f"Website: {trial.website}\nService: {trial.service or 'Not sure'}\n"
                     f"Volume: {trial.get_volume_display()}\nLink: {trial.photos_link}\n"
-                    f"Files uploaded: {trial.files.count()}\n\nNotes:\n{trial.notes}\n\nOpen in admin: {admin_url}"
+                    f"Files uploaded: {trial.files.count()}\n\nNotes:\n{trial.notes}\n\nOpen in HQ: {admin_url}"
                 ),
                 from_email=settings.DEFAULT_FROM_EMAIL,
                 to=[settings.STUDIO["email"]],
@@ -125,6 +126,7 @@ def contact(request):
         form = ContactForm(request.POST)
         if form.is_valid():
             msg = form.save()
+            Contact.remember(msg.email, msg.name, "", Contact.Source.CONTACT_FORM, form.cleaned_data.get("news"))
             EmailMessage(
                 subject=f"Website message: {msg.subject or 'no subject'}",
                 body=f"From: {msg.name} <{msg.email}>\n\n{msg.message}",
@@ -174,7 +176,7 @@ def setup_admin(request, token):
     return render(request, "studio/setup_admin.html", {"form": form})
 
 
-PRIVATE_MEDIA_PREFIXES = ("trials/",)
+PRIVATE_MEDIA_PREFIXES = ("trials/", "portal/")
 
 
 def media(request, name):

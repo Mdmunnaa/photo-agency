@@ -52,6 +52,11 @@
           </ul>
           <div class="nav-actions">
             <a class="nav-link nav-link--quiet" href="{% url 'studio:contact' %}">Contact</a>
+            {% if user.is_authenticated %}
+            <a class="nav-link nav-link--quiet" href="{% if user.is_staff %}{% url 'hq:home' %}{% else %}{% url 'portal:home' %}{% endif %}">{% if user.is_staff %}HQ{% else %}My projects{% endif %}</a>
+            {% else %}
+            <a class="nav-link nav-link--quiet" href="{% url 'portal:login' %}">Log in</a>
+            {% endif %}
             <a class="btn-main btn-small" href="{% url 'studio:free_test' %}">Send 3 photos free</a>
           </div>
         </div>

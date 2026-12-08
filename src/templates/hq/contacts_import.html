@@ -1,0 +1,14 @@
+{% extends "hq/_layout.html" %}
+{% block title %}Import contacts | HQ{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{% url 'hq:contacts' %}">Contacts</a></p>
+<div class="app-head"><div><h1 class="app-title">Import contacts</h1><p class="app-lead">Paste rows from a spreadsheet or upload a CSV. People already in your list are left as they are, so anyone who unsubscribed stays unsubscribed.</p></div></div>
+<div class="row"><div class="col-xl-8">
+<form method="post" enctype="multipart/form-data" class="form-card" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-alert" role="alert">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+  <div class="row g-3">{% for field in form %}{% include "partials/field.html" %}{% endfor %}</div>
+  <div class="form-foot"><p>Every campaign email has an unsubscribe link. Unsubscribes are kept forever.</p><button type="submit" class="btn-main">Import</button></div>
+</form>
+</div></div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block cta %}{% endblock %}
+{% block content %}
+<section class="auth">
+  <div class="container-xl">
+    <div class="auth__card">
+      {% include "partials/messages.html" %}
+      {% block card %}{% endblock %}
+    </div>
+  </div>
+</section>
+{% endblock %}

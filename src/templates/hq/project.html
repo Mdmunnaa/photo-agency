@@ -1,0 +1,36 @@
+{% extends "hq/_layout.html" %}
+{% block title %}{{ project.title }} | HQ{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{% url 'hq:inbox' %}">Projects</a></p>
+<div class="app-head">
+  <div>
+    <h1 class="app-title">{{ project.title }}</h1>
+    <p class="app-lead">{{ project.client.get_full_name|default:project.client.email }}{% if project.service %}, {{ project.service.title }}{% endif %}</p>
+  </div>
+  <form method="post" action="{% url 'hq:project_status' project.pk %}" class="status-form">
+    {% csrf_token %}
+    <label class="visually-hidden" for="id_status">Status</label>
+    {{ status_form.status }}
+    <button type="submit" class="mini-btn">Save</button>
+  </form>
+</div>
+<div class="row g-4">
+  <div class="col-xxl-8 col-xl-7">{% include "portal/_thread.html" %}</div>
+  <div class="col-xxl-4 col-xl-5">
+    <aside class="side-card">
+      <h2 class="side-card__title">Client</h2>
+      <dl class="facts facts--plain">
+        <div><dt>Name</dt><dd>{{ project.client.get_full_name|default:"Not given" }}</dd></div>
+        <div><dt>Email</dt><dd><a href="mailto:{{ project.client.email }}">{{ project.client.email }}</a></dd></div>
+        {% if project.client.client_profile.company %}<div><dt>Company</dt><dd>{{ project.client.client_profile.company }}</dd></div>{% endif %}
+        <div><dt>Started</dt><dd>{{ project.created|date:"j M Y" }}</dd></div>
+      </dl>
+    </aside>
+    <aside class="side-card mt-4">
+      <h2 class="side-card__title">Files</h2>
+      <p class="side-card__note">Originals, byte for byte. Send finished files from the chat.</p>
+      <div data-files>{% include "portal/_files.html" %}</div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

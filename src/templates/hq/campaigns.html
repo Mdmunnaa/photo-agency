@@ -1,0 +1,20 @@
+{% extends "hq/_layout.html" %}
+{% block title %}Campaigns | HQ{% endblock %}
+{% block content %}
+<div class="app-head">
+  <div><h1 class="app-title">Campaigns</h1><p class="app-lead">Emails to everyone on your list. {{ subscribed }} people are subscribed right now.</p></div>
+  <a class="btn-main" href="{% url 'hq:campaign_new' %}">New campaign</a>
+</div>
+{% if not sending_ready %}{% include "hq/_sending_setup.html" %}{% endif %}
+<div class="list-card">
+  {% for c in items %}
+  <a class="list-row" href="{% url 'hq:campaign' c.pk %}">
+    <span class="list-row__main"><span class="list-row__title">{{ c.subject }}</span><span class="list-row__sub">{{ c.get_audience_display }}</span></span>
+    <span class="status status--{{ c.status }}">{{ c.get_status_display }}</span>
+    <span class="list-row__time">{% if c.status == "draft" %}Edited {{ c.updated|timesince }} ago{% else %}{{ c.sent_count }} of {{ c.total }} sent{% endif %}</span>
+  </a>
+  {% empty %}
+  <div class="empty-card empty-card--inset"><h2>No campaigns yet</h2><p>Write one to tell your list about a new service, a price or your free test.</p><a class="btn-main" href="{% url 'hq:campaign_new' %}">New campaign</a></div>
+  {% endfor %}
+</div>
+{% endblock %}

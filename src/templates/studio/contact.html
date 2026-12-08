@@ -23,15 +23,17 @@
           {% csrf_token %}
           <div class="row g-3">
             {% for field in form %}
+            {% if field.name == "news" %}{% include "partials/checkbox.html" %}{% else %}
             <div class="{% if field.name == 'message' or field.name == 'subject' %}col-12{% else %}col-md-6{% endif %}">
               <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="opt">(optional)</span>{% endif %}</label>
               {{ field }}
               {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
             </div>
+            {% endif %}
             {% endfor %}
           </div>
           <div class="form-foot">
-            <p>We only use your details to reply to you.</p>
+            <p>We use your details to reply to you, and only send news if you tick the box.</p>
             <button type="submit" class="btn-main">Send message</button>
           </div>
         </form>

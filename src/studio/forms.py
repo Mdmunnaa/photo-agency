@@ -24,7 +24,12 @@ class MultipleFileField(forms.FileField):
         return [single_clean(data, initial)] if data else []
 
 
+NEWS_LABEL = "Send me occasional news and offers"
+
+
 class TrialRequestForm(forms.ModelForm):
+    news = forms.BooleanField(label=NEWS_LABEL, required=False)
+
     photos = MultipleFileField(
         required=False,
         label="Upload up to 3 photos",
@@ -64,7 +69,7 @@ class TrialRequestForm(forms.ModelForm):
             "Bigger files? Share a link instead."
         )
         self.fields["photos"].widget.attrs.update({"accept": ",".join(sorted(ALLOWED_EXTENSIONS))})
-        self.order_fields(["name", "email", "company", "website", "service", "volume", "photos", "photos_link", "notes"])
+        self.order_fields(["name", "email", "company", "website", "service", "volume", "photos", "photos_link", "notes", "news"])
 
     def clean_photos(self):
         files = self.cleaned_data.get("photos") or []
@@ -88,6 +93,8 @@ class TrialRequestForm(forms.ModelForm):
 
 
 class ContactForm(forms.ModelForm):
+    news = forms.BooleanField(label=NEWS_LABEL, required=False)
+
     class Meta:
         model = ContactMessage
         fields = ["name", "email", "subject", "message"]
