@@ -1,5 +1,7 @@
+import hashlib
 import shutil
 import tempfile
+import unittest
 
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -100,6 +102,29 @@ class SiteTests(TestCase):
         staff = get_user_model().objects.create_user("staff", password="x", is_staff=True)
         self.client.force_login(staff)
         self.assertEqual(self.client.get(f"/media/{name}").status_code, 200)
+
+    @unittest.skipUnless(hasattr(hashlib, "pbkdf2_hmac"), "needs hashlib's PBKDF2 to compare against")
+    def test_password_hashes_match_djangos_format(self):
+        from unittest import mock
+
+        from django.contrib.auth.hashers import PBKDF2PasswordHasher
+
+        from studio import hashers
+
+        ours = hashers.CompatPBKDF2PasswordHasher()
+        encoded = ours.encode("Very-long-pass-123", "abcdefghijklmnop", 1000)
+        self.assertTrue(PBKDF2PasswordHasher().verify("Very-long-pass-123", encoded))
+
+        # The Cloudflare path (Web Crypto) must give the same result as hashlib.
+        def fake_webcrypto(password, salt, iterations):
+            import hashlib
+
+            return hashlib.pbkdf2_hmac("sha256", password, salt, iterations)
+
+        with mock.patch.object(hashers, "HAS_NATIVE_PBKDF2", False), mock.patch.object(
+            hashers, "webcrypto_pbkdf2_sha256", fake_webcrypto
+        ):
+            self.assertEqual(ours.encode("Very-long-pass-123", "abcdefghijklmnop", 1000), encoded)
 
     def test_contact_form(self):
         res = self.client.post(reverse("studio:contact"), {

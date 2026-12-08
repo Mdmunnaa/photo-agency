@@ -126,6 +126,9 @@ else:
         )
     }
 
+# Same hash format as Django's default, but also works on Cloudflare Workers.
+PASSWORD_HASHERS = ["studio.hashers.CompatPBKDF2PasswordHasher"]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -177,6 +180,15 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = (TRIAL_MAX_FILE_MB * TRIAL_MAX_FILES + 2) * 1024 * 1024
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Print errors (with tracebacks) to the console, so they show up in
+# Cloudflare's Workers Logs (Observability) and in server logs.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False}},
+}
 
 # Email. Free-test requests and contact messages are always saved in the admin.
 # To also get them by email, set RESEND_API_KEY (works everywhere, including
