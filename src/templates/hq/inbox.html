@@ -1,12 +1,13 @@
 {% extends "hq/_layout.html" %}
-{% block title %}Projects | HQ{% endblock %}
+{% block title %}Chats | HQ{% endblock %}
+{% block body_class %}is-chat-page{% endblock %}
 {% block content %}
-<div class="app-head"><div><h1 class="app-title">Projects and chat</h1><p class="app-lead">Every client project, newest message first.</p></div></div>
-<div class="cat-tabs cat-tabs--tight">
-  <a class="cat-tab" href="?show=open" {% if show == "open" %}aria-current="page"{% endif %}>Open</a>
-  <a class="cat-tab" href="?show=unread" {% if show == "unread" %}aria-current="page"{% endif %}>Waiting for a reply</a>
-  {% for value, label in statuses %}<a class="cat-tab" href="?show={{ value }}" {% if show == value %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
-  <a class="cat-tab" href="?show=all" {% if show == "all" %}aria-current="page"{% endif %}>All</a>
+<div class="inbox">
+  <div class="inbox__list">{% include "hq/_conversations.html" %}</div>
+  <div class="inbox__empty">
+    <span class="inbox__empty-mark" aria-hidden="true">{% include "partials/mark.html" %}</span>
+    <h1>Pick a conversation</h1>
+    <p>Projects with a dot are waiting for your reply.</p>
+  </div>
 </div>
-{% include "hq/_project_rows.html" %}
 {% endblock %}

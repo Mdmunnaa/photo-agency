@@ -1,22 +1,17 @@
 {% extends "app_base.html" %}
 {% block title %}{{ project.title }} | {{ STUDIO.name }}{% endblock %}
+{% block body_class %}is-chat-page{% endblock %}
 {% block content %}
-<p class="crumb"><a href="{% url 'portal:home' %}">My projects</a></p>
-<div class="app-head">
-  <div>
-    <h1 class="app-title">{{ project.title }}</h1>
-    <p class="app-lead">{{ project.service.title|default:"Type of work not chosen yet" }}</p>
+<div class="project-head">
+  <div class="project-head__top">
+    <p class="crumb m-0"><a href="{% url 'portal:home' %}">My projects</a></p>
+    <span class="status status--{{ project.status }}">{{ project.get_status_display }}</span>
   </div>
-  <span class="status status--{{ project.status }}">{{ project.get_status_display }}</span>
+  <h1 class="project-head__title">{{ project.title }}{% if project.is_free_test %} <span class="tag">Free test</span>{% endif %}</h1>
+  <div data-tracker>{% include "portal/_tracker.html" %}</div>
 </div>
-<div class="row g-4">
-  <div class="col-lg-8">{% include "portal/_thread.html" %}</div>
-  <div class="col-lg-4">
-    <aside class="side-card">
-      <h2 class="side-card__title">Files</h2>
-      <p class="side-card__note">Stored exactly as uploaded: same size, same quality. Downloads are the original file.</p>
-      <div data-files>{% include "portal/_files.html" %}</div>
-    </aside>
-  </div>
+<div class="chat-layout">
+  <div class="chat-layout__main">{% include "portal/_thread.html" %}</div>
+  <aside class="chat-layout__side side-panel" data-side>{% include "portal/_side.html" %}</aside>
 </div>
 {% endblock %}

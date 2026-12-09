@@ -1,0 +1,25 @@
+{% load portal_tags %}
+<div class="convos">
+  <form class="convos__search" method="get" action="{% url 'hq:inbox' %}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search clients or projects" aria-label="Search conversations">
+    <input type="hidden" name="show" value="{{ show }}">
+  </form>
+  <div class="convos__tabs">
+    {% for value, label in convo_tabs %}<a href="{% url 'hq:inbox' %}?show={{ value }}" {% if show == value %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </div>
+  <div class="convos__list">
+    {% for p in convos %}
+    <a class="convo{% if p.pk == project.pk %} is-active{% endif %}{% if p.unread_for_staff %} is-unread{% endif %}" href="{{ p.get_hq_url }}{% if show != 'open' %}?show={{ show }}{% endif %}">
+      <span class="convo__avatar">{{ p.client|initials }}</span>
+      <span class="convo__main">
+        <span class="convo__top"><b>{{ p.client|display_name }}</b><time datetime="{{ p.last_message_at|date:'c' }}">{{ p.last_message_at|date:"j M" }}</time></span>
+        <span class="convo__title">{% if p.is_free_test %}<i class="tag">Free test</i> {% endif %}{{ p.title }}</span>
+        <span class="convo__last">{% if p.last_kind == "quote" %}Quote sent{% elif p.last_kind == "event" %}{{ p.last_body }}{% elif p.last_from_staff %}You: {{ p.last_body|default:"Sent a file" }}{% else %}{{ p.last_body|default:"Sent a file" }}{% endif %}</span>
+      </span>
+      {% if p.unread_for_staff %}<span class="convo__dot" title="Waiting for a reply"></span>{% endif %}
+    </a>
+    {% empty %}
+    <p class="convos__empty">No conversations here.</p>
+    {% endfor %}
+  </div>
+</div>

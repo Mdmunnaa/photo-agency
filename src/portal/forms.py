@@ -88,3 +88,18 @@ class FreeTestForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["service"].queryset = Service.objects.filter(is_active=True)
+
+
+class QuoteForm(forms.Form):
+    photos = forms.IntegerField(label="Photos", min_value=1, max_value=100000)
+    price = forms.DecimalField(label="Price per photo (USD)", min_value=0, max_digits=8, decimal_places=2)
+    extras = forms.DecimalField(label="Extras (USD)", min_value=0, max_digits=9, decimal_places=2, required=False)
+    extras_note = forms.CharField(label="What the extras are for", max_length=120, required=False)
+    delivery_date = forms.DateField(label="Delivery by", required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    note = forms.CharField(label="Note for the client", required=False, widget=forms.Textarea(attrs={"rows": 2}))
+
+    def cents(self, field):
+        from decimal import Decimal
+
+        value = self.cleaned_data.get(field) or Decimal(0)
+        return int((Decimal(value) * 100).to_integral_value())

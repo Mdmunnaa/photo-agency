@@ -183,3 +183,89 @@ class GoogleTests(TestCase):
         with mock.patch("portal.google.post_form") as post:
             self.client.get(reverse("portal:google_callback"), {"state": "wrong", "code": "abc"})
             post.assert_not_called()
+
+
+@override_settings(MEDIA_ROOT=MEDIA, R2_ACCESS_KEY_ID="", R2_SECRET_ACCESS_KEY="")
+class QuoteAndPaymentTests(TestCase):
+    def setUp(self):
+        self.client_user = make_client()
+        self.staff = User.objects.create_user("boss", "boss@example.com", "x", is_staff=True)
+        self.project = Project.objects.create(client=self.client_user, title="Free test: shoes", is_free_test=True)
+
+    def upload(self, user, name, lock=False):
+        self.client.force_login(user)
+        start = self.client.post(reverse("portal:file_start", args=[self.project.pk]),
+                                 json.dumps({"name": name, "size": 4}), content_type="application/json")
+        if start.status_code != 200:
+            return start
+        data = start.json()
+        self.client.post(data["upload"]["url"], {"file": SimpleUploadedFile(name, b"abcd")})
+        done = self.client.post(data["done_url"])
+        if done.status_code != 200:
+            return done
+        return self.client.post(reverse("portal:thread", args=[self.project.pk]),
+                                {"files": [data["id"]], **({"lock": "1"} if lock else {})})
+
+    def test_quote_approval_lifts_free_test_limit(self):
+        self.assertEqual(self.upload(self.client_user, "one.jpg").status_code, 200)
+        self.assertEqual(self.upload(self.client_user, "two.jpg").status_code, 400)
+        # Only staff can send a quote.
+        self.client.force_login(self.client_user)
+        url = reverse("portal:quote_create", args=[self.project.pk])
+        self.assertEqual(self.client.post(url, {"photos": 10, "price": "1.50"}).status_code, 404)
+        self.client.force_login(self.staff)
+        r = self.client.post(url, {"photos": 120, "price": "0.99", "extras": "10", "extras_note": "Rush"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Waiting for the client to approve", r.json()["html"])
+        from .models import Quote
+        quote = Quote.objects.get()
+        self.assertEqual(quote.total_cents, 120 * 99 + 1000)
+        self.assertEqual(quote.total, "$128.80")
+        # Someone else can't approve it.
+        self.client.force_login(make_client("eve@example.com"))
+        self.assertEqual(self.client.post(reverse("portal:quote_approve", args=[quote.pk])).status_code, 404)
+        # The client approves, and can then send more photos.
+        self.client.force_login(self.client_user)
+        page = self.client.get(self.project.get_absolute_url())
+        self.assertContains(page, "Approve quote")
+        r = self.client.post(reverse("portal:quote_approve", args=[quote.pk]))
+        self.assertEqual(r.status_code, 200)
+        quote.refresh_from_db()
+        self.assertEqual(quote.status, Quote.Status.APPROVED)
+        self.assertIn("approved", r.json()["html"])
+        self.assertEqual(self.upload(self.client_user, "two.jpg").status_code, 200)
+        # A new quote replaces an open one.
+        self.client.force_login(self.staff)
+        self.client.post(url, {"photos": 5, "price": "2"})
+        self.client.post(url, {"photos": 6, "price": "2"})
+        self.assertEqual(Quote.objects.filter(status=Quote.Status.SENT).count(), 1)
+        self.assertEqual(Quote.objects.filter(status=Quote.Status.REPLACED).count(), 1)
+
+    def test_final_files_unlock_after_payment(self):
+        self.upload(self.staff, "preview.jpg")
+        self.upload(self.staff, "final.tif", lock=True)
+        preview = Attachment.objects.get(name="preview.jpg")
+        final = Attachment.objects.get(name="final.tif")
+        self.assertFalse(preview.is_final)
+        self.assertTrue(final.is_final)
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.status, Project.Status.DELIVERED)
+        self.client.force_login(self.client_user)
+        self.assertEqual(self.client.get(preview.get_download_url()).status_code, 200)
+        locked = self.client.get(final.get_download_url())
+        self.assertRedirects(locked, self.project.get_absolute_url(), fetch_redirect_response=False)
+        self.assertContains(self.client.get(self.project.get_absolute_url()), "unlocks after payment")
+        # Staff marks it paid.
+        self.client.force_login(self.staff)
+        self.client.post(reverse("portal:mark_paid", args=[self.project.pk]), {"paid": "1"})
+        self.client.force_login(self.client_user)
+        self.assertEqual(b"".join(self.client.get(final.get_download_url()).streaming_content), b"abcd")
+        self.assertTrue(self.project.messages.filter(kind="event", body__startswith="Payment received").exists())
+
+    def test_hq_chat_pages(self):
+        self.client.force_login(self.staff)
+        self.assertContains(self.client.get(reverse("hq:inbox")), "Pick a conversation")
+        page = self.client.get(reverse("hq:project", args=[self.project.pk]))
+        self.assertContains(page, "Send a quote")
+        self.assertContains(page, "Free test: shoes")
+        self.assertEqual(self.client.get(reverse("hq:inbox") + "?show=free&q=shoes").status_code, 200)

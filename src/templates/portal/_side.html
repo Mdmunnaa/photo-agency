@@ -1,0 +1,37 @@
+{% if quote %}
+<section class="side-block">
+  <h2 class="side-block__title">Quote</h2>
+  <dl class="side-facts">
+    <div><dt>{{ quote.number }}</dt><dd><span class="status status--{% if quote.status == 'approved' %}delivered{% else %}new{% endif %}">{% if quote.status == "approved" %}Approved{% else %}Waiting for approval{% endif %}</span></dd></div>
+    <div><dt>{{ quote.photos }} photo{{ quote.photos|pluralize }} at {{ quote.price }}</dt><dd>{{ quote.subtotal }}</dd></div>
+    {% if quote.extras_cents %}<div><dt>{{ quote.extras_note|default:"Extras" }}</dt><dd>{{ quote.extras }}</dd></div>{% endif %}
+    <div class="is-total"><dt>Total</dt><dd>{{ quote.total }}</dd></div>
+    {% if quote.delivery_date %}<div><dt>Delivery by</dt><dd>{{ quote.delivery_date|date:"j M Y" }}</dd></div>{% endif %}
+  </dl>
+</section>
+<section class="side-block">
+  <h2 class="side-block__title">Payment</h2>
+  {% if project.paid_at %}
+  <p class="pay-state is-paid"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Paid {{ project.paid_at|date:"j M Y" }}. Final files are unlocked.</p>
+  {% else %}
+  <p class="pay-state">{% if user.is_staff %}Not paid yet. Final files stay locked for the client.{% else %}You pay when the work is done. Final files unlock as soon as your payment is confirmed.{% endif %}</p>
+  {% endif %}
+  {% if user.is_staff %}
+  <form method="post" action="{% url 'portal:mark_paid' project.pk %}" class="mt-2">{% csrf_token %}
+    {% if project.paid_at %}<input type="hidden" name="paid" value="0"><button class="mini-btn">Mark as not paid</button>
+    {% else %}<input type="hidden" name="paid" value="1"><button class="btn-main btn-small">Mark as paid</button>{% endif %}
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+<section class="side-block">
+  <h2 class="side-block__title">From {{ STUDIO.name }}</h2>
+  {% if studio_files %}<div class="file-stack">{% for f in studio_files %}{% include "portal/_file.html" %}{% endfor %}</div>
+  {% else %}<p class="side-empty">Retouched files will appear here.</p>{% endif %}
+</section>
+<section class="side-block">
+  <h2 class="side-block__title">{% if user.is_staff %}From the client{% else %}From you{% endif %}</h2>
+  {% if client_files %}<div class="file-stack">{% for f in client_files %}{% include "portal/_file.html" %}{% endfor %}</div>
+  {% else %}<p class="side-empty">No files yet.</p>{% endif %}
+  <p class="side-note">Files are stored exactly as uploaded. Downloads are the original file, at full quality.</p>
+</section>
