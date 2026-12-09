@@ -8,13 +8,16 @@ register = template.Library()
 UNSPLASH = "images.unsplash.com"
 
 
-def _sized(url, width):
-    """Ask Unsplash's image service for a photo at this width (in a modern format)."""
+def _sized(url, width, height=None):
+    """Ask Unsplash's image service for a photo at this width (and height, cropped), in a modern format."""
     if not url or UNSPLASH not in url:
         return url
     base, _, query = url.partition("?")
-    params = [p for p in query.split("&") if p and not re.match(r"^(w|q|auto|fm|dpr)=", p)]
-    params += ["auto=format", f"w={int(width)}", "q=72"]
+    params = [p for p in query.split("&") if p and not re.match(r"^(w|h|q|auto|fm|dpr|fit|crop)=", p)]
+    params += ["auto=format", "fit=crop", f"w={int(width)}"]
+    if height:
+        params.append(f"h={int(height)}")
+    params.append("q=72")
     return base + "?" + "&".join(params)
 
 
@@ -30,6 +33,25 @@ def img_srcset(url, widths):
     if not url or UNSPLASH not in url:
         return ""
     return ", ".join(f"{_sized(url, w)} {w}w" for w in str(widths).split(","))
+
+
+def _wh(size):
+    w, _, h = str(size).partition("x")
+    return int(w), int(h)
+
+
+@register.filter
+def img_crop(url, size):
+    """{{ url|img_crop:"480x600" }}: the photo cropped to exactly this size when the host can."""
+    return _sized(url, *_wh(size))
+
+
+@register.filter
+def img_crop_srcset(url, sizes):
+    """{{ url|img_crop_srcset:"240x300,480x600" }}: a srcset of cropped sizes, empty for other hosts."""
+    if not url or UNSPLASH not in url:
+        return ""
+    return ", ".join(f"{_sized(url, *_wh(s))} {_wh(s)[0]}w" for s in str(sizes).split(","))
 
 
 @register.filter

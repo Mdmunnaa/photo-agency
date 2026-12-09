@@ -202,12 +202,15 @@ class PageCacheTests(TestCase):
 
 class TemplateHelperTests(unittest.TestCase):
     def test_photo_sizes_and_text_on_colors(self):
-        from .templatetags.studio_tags import img_srcset, img_w, on_hue
+        from .templatetags.studio_tags import img_crop, img_crop_srcset, img_srcset, img_w, on_hue
         url = "https://images.unsplash.com/photo-1?auto=format&fit=crop&w=1600&q=80"
         self.assertIn("w=640", img_w(url, 640))
         self.assertNotIn("w=1600", img_w(url, 640))
         self.assertEqual(img_w("/media/work/a.jpg", 640), "/media/work/a.jpg")
         self.assertEqual(img_srcset("/media/work/a.jpg", "400,800"), "")
         self.assertIn("800w", img_srcset(url, "400,800"))
+        self.assertIn("h=600", img_crop(url, "480x600"))
+        self.assertIn("320w", img_crop_srcset(url, "240x300,320x400"))
+        self.assertEqual(img_crop("/media/work/a.jpg", "480x600"), "/media/work/a.jpg")
         self.assertEqual(on_hue("#3A5BFF"), "")
         self.assertEqual(on_hue("#FFC531"), "is-light")
