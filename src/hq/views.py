@@ -79,17 +79,36 @@ def home(request):
 
 # ---------- Projects and chat ----------
 
+CONVO_TABS = [("open", "Open"), ("unread", "Waiting"), ("free", "Free tests"), ("all", "All")]
+
+
+def conversations(request):
+    from django.db.models import OuterRef, Subquery
+
+    from portal.models import Message
+
+    last = Message.objects.filter(project=OuterRef("pk")).order_by("-created", "-id")
+    qs = Project.objects.select_related("client").annotate(
+        last_body=Subquery(last.values("body")[:1]),
+        last_kind=Subquery(last.values("kind")[:1]),
+        last_from_staff=Subquery(last.values("from_staff")[:1]),
+    )
+    show = request.GET.get("show", "open")
+    q = request.GET.get("q", "").strip()
+    if show == "unread":
+        qs = qs.filter(pk__in=unread_projects().values("pk"))
+    elif show == "free":
+        qs = qs.filter(is_free_test=True)
+    elif show == "open":
+        qs = qs.exclude(status=Project.Status.CLOSED)
+    if q:
+        qs = qs.filter(Q(title__icontains=q) | Q(client__email__icontains=q) | Q(client__first_name__icontains=q) | Q(client__last_name__icontains=q))
+    return {"convos": qs[:80], "show": show, "q": q, "convo_tabs": CONVO_TABS}
+
+
 @staff_required
 def inbox(request):
-    projects = Project.objects.select_related("client", "service").annotate(n_files=Count("files", filter=Q(files__is_uploaded=True)))
-    show = request.GET.get("show", "open")
-    if show == "unread":
-        projects = projects.filter(pk__in=unread_projects().values("pk"))
-    elif show == "open":
-        projects = projects.exclude(status=Project.Status.CLOSED)
-    elif show in Project.Status.values:
-        projects = projects.filter(status=show)
-    return render(request, "hq/inbox.html", {"projects": projects, "show": show, "statuses": Project.Status.choices, "nav": "inbox"})
+    return render(request, "hq/inbox.html", {**conversations(request), "nav": "inbox"})
 
 
 @staff_required
@@ -97,7 +116,8 @@ def project(request, pk):
     project = get_object_or_404(Project.objects.select_related("client", "service", "client__client_profile"), pk=pk)
     project.mark_read(request.user)
     ctx = thread_context(request, project)
-    ctx.update({"status_form": StatusForm(instance=project), "nav": "inbox"})
+    ctx.update(conversations(request))
+    ctx.update({"status_form": StatusForm(instance=project), "nav": "inbox", "project": project})
     return render(request, "hq/project.html", ctx)
 
 

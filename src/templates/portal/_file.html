@@ -1,0 +1,15 @@
+{% comment %}One file in a list. Needs: f, user.{% endcomment %}
+{% load portal_tags %}{% if f|locked_for:user %}
+<div class="file-row is-locked" title="Unlocks once payment is confirmed">
+  <span class="file-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+  <span class="file-row__main"><span class="file-row__name">{{ f.name }}</span><span class="file-row__meta">Final file, unlocks after payment</span></span>
+  <span class="file-row__size">{{ f.human_size }}</span>
+</div>
+{% else %}
+<a class="file-row" href="{{ f.get_download_url }}" download>
+  <span class="file-row__ext">{{ f.extension }}</span>
+  <span class="file-row__main"><span class="file-row__name">{{ f.name }}</span>{% if f.is_final %}<span class="file-row__meta">{% if user.is_staff and not project.paid_at %}Final, locked for the client until paid{% else %}Final file{% endif %}</span>{% endif %}</span>
+  <span class="file-row__size">{{ f.human_size }}</span>
+  <span class="file-row__dl" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></span>
+</a>
+{% endif %}

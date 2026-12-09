@@ -1,0 +1,8 @@
+<ol class="tracker" aria-label="Project progress">
+  {% for label, state in steps %}
+  <li class="tracker__step is-{{ state }}"{% if state == "current" %} aria-current="step"{% endif %}>
+    <span class="tracker__dot" aria-hidden="true">{% if state == "done" %}<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m3.5 8.5 3 3 6-7"/></svg>{% else %}{{ forloop.counter }}{% endif %}</span>
+    <span class="tracker__label">{{ label }}</span>
+  </li>
+  {% endfor %}
+</ol>

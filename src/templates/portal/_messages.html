@@ -1,16 +1,35 @@
+{% load portal_tags %}
 {% for m in thread %}
-<article class="msg {% if m.sender_id == user.pk %}msg--mine{% elif m.from_staff and user.is_staff %}msg--team{% endif %} {% if m.from_staff %}msg--studio{% endif %}" data-id="{{ m.pk }}">
-  <header class="msg__head">
-    <b>{% if m.sender_id == user.pk %}You{% elif m.from_staff %}{% if user.is_staff %}{{ m.sender.get_full_name|default:m.sender.username }}{% else %}{{ STUDIO.name }}{% endif %}{% else %}{{ m.sender.get_full_name|default:m.sender.email|default:"Client" }}{% endif %}</b>
-    <time datetime="{{ m.created|date:'c' }}">{{ m.created|date:"j M, g:i a" }}</time>
-  </header>
-  {% if m.body %}<div class="msg__body">{{ m.body|urlize|linebreaksbr }}</div>{% endif %}
-  {% if m.attachments.all %}
-  <ul class="msg__files">
-    {% for f in m.attachments.all %}
-    <li><a class="file-chip" href="{{ f.get_download_url }}"><span class="file-chip__ext">{{ f.extension }}</span><span class="file-chip__name">{{ f.name }}</span><span class="file-chip__size">{{ f.human_size }}</span></a></li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-</article>
+{% if m.kind == "event" %}
+<div class="chat-event" data-id="{{ m.pk }}" data-ts="{{ m.created|date:'c' }}"><span>{{ m.body }}</span></div>
+{% else %}
+<div class="chat-msg{% if m.sender_id == user.pk or m.from_staff and user.is_staff %} is-mine{% endif %}{% if m.from_staff %} is-studio{% endif %}" data-id="{{ m.pk }}" data-ts="{{ m.created|date:'c' }}" data-sender="{% if m.from_staff %}{% if user.is_staff %}s{{ m.sender_id }}{% else %}studio{% endif %}{% else %}client{% endif %}">
+  <span class="chat-msg__avatar" aria-hidden="true">{% if m.from_staff and not user.is_staff %}{% include "partials/mark.html" %}{% else %}{{ m.sender|initials }}{% endif %}</span>
+  <div class="chat-msg__main">
+    <div class="chat-msg__name">{% if m.sender_id == user.pk %}You{% elif m.from_staff and not user.is_staff %}{{ STUDIO.name }}{% if m.sender.first_name %}<span>{{ m.sender.first_name }}</span>{% endif %}{% else %}{{ m.sender|display_name }}{% endif %}</div>
+    {% if m.kind == "quote" and m.quote %}
+      {% include "portal/_quote_card.html" with q=m.quote %}
+    {% else %}
+    <div class="chat-msg__bubble">
+      {% if m.body %}<div class="chat-msg__text">{{ m.body|urlize|linebreaksbr }}</div>{% endif %}
+      {% with files=m.attachments.all %}{% if files %}
+      <div class="chat-msg__files">
+        {% for f in files %}
+          {% if f.is_image and not f|locked_for:user %}
+          <a class="chat-img" href="{{ f.get_view_url }}" target="_blank" rel="noopener">
+            <img src="{{ f.get_view_url }}" alt="{{ f.name }}" loading="lazy">
+            <span class="chat-img__cap">{{ f.name }}<span>{{ f.human_size }}</span></span>
+          </a>
+          {% else %}
+          {% include "portal/_file.html" %}
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}{% endwith %}
+    </div>
+    {% endif %}
+    <time class="chat-msg__time" datetime="{{ m.created|date:'c' }}">{{ m.created|date:"g:i a" }}</time>
+  </div>
+</div>
+{% endif %}
 {% endfor %}

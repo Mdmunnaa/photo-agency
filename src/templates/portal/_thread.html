@@ -1,32 +1,82 @@
-<section class="thread" data-thread data-url="{% url 'portal:thread' project.pk %}" data-start-url="{% url 'portal:file_start' project.pk %}" data-last-id="{{ last_id }}" data-max-mb="{{ max_mb }}"{% if free_test_for_client %} data-free-test="1" data-client-files="{{ client_file_count }}"{% endif %}>
-  {% if project.is_free_test %}
-  <div class="thread__notice {% if client_file_count %}is-done{% endif %}" data-free-notice>
+{% load portal_tags %}
+<section class="chat" data-thread
+  data-url="{% url 'portal:thread' project.pk %}"
+  data-start-url="{% url 'portal:file_start' project.pk %}"
+  data-last-id="{{ last_id }}" data-max-mb="{{ max_mb }}" data-seen-at="{{ seen_at }}"
+  {% if free_test_for_client %}data-free-test="1" data-client-files="{{ client_file_count }}"{% endif %}
+  {% if upload_locked %}data-upload-locked="1"{% endif %}>
+
+  <header class="chat__head">
     {% if user.is_staff %}
-      <b>Free test.</b> {% if client_file_count %}The client's photo is in the files list. Retouch it, then send the finished file here with a price for the rest.{% else %}Waiting for the client to upload their photo.{% endif %}
+    <span class="chat__avatar">{{ project.client|initials }}</span>
+    <div class="chat__who">
+      <b>{{ project.client|display_name }}</b>
+      <span>{{ project.client.email }}{% if project.client.client_profile.company %}, {{ project.client.client_profile.company }}{% endif %}</span>
+    </div>
+    <button type="button" class="chat__details-btn" data-details-toggle aria-controls="details" aria-expanded="false">Details</button>
+    {% else %}
+    <span class="chat__avatar chat__avatar--studio">{% include "partials/mark.html" %}</span>
+    <div class="chat__who">
+      <b>{{ STUDIO.name }} studio</b>
+      <span>Dhaka, GMT+6. It's <span data-studio-clock>{% now "g:i a" %}</span> there now.</span>
+    </div>
+    {% endif %}
+  </header>
+
+  {% if project.is_free_test and not studio_files %}
+  <div class="chat__notice {% if client_file_count %}is-done{% endif %}" data-free-notice>
+    {% if user.is_staff %}
+      {% if client_file_count %}<b>Free test.</b> The client's photo is in. Send the retouched sample here, then a quote for the rest.{% else %}<b>Free test.</b> Waiting for the client to upload their photo.{% endif %}
     {% elif client_file_count %}
       <b>We've got your photo.</b> You'll get it back here, retouched, usually within 24 hours.
     {% else %}
-      <b>Add the 1 photo you'd like us to retouch.</b> Use Add files below or drop it here. Upload the original, at full quality.
+      <b>Add the 1 photo you'd like us to retouch.</b> Use the paperclip below or drop the file here. Send the original, at full quality.
     {% endif %}
   </div>
   {% endif %}
-  <div class="thread__log" data-log aria-live="polite">
-    {% if thread %}{% include "portal/_messages.html" %}{% else %}<p class="thread__empty" data-empty>No messages yet.</p>{% endif %}
+
+  <div class="chat__log" data-log aria-live="polite">
+    {% if thread %}{% include "portal/_messages.html" %}{% else %}<p class="chat__empty" data-empty>No messages yet. Say hello.</p>{% endif %}
   </div>
-  <form class="composer" data-composer novalidate>
-    {% csrf_token %}
-    <ul class="composer__files" data-pending></ul>
-    <label class="visually-hidden" for="composer-body">Message</label>
-    <textarea id="composer-body" name="body" rows="3" placeholder="Write a message" data-body></textarea>
-    <div class="composer__bar">
-      <label class="composer__attach">
-        <input type="file" multiple data-file-input>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.6 8.5a2 2 0 0 1-2.8-2.8L15.5 7"/></svg>
-        Add files
-      </label>
-      <span class="composer__hint">{% if free_test_for_client %}1 photo for the free test, original quality, up to {{ max_mb }} MB.{% else %}Original quality, up to {{ max_mb }} MB a file. Drop files anywhere here.{% endif %}</span>
-      <button type="submit" class="btn-main btn-small" data-send>Send</button>
+
+  <div class="chat__drop" aria-hidden="true"><span>Drop files to upload them at full quality</span></div>
+
+  {% if user.is_staff %}
+  <form class="quote-form" data-quote-form action="{% url 'portal:quote_create' project.pk %}" hidden novalidate>
+    <div class="quote-form__head"><b>Send a quote</b><button type="button" class="mini-btn" data-close-quote>Cancel</button></div>
+    <div class="quote-form__grid">
+      <label>Photos<input type="number" name="photos" min="1" step="1" required inputmode="numeric" data-q-photos></label>
+      <label>Price per photo (USD)<input type="number" name="price" min="0" step="0.01" required inputmode="decimal" data-q-price></label>
+      <label>Extras (USD)<input type="number" name="extras" min="0" step="0.01" inputmode="decimal" placeholder="0.00" data-q-extras></label>
+      <label>Extras are for<input type="text" name="extras_note" maxlength="120" placeholder="e.g. 12-hour rush"></label>
+      <label>Delivery by<input type="date" name="delivery_date"></label>
+      <label class="is-wide">Note for the client<textarea name="note" rows="2" placeholder="Optional"></textarea></label>
     </div>
-    <p class="composer__error" data-error role="alert" hidden></p>
+    <div class="quote-form__foot"><span>Total <b data-q-total>$0.00</b></span><button type="submit" class="btn-main btn-small">Send quote</button></div>
+  </form>
+  {% endif %}
+
+  <form class="compose" data-composer novalidate>
+    {% csrf_token %}
+    <ul class="compose__files" data-pending></ul>
+    <div class="compose__row">
+      <label class="compose__attach" title="Add files"{% if upload_locked %} hidden{% endif %} data-attach>
+        <input type="file" multiple data-file-input aria-label="Add files">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.6 8.5a2 2 0 0 1-2.8-2.8L15.5 7"/></svg>
+      </label>
+      <label class="visually-hidden" for="compose-body">Message</label>
+      <textarea id="compose-body" name="body" rows="1" placeholder="Write a message" data-body></textarea>
+      <button type="submit" class="compose__send" data-send aria-label="Send">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+    <div class="compose__foot">
+      {% if user.is_staff %}
+      <label class="compose__lock"><input type="checkbox" data-lock> Lock attached files until paid (final files)</label>
+      <button type="button" class="compose__tool" data-open-quote>Send a quote</button>
+      {% endif %}
+      <span class="compose__hint" data-hint>{% if upload_locked %}Your free photo is in. Approve a quote to send the rest.{% elif free_test_for_client %}1 photo for the free test, original quality, up to {{ max_mb }} MB.{% else %}Enter to send, Shift+Enter for a new line. Files keep their original quality, up to {{ max_mb }} MB each.{% endif %}</span>
+    </div>
+    <p class="compose__error" data-error role="alert" hidden></p>
   </form>
 </section>
