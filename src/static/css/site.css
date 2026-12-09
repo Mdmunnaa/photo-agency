@@ -422,9 +422,6 @@ dd { margin-left: 0; }
 .compare:has(.compare__range:focus-visible) { outline: 2px solid var(--blue); outline-offset: 3px; }
 .sample-chip { position: absolute; top: 10px; right: 10px; z-index: 6; pointer-events: none; font-size: .6875rem; font-weight: 600; color: var(--slate); background: rgba(255, 255, 255, .92); padding: 4px 9px; border-radius: 999px; }
 
-/* Sections further down the home page are only drawn when they come near the screen. */
-.page-home .sec, .page-home .reel, .page-home .cta-band, .page-home .site-footer { content-visibility: auto; contain-intrinsic-size: auto 900px; }
-
 /* ---------- Photo strips: two rows sliding opposite ways ---------- */
 .reel { background: var(--white); padding: clamp(48px, 6vw, 72px) 0 clamp(52px, 6vw, 80px); overflow: hidden; }
 .reel__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 24px; margin-bottom: 26px; }
