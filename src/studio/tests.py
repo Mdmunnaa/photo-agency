@@ -86,7 +86,7 @@ class SiteTests(TestCase):
         self.assertEqual(project.client_files().count(), 1)
 
     @override_settings(ADMIN_SETUP_TOKEN="a-long-setup-token-123")
-    def test_setup_admin_once(self):
+    def test_setup_admin_creates_admins(self):
         from django.contrib.auth import get_user_model
 
         url = reverse("setup_admin", args=["a-long-setup-token-123"])
@@ -98,7 +98,17 @@ class SiteTests(TestCase):
         self.assertTrue(get_user_model().objects.get(username="munna").is_superuser)
         self.assertTrue(Service.objects.exists())
         self.client.logout()
-        self.assertEqual(self.client.get(url).status_code, 404)
+        # With the token still set, another admin can be added (e.g. after a forgotten password).
+        res = self.client.get(url)
+        self.assertContains(res, "Add an admin account")
+        self.assertContains(res, "munna")
+        res = self.client.post(url, {"username": "munna2", "password1": "Another-long-pass-456", "password2": "Another-long-pass-456"})
+        self.assertRedirects(res, reverse("admin:index"))
+        self.assertTrue(get_user_model().objects.get(username="munna2").is_superuser)
+        self.client.logout()
+        # Without the secret the page doesn't exist.
+        with override_settings(ADMIN_SETUP_TOKEN=""):
+            self.assertEqual(self.client.get(url).status_code, 404)
 
     @override_settings(ADMIN_SETUP_TOKEN="a-long-setup-token-123")
     def test_setup_finishes_content_if_admin_already_exists(self):
@@ -109,7 +119,7 @@ class SiteTests(TestCase):
         url = reverse("setup_admin", args=["a-long-setup-token-123"])
         self.assertRedirects(self.client.get(url), reverse("admin:index"), fetch_redirect_response=False)
         self.assertEqual(Service.objects.count(), 6)
-        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertContains(self.client.get(url), "Add an admin account")
 
     def test_trial_files_are_private(self):
         from django.contrib.auth import get_user_model

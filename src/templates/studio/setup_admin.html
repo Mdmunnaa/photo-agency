@@ -1,9 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Create the admin account | {{ STUDIO.name }}{% endblock %}
+{% block title %}{% if admins %}Add an admin account{% else %}Create the admin account{% endif %} | {{ STUDIO.name }}{% endblock %}
 {% block head %}<meta name="robots" content="noindex">{% endblock %}
 {% block cta %}{% endblock %}
 {% block content %}
-{% include "partials/page_hero.html" with title="Create the admin account" lead="This page only works once. After you create the first admin, it switches itself off." %}
+{% if admins %}
+{% include "partials/page_hero.html" with title="Add an admin account" lead="For when nobody can log in, for example after a forgotten password. The new account can do everything, including resetting other admins' passwords." %}
+{% else %}
+{% include "partials/page_hero.html" with title="Create the admin account" lead="The first admin for this site. The starting content is loaded at the same time." %}
+{% endif %}
 <section class="sec sec--alabaster">
   <div class="container-xl">
     <div class="row"><div class="col-lg-7">
@@ -19,8 +23,9 @@
           </div>
           {% endfor %}
         </div>
+        {% if admins %}<p class="field-help mt-3">Admin accounts that already exist: {{ admins|join:", " }}. Pick a different username.</p>{% endif %}
         <div class="form-foot">
-          <p>Use a long password you don't use anywhere else.</p>
+          <p>Use a long password you don't use anywhere else, and keep it in a password manager. When you're done, delete the ADMIN_SETUP_TOKEN secret in Cloudflare so this page switches off.</p>
           <button type="submit" class="btn-main">Create admin account</button>
         </div>
       </form>

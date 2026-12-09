@@ -176,8 +176,10 @@ def load_starting_content():
 
 def setup_admin(request, token):
     """
-    One-time setup: create the first admin and load the starting content.
-    Needs the ADMIN_SETUP_TOKEN. Turns itself off once both are done.
+    Create an admin account: the first one when the site is new, or another one when
+    nobody can log in (for example a forgotten password). Loads the starting content on
+    a new site. Works only while the ADMIN_SETUP_TOKEN secret is set in Cloudflare and
+    matches the link, so delete that secret once you're done and the page switches off.
     """
     from django.utils.crypto import constant_time_compare
 
@@ -185,10 +187,9 @@ def setup_admin(request, token):
     if len(expected) < 16 or not constant_time_compare(token, expected):
         raise Http404
     User = get_user_model()
-    if User.objects.filter(is_superuser=True).exists():
+    admins = list(User.objects.filter(is_superuser=True).order_by("id").values_list("username", flat=True))
+    if admins and not Service.objects.exists() and request.method == "GET":
         # Admin already exists. If loading the content failed last time, finish it now.
-        if Service.objects.exists():
-            raise Http404
         load_starting_content()
         return redirect("admin:index")
     form = UserCreationForm(request.POST or None)
@@ -201,7 +202,7 @@ def setup_admin(request, token):
             load_starting_content()
         login(request, user)
         return redirect("admin:index")
-    return render(request, "studio/setup_admin.html", {"form": form})
+    return render(request, "studio/setup_admin.html", {"form": form, "admins": admins})
 
 
 PRIVATE_MEDIA_PREFIXES = ("trials/", "portal/")

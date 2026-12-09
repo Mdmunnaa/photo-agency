@@ -77,7 +77,9 @@ One-time setup (already done: D1 database `kromapost` with the tables from `clou
 3. Build command: `pip install uv && uv sync && uv run python manage.py collectstatic --noinput`
 4. Deploy command: `uv run pywrangler deploy`
 5. After the first build: Worker > Settings > Variables and Secrets > add secrets `DJANGO_SECRET_KEY` and `ADMIN_SETUP_TOKEN` (long random strings). Optional: `RESEND_API_KEY`.
-6. Open `https://kromapost.<your-subdomain>.workers.dev/setup/<ADMIN_SETUP_TOKEN>/` once. It creates the admin account and loads the starting content (services, FAQs, team, demo pairs), then switches itself off.
+6. Open `https://kromapost.<your-subdomain>.workers.dev/setup/<ADMIN_SETUP_TOKEN>/` once. It creates the admin account and loads the starting content (services, FAQs, team, demo pairs). Then delete the `ADMIN_SETUP_TOKEN` secret; without it the page doesn't exist.
+
+   Forgot the admin password later? Set `ADMIN_SETUP_TOKEN` again (any new long random string), open the same link with that value, and add a new admin account. From the admin you can then reset the old account's password (Users > the account > "this form" under Password) or delete it. Delete the secret again afterwards.
 
 Python Workers running Django need the Workers Paid plan.
 
