@@ -4,7 +4,7 @@
 <div class="app-head"><div><h1 class="app-title">Overview</h1><p class="app-lead">{% now "l, j F" %}. Everything waiting for you is at the top.</p></div></div>
 <div class="stat-grid">
   <a class="stat {% if stats.unread %}stat--alert{% endif %}" href="{% url 'hq:inbox' %}?show=unread"><b>{{ stats.unread }}</b><span>Chats waiting for a reply</span></a>
-  <a class="stat {% if stats.tests %}stat--alert{% endif %}" href="{% url 'hq:tests' %}?show=new"><b>{{ stats.tests }}</b><span>New free test requests</span></a>
+  <a class="stat {% if stats.tests %}stat--alert{% endif %}" href="{% url 'hq:tests' %}?show=new"><b>{{ stats.tests }}</b><span>New free tests</span></a>
   <a class="stat" href="{% url 'hq:inquiries' %}"><b>{{ stats.inquiries }}</b><span>Website messages to answer</span></a>
   <a class="stat" href="{% url 'hq:inbox' %}"><b>{{ stats.open }}</b><span>Open projects</span></a>
   <a class="stat" href="{% url 'hq:clients' %}"><b>{{ stats.clients }}</b><span>Clients, {{ stats.new_clients }} new this week</span></a>
@@ -23,8 +23,8 @@
       {% if tests %}
       <div class="list-card list-card--flat">
         {% for t in tests %}
-        <a class="list-row" href="{% url 'hq:test' t.pk %}">
-          <span class="list-row__main"><span class="list-row__title">{{ t.name }}</span><span class="list-row__sub">{{ t.email }}</span></span>
+        <a class="list-row" href="{{ t.get_hq_url }}">
+          <span class="list-row__main"><span class="list-row__title">{% if t.unread_for_staff %}<i class="dot" title="Waiting for a reply"></i>{% endif %}{{ t.client.get_full_name|default:t.client.email }}</span><span class="list-row__sub">{{ t.client.email }}</span></span>
           <span class="status status--{{ t.status }}">{{ t.get_status_display }}</span>
         </a>
         {% endfor %}

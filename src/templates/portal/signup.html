@@ -1,8 +1,13 @@
 {% extends "portal/_auth_layout.html" %}
 {% block title %}Create an account | {{ STUDIO.name }}{% endblock %}
 {% block card %}
+{% if for_free_test %}
+<h1 class="auth__title">Create an account for your free test</h1>
+<p class="auth__lead">Then you'll upload your photo at full quality and get it back retouched in your own project page.</p>
+{% else %}
 <h1 class="auth__title">Create an account</h1>
 <p class="auth__lead">Start projects, send your photos at full quality, and chat with the person retouching them.</p>
+{% endif %}
 {% include "portal/_google_button.html" %}
 <form method="post" novalidate class="row g-3">
   {% csrf_token %}

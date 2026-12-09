@@ -156,7 +156,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 if ON_CLOUDFLARE:
     STORAGES = {
         "default": {
-            "BACKEND": "django_cf.storage.R2Storage",
+            "BACKEND": "studio.storage.R2MediaStorage",
             "OPTIONS": {"binding": "MEDIA", "location": "media", "allow_overwrite": False},
         },
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},

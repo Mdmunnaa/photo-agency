@@ -3,19 +3,19 @@ from io import StringIO
 from pathlib import PurePosixPath
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.forms import UserCreationForm
 from django.core.files.storage import default_storage
 from django.core.mail import EmailMessage
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.views.generic import TemplateView
 
 from hq.models import Contact
 
-from .forms import ContactForm, TrialRequestForm
-from .models import FAQ, PortfolioItem, Service, TeamMember, TrialFile
+from .forms import ContactForm
+from .models import FAQ, PortfolioItem, Service, TeamMember, TrialRequest
 
 
 def _portfolio():
@@ -90,34 +90,42 @@ def about(request):
 
 
 def free_test(request):
-    initial = {}
-    if request.GET.get("service"):
-        found = Service.objects.filter(slug=request.GET["service"]).first()
-        if found:
-            initial["service"] = found
-    if request.method == "POST":
-        form = TrialRequestForm(request.POST, request.FILES)
-        if form.is_valid():
-            trial = form.save()
-            Contact.remember(trial.email, trial.name, trial.company, Contact.Source.FREE_TEST, form.cleaned_data.get("news"))
-            for f in form.cleaned_data.get("photos", []):
-                TrialFile.objects.create(request=trial, file=f)
-            admin_url = request.build_absolute_uri(reverse("hq:test", args=[trial.pk]))
-            EmailMessage(
-                subject=f"Free test request from {trial.name}",
-                body=(
-                    f"Name: {trial.name}\nEmail: {trial.email}\nCompany: {trial.company}\n"
-                    f"Website: {trial.website}\nService: {trial.service or 'Not sure'}\n"
-                    f"Volume: {trial.get_volume_display()}\nLink: {trial.photos_link}\n"
-                    f"Files uploaded: {trial.files.count()}\n\nNotes:\n{trial.notes}\n\nOpen in HQ: {admin_url}"
-                ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                to=[settings.STUDIO["email"]],
-                reply_to=[trial.email],
-            ).send(fail_silently=True)
-            return redirect("studio:free_test_thanks")
-    else:
-        form = TrialRequestForm(initial=initial)
+    """
+    One free photo per client account. Visitors sign up (or log in) first; the
+    free test then becomes a project in their portal, where they upload the
+    photo at full quality and get the retouched file back in the same chat.
+    """
+    from portal import google
+    from portal.forms import FreeTestForm
+    from portal.models import Message, Project
+    from portal.views import notify, record_message
+
+    slug = request.GET.get("service") or ""
+    service = Service.objects.filter(slug=slug, is_active=True).first() if slug else None
+    user = request.user
+    if not user.is_authenticated:
+        return render(request, "studio/free_test.html", {
+            "gate": True, "next": request.get_full_path(), "google": google.enabled(), "service": service,
+        })
+    if user.is_staff:
+        messages.info(request, "You're logged in as staff. Clients fill in the free test form; their requests appear here.")
+        return redirect("hq:tests")
+    used = user.projects.filter(is_free_test=True).first()
+    if used:
+        return render(request, "studio/free_test.html", {"used": used})
+    form = FreeTestForm(request.POST or None, initial={"service": service} if service else None)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        label = d["service"].tab_label if d["service"] else "1 photo"
+        project = Project.objects.create(client=user, is_free_test=True, service=d["service"], title=f"Free test: {label}")
+        lines = [d["notes"].strip(), "", f"Usual volume: {dict(TrialRequest.VOLUMES)[d['volume']]}"]
+        if d["website"]:
+            lines.append(f"Website: {d['website']}")
+        msg = Message.objects.create(project=project, sender=user, body="\n".join(lines))
+        record_message(project, msg)
+        notify(request, msg)
+        messages.success(request, "Almost done: add your photo below, at full quality.")
+        return redirect(project)
     return render(request, "studio/free_test.html", {"form": form})
 
 

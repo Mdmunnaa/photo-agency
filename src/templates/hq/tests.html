@@ -1,29 +1,49 @@
 {% extends "hq/_layout.html" %}
 {% block title %}Free tests | HQ{% endblock %}
 {% block content %}
-<div class="app-head"><div><h1 class="app-title">Free tests</h1><p class="app-lead">Requests from the Send 3 photos free form.</p></div></div>
+<div class="app-head"><div><h1 class="app-title">Free tests</h1><p class="app-lead">One free photo per client account. Open one to see the photo, reply, and send the finished file back in its chat.</p></div></div>
 <div class="cat-tabs cat-tabs--tight">
   <a class="cat-tab" href="?" {% if not show %}aria-current="page"{% endif %}>All</a>
+  <a class="cat-tab" href="?show=unread" {% if show == "unread" %}aria-current="page"{% endif %}>Waiting for a reply</a>
   {% for value, label in statuses %}<a class="cat-tab" href="?show={{ value }}" {% if show == value %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </div>
 <div class="table-card">
   <table class="data-table">
-    <thead><tr><th>Name</th><th>Email</th><th>Type of work</th><th>Volume</th><th>Files</th><th>Received</th><th>Status</th></tr></thead>
+    <thead><tr><th>Client</th><th>Email</th><th>Type of work</th><th>Photo</th><th>Started</th><th>Status</th></tr></thead>
     <tbody>
-    {% for t in items %}
+    {% for p in items %}
       <tr>
-        <td><a href="{% url 'hq:test' t.pk %}"><b>{{ t.name }}</b></a></td>
-        <td>{{ t.email }}</td>
-        <td>{{ t.service.tab_label|default:"Not sure" }}</td>
-        <td>{{ t.get_volume_display }}</td>
-        <td>{{ t.n_files }}{% if t.photos_link %} + link{% endif %}</td>
-        <td>{{ t.created|date:"j M, g:i a" }}</td>
-        <td><span class="status status--{{ t.status }}">{{ t.get_status_display }}</span></td>
+        <td><a href="{{ p.get_hq_url }}">{% if p.unread_for_staff %}<i class="dot" title="Waiting for a reply"></i> {% endif %}<b>{{ p.client.get_full_name|default:p.client.email }}</b></a></td>
+        <td>{{ p.client.email }}</td>
+        <td>{{ p.service.tab_label|default:"Not sure" }}</td>
+        <td>{% if p.n_files %}Uploaded{% else %}<span class="muted">Not yet</span>{% endif %}</td>
+        <td>{{ p.created|date:"j M, g:i a" }}</td>
+        <td><span class="status status--{{ p.status }}">{{ p.get_status_display }}</span></td>
       </tr>
     {% empty %}
-      <tr><td colspan="7" class="table-empty">Nothing here yet.</td></tr>
+      <tr><td colspan="6" class="table-empty">No free tests yet. Clients start one from the Try 1 photo free page after signing up.</td></tr>
     {% endfor %}
     </tbody>
   </table>
 </div>
+
+{% if legacy %}
+<h2 class="panel__sub mt-5">Older requests from the previous form</h2>
+<div class="table-card">
+  <table class="data-table">
+    <thead><tr><th>Name</th><th>Email</th><th>Files</th><th>Received</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for t in legacy %}
+      <tr>
+        <td><a href="{% url 'hq:test' t.pk %}"><b>{{ t.name }}</b></a></td>
+        <td>{{ t.email }}</td>
+        <td>{{ t.n_files }}{% if t.photos_link %} + link{% endif %}</td>
+        <td>{{ t.created|date:"j M, g:i a" }}</td>
+        <td><span class="status status--{{ t.status }}">{{ t.get_status_display }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
 {% endblock %}

@@ -94,7 +94,13 @@
       postForm(url, data)
         .then(function (d) {
           body.value = "";
+          var sent = pendingList.querySelectorAll("li.is-ready").length;
           pendingList.querySelectorAll("li.is-ready").forEach(function (li) { li.remove(); });
+          if (freeTest && sent) {
+            thread.dataset.clientFiles = (parseInt(thread.dataset.clientFiles, 10) || 0) + sent;
+            var note = thread.querySelector("[data-free-notice]");
+            if (note) { note.classList.add("is-done"); note.innerHTML = "<b>We've got your photo.</b> You'll get it back here, retouched, usually within 24 hours."; }
+          }
           append(d);
         })
         .catch(function (err) { showError(err.message); })
@@ -116,7 +122,14 @@
       return li;
     }
 
+    var freeTest = thread.dataset.freeTest === "1";
+
     function upload(file) {
+      if (freeTest) {
+        var have = parseInt(thread.dataset.clientFiles, 10) || 0;
+        var queued = pendingList.querySelectorAll("li:not(.is-failed)").length;
+        if (have + queued >= 1) { showError("The free test is for 1 photo. Start a project for the rest."); return; }
+      }
       var li = chipFor(file);
       var bar = li.querySelector(".upload__bar i");
       var xhr = null;
@@ -165,6 +178,8 @@
           li.classList.add("is-ready");
           bar.style.width = "100%";
           uploading--; refreshSend();
+          // The free test photo is sent as soon as it's uploaded, so it can't be forgotten.
+          if (freeTest && !uploading) form.requestSubmit();
         })
         .catch(function (err) {
           if (err.message === "abort") return;
