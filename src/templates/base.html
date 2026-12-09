@@ -7,7 +7,7 @@
   <title>{% block title %}{{ STUDIO.name }}: product photo retouching, done by hand{% endblock %}</title>
   <meta name="description" content="{% block description %}A retouching studio near Dhaka, Bangladesh. Clipping paths, ghost mannequin, jewelry and product photo retouching, done by hand in Photoshop and back in 24 hours.{% endblock %}">
   <meta property="og:title" content="{% block og_title %}{{ STUDIO.name }}: product photo retouching{% endblock %}">
-  <meta property="og:description" content="{% block og_description %}Product photos retouched by hand in Photoshop. Send 3 photos and get them back edited, free.{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}Product photos retouched by hand in Photoshop. Send 1 photo free and get it back edited, free.{% endblock %}">
   <meta property="og:type" content="website">
   <link rel="canonical" href="{{ STUDIO.site_url }}{{ request.path }}">
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
@@ -57,7 +57,7 @@
             {% else %}
             <a class="nav-link nav-link--quiet" href="{% url 'portal:login' %}">Log in</a>
             {% endif %}
-            <a class="btn-main btn-small" href="{% url 'studio:free_test' %}">Send 3 photos free</a>
+            <a class="btn-main btn-small" href="{% url 'studio:free_test' %}">Try 1 photo free</a>
           </div>
         </div>
       </div>

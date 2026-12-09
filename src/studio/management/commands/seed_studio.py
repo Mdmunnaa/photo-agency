@@ -162,7 +162,7 @@ WATCH_PATH = (
 
 FAQS = [
     ("files", "What files can I send?", "JPG, PNG, TIFF, PSD, and RAW files from most cameras. We send back whatever you need: layered PSD, TIFF, transparent PNG, or JPG sized for your store.", True, 1),
-    ("files", "How do I send my photos?", "For a free test, upload up to 3 photos on the free test page, or paste a Google Drive, Dropbox or WeTransfer link. For regular work we set up a shared folder so you can just drop new shoots in.", True, 2),
+    ("files", "How do I send my photos?", "Create a free account and upload them in your project page, at full quality: RAW, TIFF and PSD are fine. Big shoots can also come as a Google Drive, Dropbox or WeTransfer link in the chat.", True, 2),
     ("files", "Can you work from my style guide?", "Yes, please send it. Background color, margins, shadow, crop, file names and sizes: we save it as a checklist for your account and follow it on every batch.", False, 3),
     ("work", "How fast will I get them back?", "Within 24 hours for most batches, or 12 hours if you ask for rush. Very large batches get an agreed date before we start. We're on Bangladesh time (GMT+6), so photos sent at the end of your day in Europe or the US are usually back by your morning.", True, 4),
     ("work", "What if I don't like the result?", "Tell us what's off and we'll redo it at no charge. Revisions are free until the photo matches what you asked for.", True, 5),
@@ -170,7 +170,7 @@ FAQS = [
     ("work", "Who actually edits my photos?", "Our own retouchers, working from our studio near Dhaka. We don't pass your photos on to freelancers or other companies.", False, 7),
     ("pricing", "How much does it cost?", "You pay per photo, and the price depends on how complex the photo is. After your free test we'll tell you the exact per-photo price for your kind of work. Regular monthly volume gets a lower price.", True, 8),
     ("pricing", "How do I pay?", "We email an invoice in US dollars for each batch, or once a month if you're on a monthly plan. You can pay by card or bank transfer.", False, 9),
-    ("pricing", "Do I have to pay for the free test?", "No. Send up to 3 photos and you'll get them back edited, with no payment details needed.", False, 10),
+    ("pricing", "Do I have to pay for the free test?", "No. Create a free account, send 1 photo, and you'll get it back retouched with an exact price for the rest. No payment details needed.", False, 10),
     ("privacy", "Are my photos kept private?", "We never share or post your photos without your written permission. Files are deleted 30 days after delivery unless you ask us to keep them longer.", False, 11),
     ("privacy", "Will you sign an NDA?", "Yes. Send us yours before you send any photos, or ask for ours.", False, 12),
 ]

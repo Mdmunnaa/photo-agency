@@ -6,7 +6,6 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import user_passes_test
-from django.core.mail import EmailMultiAlternatives
 from django.db.models import Count, F, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from portal.models import Attachment, Project
+from portal.models import Project
 from portal.views import thread_context
 from studio.email import send_batch
 from studio.http import HttpError
@@ -44,6 +43,14 @@ def unread_projects():
     )
 
 
+def new_free_tests():
+    """Free tests nobody has started on: new free-test projects, plus any old form requests."""
+    return (
+        Project.objects.filter(is_free_test=True, status=Project.Status.NEW).count()
+        + TrialRequest.objects.filter(status="new").count()
+    )
+
+
 def sending_ready():
     return bool(settings.RESEND_API_KEY) or not settings.ON_CLOUDFLARE
 
@@ -56,7 +63,7 @@ def home(request):
     stats = {
         "unread": unread_projects().count(),
         "open": Project.objects.exclude(status=Project.Status.CLOSED).count(),
-        "tests": TrialRequest.objects.filter(status="new").count(),
+        "tests": new_free_tests(),
         "inquiries": ContactMessage.objects.filter(handled=False).count(),
         "clients": User.objects.filter(is_staff=False).count(),
         "new_clients": User.objects.filter(is_staff=False, date_joined__gte=week).count(),
@@ -65,7 +72,7 @@ def home(request):
     return render(request, "hq/home.html", {
         "stats": stats,
         "projects": Project.objects.select_related("client")[:8],
-        "tests": TrialRequest.objects.select_related("service")[:6],
+        "tests": Project.objects.filter(is_free_test=True).select_related("client")[:6],
         "nav": "home",
     })
 
@@ -123,11 +130,19 @@ def clients(request):
 
 @staff_required
 def tests(request):
-    items = TrialRequest.objects.select_related("service").annotate(n_files=Count("files"))
+    items = Project.objects.filter(is_free_test=True).select_related("client", "service").annotate(
+        n_files=Count("files", filter=Q(files__is_uploaded=True, files__from_staff=False))
+    )
     show = request.GET.get("show", "")
-    if show:
+    if show == "unread":
+        items = items.filter(pk__in=unread_projects().values("pk"))
+    elif show in Project.Status.values:
         items = items.filter(status=show)
-    return render(request, "hq/tests.html", {"items": items, "show": show, "statuses": TrialRequest.STATUS, "nav": "tests"})
+    return render(request, "hq/tests.html", {
+        "items": items, "show": show, "statuses": Project.Status.choices,
+        "legacy": TrialRequest.objects.select_related("service").annotate(n_files=Count("files")),
+        "nav": "tests",
+    })
 
 
 @staff_required

@@ -12,7 +12,6 @@ from django.http import FileResponse, Http404, HttpResponseBadRequest, JsonRespo
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -48,7 +47,8 @@ def login_view(request):
         user = form.get_user()
         login(request, user)
         return redirect(safe_next(request, home_for(user)))
-    return render(request, "portal/login.html", {"form": form, "next": safe_next(request, ""), "google": google.enabled()})
+    nxt = safe_next(request, "")
+    return render(request, "portal/login.html", {"form": form, "next": nxt, "google": google.enabled(), "for_free_test": "free-test" in nxt})
 
 
 def signup_view(request):
@@ -64,9 +64,12 @@ def signup_view(request):
         ClientProfile.objects.create(user=user, company=d["company"])
         Contact.remember(d["email"], d["name"], d["company"], Contact.Source.SIGNUP, opted_in=d["news"])
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-        messages.success(request, "Your account is ready. Start a project whenever you like.")
-        return redirect(safe_next(request, reverse("portal:home")))
-    return render(request, "portal/signup.html", {"form": form, "next": safe_next(request, ""), "google": google.enabled()})
+        nxt = safe_next(request, "")
+        if not nxt:
+            messages.success(request, "Your account is ready. Start a project whenever you like.")
+        return redirect(nxt or reverse("portal:home"))
+    nxt = safe_next(request, "")
+    return render(request, "portal/signup.html", {"form": form, "next": nxt, "google": google.enabled(), "for_free_test": "free-test" in nxt})
 
 
 @require_POST
@@ -121,7 +124,7 @@ def new_project(request):
         project.client = request.user
         project.save()
         msg = Message.objects.create(project=project, sender=request.user, body=form.cleaned_data["message"])
-        _touch(project, msg)
+        record_message(project, msg)
         notify(request, msg)
         messages.success(request, "Project started. Add your photos below, at full quality.")
         return redirect(project)
@@ -144,10 +147,12 @@ def thread_context(request, project):
         "files": project.files.filter(is_uploaded=True).order_by("-created"),
         "max_mb": settings.PORTAL_MAX_FILE_MB if r2.configured() else settings.PORTAL_DIRECT_MAX_MB,
         "direct_upload": r2.configured(),
+        "free_test_for_client": project.is_free_test and not request.user.is_staff,
+        "client_file_count": project.client_files().count(),
     }
 
 
-def _touch(project, msg):
+def record_message(project, msg):
     fields = {"last_message_at": msg.created}
     fields["last_staff_message_at" if msg.from_staff else "last_client_message_at"] = msg.created
     fields["staff_read_at" if msg.from_staff else "client_read_at"] = msg.created
@@ -208,7 +213,7 @@ def thread(request, pk):
             return JsonResponse({"error": "Write a message or add a file."}, status=400)
         msg = Message.objects.create(project=project, sender=request.user, from_staff=request.user.is_staff, body=body)
         project.files.filter(pk__in=[a.pk for a in pending]).update(message=msg)
-        _touch(project, msg)
+        record_message(project, msg)
         notify(request, msg)
     try:
         after = int(request.GET.get("after") or request.POST.get("after") or 0)
@@ -240,6 +245,8 @@ def file_start(request, pk):
         return HttpResponseBadRequest("Bad request")
     if not name or size <= 0:
         return JsonResponse({"error": "That file is empty."}, status=400)
+    if project.is_free_test and not request.user.is_staff and project.free_test_full():
+        return JsonResponse({"error": "The free test is for 1 photo. Start a project and we'll quote the rest."}, status=400)
     direct = r2.configured()
     limit_mb = settings.PORTAL_MAX_FILE_MB if direct else settings.PORTAL_DIRECT_MAX_MB
     if size > limit_mb * 1024 * 1024:
@@ -257,10 +264,26 @@ def file_start(request, pk):
 
 
 def _own_pending(request, pk):
-    att = get_object_or_404(Attachment, pk=pk, uploaded_by=request.user)
+    att = get_object_or_404(Attachment.objects.select_related("project"), pk=pk, uploaded_by=request.user)
     if att.message_id:
         raise Http404
     return att
+
+
+def _over_free_test_limit(att):
+    """True if the client already has their one free-test photo uploaded."""
+    project = att.project
+    return project.is_free_test and not att.from_staff and project.client_files().exclude(pk=att.pk).exists()
+
+
+def _refuse_extra(att):
+    try:
+        if att.is_uploaded or default_storage.exists(att.key):
+            default_storage.delete(att.key)
+    except Exception:
+        log.exception("Could not delete %s", att.key)
+    att.delete()
+    return JsonResponse({"error": "The free test is for 1 photo, and you've already added one."}, status=400)
 
 
 @login_required
@@ -273,6 +296,8 @@ def file_direct(request, pk):
         return JsonResponse({"error": "No file received."}, status=400)
     if upload.size > settings.PORTAL_DIRECT_MAX_MB * 1024 * 1024:
         return JsonResponse({"error": f"Files sent this way can be up to {settings.PORTAL_DIRECT_MAX_MB} MB."}, status=400)
+    if _over_free_test_limit(att):
+        return _refuse_extra(att)
     att.key = default_storage.save(att.key, upload)
     att.size = upload.size
     att.is_uploaded = True
@@ -285,6 +310,8 @@ def file_direct(request, pk):
 def file_done(request, pk):
     """The browser finished a direct upload to R2. Check the file is really there."""
     att = _own_pending(request, pk)
+    if _over_free_test_limit(att):
+        return _refuse_extra(att)
     if not att.is_uploaded:
         try:
             if not default_storage.exists(att.key):

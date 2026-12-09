@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 
-from studio.models import Service
+from studio.models import Service, TrialRequest
 
 from .models import Project
 
@@ -71,3 +71,20 @@ class ProjectForm(forms.ModelForm):
         self.fields["service"].queryset = Service.objects.filter(is_active=True)
         self.fields["service"].empty_label = "Not sure yet"
         self.fields["service"].required = False
+
+
+class FreeTestForm(forms.Form):
+    service = forms.ModelChoiceField(
+        label="Type of work", queryset=Service.objects.none(), required=False, empty_label="Not sure yet"
+    )
+    volume = forms.ChoiceField(label="How many photos do you usually need?", choices=TrialRequest.VOLUMES)
+    website = forms.CharField(label="Your website or shop", max_length=200, required=False,
+                              widget=forms.TextInput(attrs={"placeholder": "yourshop.com"}))
+    notes = forms.CharField(
+        label="What should we do with the photo?",
+        widget=forms.Textarea(attrs={"rows": 5, "placeholder": "Background color, shadow, size, anything from your style guide..."}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["service"].queryset = Service.objects.filter(is_active=True)

@@ -31,6 +31,7 @@ class Project(models.Model):
     title = models.CharField(max_length=120)
     service = models.ForeignKey("studio.Service", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
+    is_free_test = models.BooleanField("free test", default=False)
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
     last_message_at = models.DateTimeField(null=True, blank=True, db_index=True)
@@ -58,6 +59,15 @@ class Project(models.Model):
     @property
     def unread_for_staff(self):
         return bool(self.last_client_message_at and (not self.staff_read_at or self.staff_read_at < self.last_client_message_at))
+
+    FREE_TEST_PHOTOS = 1
+
+    def client_files(self):
+        return self.files.filter(from_staff=False, is_uploaded=True)
+
+    def free_test_full(self):
+        """A free test takes one photo from the client."""
+        return self.is_free_test and self.client_files().count() >= self.FREE_TEST_PHOTOS
 
     def can_view(self, user):
         return user.is_authenticated and (user.is_staff or user.pk == self.client_id)

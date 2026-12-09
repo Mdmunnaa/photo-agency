@@ -2,7 +2,7 @@
 {% block title %}Log in | {{ STUDIO.name }}{% endblock %}
 {% block card %}
 <h1 class="auth__title">Log in</h1>
-<p class="auth__lead">See your projects, send photos and talk to the retoucher working on them.</p>
+<p class="auth__lead">{% if for_free_test %}Log in to start your free test.{% else %}See your projects, send photos and talk to the retoucher working on them.{% endif %}</p>
 {% include "portal/_google_button.html" %}
 <form method="post" novalidate class="row g-3">
   {% csrf_token %}

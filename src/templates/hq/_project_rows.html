@@ -3,7 +3,7 @@
   {% for p in projects %}
   <a class="list-row" href="{{ p.get_hq_url }}">
     <span class="list-row__main">
-      <span class="list-row__title">{% if p.unread_for_staff %}<i class="dot" title="Waiting for a reply"></i>{% endif %}{{ p.title }}</span>
+      <span class="list-row__title">{% if p.unread_for_staff %}<i class="dot" title="Waiting for a reply"></i>{% endif %}{{ p.title }}{% if p.is_free_test %} <span class="tag">Free test</span>{% endif %}</span>
       <span class="list-row__sub">{{ p.client.get_full_name|default:p.client.email }}{% if p.n_files %}, {{ p.n_files }} file{{ p.n_files|pluralize }}{% endif %}</span>
     </span>
     <span class="status status--{{ p.status }}">{{ p.get_status_display }}</span>

@@ -14,7 +14,7 @@
   {% for p in projects %}
   <a class="list-row" href="{{ p.get_absolute_url }}">
     <span class="list-row__main">
-      <span class="list-row__title">{% if p.unread_for_client %}<i class="dot" title="New message"></i>{% endif %}{{ p.title }}</span>
+      <span class="list-row__title">{% if p.unread_for_client %}<i class="dot" title="New message"></i>{% endif %}{{ p.title }}{% if p.is_free_test %} <span class="tag">Free test</span>{% endif %}</span>
       <span class="list-row__sub">{{ p.service.title|default:"Type of work not chosen" }}</span>
     </span>
     <span class="status status--{{ p.status }}">{{ p.get_status_display }}</span>

@@ -1,4 +1,15 @@
-<section class="thread" data-thread data-url="{% url 'portal:thread' project.pk %}" data-start-url="{% url 'portal:file_start' project.pk %}" data-last-id="{{ last_id }}" data-max-mb="{{ max_mb }}">
+<section class="thread" data-thread data-url="{% url 'portal:thread' project.pk %}" data-start-url="{% url 'portal:file_start' project.pk %}" data-last-id="{{ last_id }}" data-max-mb="{{ max_mb }}"{% if free_test_for_client %} data-free-test="1" data-client-files="{{ client_file_count }}"{% endif %}>
+  {% if project.is_free_test %}
+  <div class="thread__notice {% if client_file_count %}is-done{% endif %}" data-free-notice>
+    {% if user.is_staff %}
+      <b>Free test.</b> {% if client_file_count %}The client's photo is in the files list. Retouch it, then send the finished file here with a price for the rest.{% else %}Waiting for the client to upload their photo.{% endif %}
+    {% elif client_file_count %}
+      <b>We've got your photo.</b> You'll get it back here, retouched, usually within 24 hours.
+    {% else %}
+      <b>Add the 1 photo you'd like us to retouch.</b> Use Add files below or drop it here. Upload the original, at full quality.
+    {% endif %}
+  </div>
+  {% endif %}
   <div class="thread__log" data-log aria-live="polite">
     {% if thread %}{% include "portal/_messages.html" %}{% else %}<p class="thread__empty" data-empty>No messages yet.</p>{% endif %}
   </div>
@@ -13,7 +24,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.6 8.5a2 2 0 0 1-2.8-2.8L15.5 7"/></svg>
         Add files
       </label>
-      <span class="composer__hint">Original quality, up to {{ max_mb }} MB a file. Drop files anywhere here.</span>
+      <span class="composer__hint">{% if free_test_for_client %}1 photo for the free test, original quality, up to {{ max_mb }} MB.{% else %}Original quality, up to {{ max_mb }} MB a file. Drop files anywhere here.{% endif %}</span>
       <button type="submit" class="btn-main btn-small" data-send>Send</button>
     </div>
     <p class="composer__error" data-error role="alert" hidden></p>

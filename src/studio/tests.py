@@ -52,28 +52,38 @@ class SiteTests(TestCase):
         shown = list(PortfolioItem.objects.for_display())
         self.assertEqual([i.title for i in shown], ["Our real shoe"])
 
-    def test_free_test_with_uploads(self):
-        photo = SimpleUploadedFile("shoe.jpg", b"\xff\xd8\xff" + b"0" * 100, content_type="image/jpeg")
-        res = self.client.post(reverse("studio:free_test"), {
-            "name": "Ana", "email": "ana@example.com", "volume": "once", "photos": [photo],
-        })
-        self.assertRedirects(res, reverse("studio:free_test_thanks"))
-        trial = TrialRequest.objects.get()
-        self.assertEqual(trial.files.count(), 1)
+    def test_free_test_needs_an_account(self):
+        res = self.client.get(reverse("studio:free_test") + "?service=clipping-path")
+        self.assertContains(res, "Create a free account")
+        self.assertContains(res, "next=/free-test/%3Fservice%3Dclipping-path")
+
+    def test_free_test_is_one_project_per_account(self):
+        import json
+
+        from django.contrib.auth import get_user_model
+        from portal.models import Project
+
+        user = get_user_model().objects.create_user("ana@example.com", "ana@example.com", "Very-long-pass-123")
+        self.client.force_login(user)
+        res = self.client.post(reverse("studio:free_test"), {"volume": "once", "notes": "White background please"})
+        project = Project.objects.get()
+        self.assertRedirects(res, project.get_absolute_url())
+        self.assertTrue(project.is_free_test)
         self.assertEqual(len(mail.outbox), 1)
-
-    def test_free_test_needs_photos_or_link(self):
-        res = self.client.post(reverse("studio:free_test"), {"name": "Ana", "email": "ana@example.com", "volume": "once"})
-        self.assertEqual(res.status_code, 200)
-        self.assertContains(res, "Upload your photos or paste a link")
-
-    def test_free_test_rejects_too_many_files(self):
-        files = [SimpleUploadedFile(f"p{i}.jpg", b"x", content_type="image/jpeg") for i in range(4)]
-        res = self.client.post(reverse("studio:free_test"), {
-            "name": "Ana", "email": "ana@example.com", "volume": "once", "photos": files,
-        })
-        self.assertContains(res, "at most 3 photos")
-        self.assertFalse(TrialRequest.objects.exists())
+        # Second visit: already used.
+        self.assertContains(self.client.get(reverse("studio:free_test")), "used your free test")
+        # Only one photo can be uploaded.
+        def upload(name):
+            start = self.client.post(reverse("portal:file_start", args=[project.pk]),
+                                     json.dumps({"name": name, "size": 10}), content_type="application/json")
+            if start.status_code != 200:
+                return start
+            data = start.json()
+            self.client.post(data["upload"]["url"], {"file": SimpleUploadedFile(name, b"0123456789")})
+            return self.client.post(data["done_url"])
+        self.assertEqual(upload("one.tif").status_code, 200)
+        self.assertEqual(upload("two.tif").status_code, 400)
+        self.assertEqual(project.client_files().count(), 1)
 
     @override_settings(ADMIN_SETUP_TOKEN="a-long-setup-token-123")
     def test_setup_admin_once(self):
@@ -143,3 +153,10 @@ class SiteTests(TestCase):
         })
         self.assertRedirects(res, reverse("studio:contact_thanks"))
         self.assertEqual(len(mail.outbox), 1)
+
+
+class StorageUrlTests(TestCase):
+    def test_r2_urls_have_no_doubled_folder(self):
+        from studio.storage import media_url
+
+        self.assertEqual(media_url("trials/2026/12/a.png"), "/media/trials/2026/12/a.png")
