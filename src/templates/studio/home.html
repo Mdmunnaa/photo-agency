@@ -52,7 +52,7 @@
                      data-file="{{ item.file_name|default:'product_photo.tif' }}" data-hue="{{ item.service.color }}"
                      data-steps="{{ item.steps|slice:':4'|join:'|' }}" {% if not forloop.first %}aria-hidden="true"{% endif %}>
                   {% if forloop.first %}
-                  {% include "partials/compare.html" with item=item ratio="photo" eager=True start=100 sizes="(min-width: 1200px) 470px, (min-width: 992px) 440px, 92vw" %}
+                  {% include "partials/compare.html" with item=item ratio="photo" eager=True sizes="(min-width: 1200px) 470px, (min-width: 992px) 440px, 92vw" %}
                   {% else %}
                   {% include "partials/compare.html" with item=item ratio="photo" defer=True sizes="(min-width: 1200px) 470px, (min-width: 992px) 440px, 92vw" %}
                   {% endif %}
@@ -109,9 +109,9 @@
     <div class="reel__track">
       {% for copy in "ab" %}
       {% for item in row %}
-      <a class="reel__item" href="{{ item.service.get_absolute_url }}" style="--hue: {{ item.service.color }}" data-before="{{ item.before_src|img_w:480 }}"{% if item.raw_look %} data-raw{% endif %} {% if copy == "b" %}data-reel-copy aria-hidden="true" tabindex="-1"{% endif %}>
+      <a class="reel__item" href="{{ item.service.get_absolute_url }}" style="--hue: {{ item.service.color }}" data-before="{{ item.before_src|img_crop:'480x600' }}"{% if item.raw_look %} data-raw{% endif %} {% if copy == "b" %}data-reel-copy aria-hidden="true" tabindex="-1"{% endif %}>
         <span class="reel__img">
-          <img data-src="{{ item.after_src|img_w:480 }}" {% with ss=item.after_src|img_srcset:"240,480" %}{% if ss %}data-srcset="{{ ss }}" sizes="(max-width: 575px) 168px, 236px" {% endif %}{% endwith %}alt="{% if copy == 'a' %}{{ item.title }}, retouched{% endif %}" decoding="async" width="236" height="295">
+          <img data-src="{{ item.after_src|img_crop:'480x600' }}" {% with ss=item.after_src|img_crop_srcset:"240x300,320x400,480x600" %}{% if ss %}data-srcset="{{ ss }}" sizes="(max-width: 575px) 168px, 236px" {% endif %}{% endwith %}alt="{% if copy == 'a' %}{{ item.title }}, retouched{% endif %}" decoding="async" width="236" height="295">
           <span class="compare__tag compare__tag--before">Before</span>
           <span class="chip" style="--hue: {{ item.service.color }}">{{ item.service.tab_label }}</span>
         </span>

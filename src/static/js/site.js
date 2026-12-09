@@ -169,7 +169,8 @@
       var c = compareOf(slide);
       if (prev && prev !== slide) delete compareOf(prev).dataset.sweeping;
       if (reduceMotion) { setPos(c, 50); return; }
-      if (animate !== "first") setPos(c, 100);
+      if (animate === "first") return;
+      setPos(c, 100);
       var img = c.querySelector(".compare__img");
       function go() { setTimeout(function () { sweep(c, 100, 50, 1400); }, 450); }
       if (img.complete && img.naturalWidth) go(); else img.addEventListener("load", go, { once: true });
@@ -239,15 +240,27 @@
     stage.addEventListener("pointermove", moveLoupe);
     stage.addEventListener("pointerleave", function () { loupe.classList.remove("is-visible"); });
 
-    // Start: the first retouch sweeps across its original, then the rotation begins.
-    function start() {
+    // The hero sits still while the page loads. The rotation starts once the visitor does
+    // something (moves the mouse, scrolls, touches the screen) or after a while of watching,
+    // so nothing on screen keeps changing during the first seconds of the visit.
+    var started = false;
+    var WAKE = ["pointermove", "pointerdown", "touchstart", "wheel", "scroll", "keydown"];
+    function begin() {
+      if (started) return;
+      started = true;
+      WAKE.forEach(function (ev) { window.removeEventListener(ev, begin); });
       show(0, "first");
+      // A small sweep on the first photo shows the line can be dragged.
+      var first = compareOf(active());
+      if (!reduceMotion) sweep(first, 50, 70, 550, function () { sweep(first, 70, 50, 650); });
       schedule();
     }
-    // Wait until the page has settled, so the animation never competes with loading.
-    function later() { setTimeout(start, 400); }
-    if (document.readyState === "complete") later();
-    else window.addEventListener("load", later, { once: true });
+    function arm() {
+      WAKE.forEach(function (ev) { window.addEventListener(ev, begin, { passive: true }); });
+      setTimeout(begin, 12000);
+    }
+    if (document.readyState === "complete") arm();
+    else window.addEventListener("load", arm, { once: true });
   }
 
   /* ---------- Photo strips: photos load when the strips come near the screen, after the page itself ---------- */

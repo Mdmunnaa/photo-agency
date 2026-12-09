@@ -154,10 +154,11 @@ PORTFOLIO = [
      "Usually back in 24 hours", False),
 ]
 
-# Outline of the demo watch, used for the "Pen path" layer in the home page hero.
+# Outline of the demo watch's case (the left watch in the photo), used for the "Pen path"
+# layer in the home page hero. Measured on the photo itself, on the hero's 800x600 canvas.
 WATCH_PATH = (
-    "M 352 108 L 448 108 L 458 188 C 514 214, 538 274, 528 336 C 518 392, 482 422, 446 432 "
-    "L 436 514 L 364 514 L 354 432 C 308 416, 276 370, 276 310 C 276 248, 308 208, 352 188 Z"
+    "M 405 190 C 442 190, 472 220, 472 257 C 472 294, 442 324, 405 324 "
+    "C 368 324, 338 294, 338 257 C 338 220, 368 190, 405 190 Z"
 )
 
 FAQS = [
