@@ -160,3 +160,54 @@ class StorageUrlTests(TestCase):
         from studio.storage import media_url
 
         self.assertEqual(media_url("trials/2026/12/a.png"), "/media/trials/2026/12/a.png")
+
+
+@override_settings(PAGE_CACHE_SECONDS=60)
+class PageCacheTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_studio", stdout=open("/dev/null", "w"))
+
+    def setUp(self):
+        from . import middleware
+        middleware.clear()
+
+    def test_public_pages_are_reused_for_signed_out_visitors(self):
+        first = self.client.get(reverse("studio:faq"))
+        second = self.client.get(reverse("studio:faq"))
+        self.assertNotIn("X-Page-Cache", first)
+        self.assertEqual(second["X-Page-Cache"], "hit")
+        self.assertEqual(first.content, second.content)
+
+    def test_editing_content_shows_straight_away(self):
+        self.client.get(reverse("studio:services"))
+        service = Service.objects.first()
+        service.title = "Brand new service name"
+        service.save()
+        res = self.client.get(reverse("studio:services"))
+        self.assertNotIn("X-Page-Cache", res)
+        self.assertContains(res, "Brand new service name")
+
+    def test_pages_with_forms_and_signed_in_visitors_are_never_reused(self):
+        self.client.get(reverse("studio:contact"))
+        self.assertNotIn("X-Page-Cache", self.client.get(reverse("studio:contact")))
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_user("c@example.com", "c@example.com", "Very-long-pass-123")
+        self.client.force_login(user)
+        self.client.get(reverse("studio:about"))
+        res = self.client.get(reverse("studio:about"))
+        self.assertNotIn("X-Page-Cache", res)
+        self.assertContains(res, "My projects")
+
+
+class TemplateHelperTests(unittest.TestCase):
+    def test_photo_sizes_and_text_on_colors(self):
+        from .templatetags.studio_tags import img_srcset, img_w, on_hue
+        url = "https://images.unsplash.com/photo-1?auto=format&fit=crop&w=1600&q=80"
+        self.assertIn("w=640", img_w(url, 640))
+        self.assertNotIn("w=1600", img_w(url, 640))
+        self.assertEqual(img_w("/media/work/a.jpg", 640), "/media/work/a.jpg")
+        self.assertEqual(img_srcset("/media/work/a.jpg", "400,800"), "")
+        self.assertIn("800w", img_srcset(url, "400,800"))
+        self.assertEqual(on_hue("#3A5BFF"), "")
+        self.assertEqual(on_hue("#FFC531"), "is-light")

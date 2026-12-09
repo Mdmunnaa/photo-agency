@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load studio_tags %}
 {% block title %}{{ service.title }} | {{ STUDIO.name }}{% endblock %}
 {% block description %}{{ service.summary }}{% endblock %}
 {% block og_title %}{{ service.title }} | {{ STUDIO.name }}{% endblock %}
@@ -9,7 +10,7 @@
   <div class="container-xl">
     <div class="row g-5 align-items-center">
       <div class="col-lg-6">
-        <p class="crumb"><a href="{% url 'studio:services' %}">Services</a></p>
+        <p class="crumb"><a href="{% url 'studio:services' %}">Services</a> <span class="chip" style="--hue: {{ service.color }}">{{ service.tab_label }}</span></p>
         <h1 class="page-hero__title">{{ service.title }}</h1>
         <p class="page-hero__lead">{{ service.summary }}</p>
         <div class="hero__actions">
@@ -18,7 +19,7 @@
         </div>
       </div>
       <div class="col-lg-6">
-        <div class="service-hero__img"><img src="{{ service.image_src }}" alt="" ></div>
+        <div class="service-hero__img" style="--hue: {{ service.color }}"><img src="{{ service.image_src|img_w:900 }}" {% with ss=service.image_src|img_srcset:"480,720,960,1200" %}{% if ss %}srcset="{{ ss }}" sizes="(min-width: 992px) 46vw, 92vw" {% endif %}{% endwith %}alt="" fetchpriority="high" width="900" height="675"></div>
       </div>
     </div>
   </div>
@@ -57,7 +58,7 @@
       {% for item in items %}
       <div class="{% if items|length == 1 %}col-lg-9{% else %}col-lg-6{% endif %}">
         <figure class="work-card">
-          {% include "partials/compare.html" with item=item ratio="wide" %}
+          {% include "partials/compare.html" with item=item ratio="wide" sizes="(min-width: 992px) 46vw, 92vw" %}
           <figcaption>
             <span class="work-card__title">{{ item.title }}</span>
             {% if item.steps %}<ul class="work-card__steps">{% for step in item.steps %}<li>{{ step }}</li>{% endfor %}</ul>{% endif %}
@@ -75,8 +76,8 @@
     <div class="sec-head"><h2 class="sec-title">Other services</h2></div>
     <div class="mini-grid">
       {% for s in others %}
-      <a class="mini-card" href="{{ s.get_absolute_url }}">
-        <span class="mini-card__img"><img src="{{ s.image_src }}" alt="" loading="lazy"></span>
+      <a class="mini-card {{ s.color|on_hue }}" style="--hue: {{ s.color }}" href="{{ s.get_absolute_url }}">
+        <span class="mini-card__img"><img src="{{ s.image_src|img_w:480 }}" alt="" loading="lazy" decoding="async" width="480" height="360"></span>
         <span class="mini-card__name">{{ s.title }}</span>
       </a>
       {% endfor %}

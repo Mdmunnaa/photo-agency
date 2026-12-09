@@ -1,20 +1,21 @@
 {% extends "base.html" %}
+{% load studio_tags %}
 {% block title %}Services | {{ STUDIO.name }}{% endblock %}
 {% block description %}Clipping paths, ghost mannequin, jewelry, color correction, shadows and beauty retouching, done by hand.{% endblock %}
 
 {% block content %}
 {% include "partials/page_hero.html" with title="Services" lead="Everything is done by hand in Photoshop, checked by a second retoucher, and sent back in the file format you need." %}
 
-<section class="sec sec--alabaster">
+<section class="sec sec--paper">
   <div class="container-xl">
     <div class="service-rows">
       {% for s in services %}
       <article class="service-row{% cycle '' ' service-row--flip' %}">
-        <a class="service-row__img" href="{{ s.get_absolute_url }}" tabindex="-1" aria-hidden="true">
-          <img src="{{ s.image_src }}" alt="" loading="lazy">
+        <a class="service-row__img" style="--hue: {{ s.color }}" href="{{ s.get_absolute_url }}" tabindex="-1" aria-hidden="true">
+          <img src="{{ s.image_src|img_w:900 }}" {% with ss=s.image_src|img_srcset:"480,720,960,1200" %}{% if ss %}srcset="{{ ss }}" sizes="(min-width: 992px) 46vw, 92vw" {% endif %}{% endwith %}alt="" {% if not forloop.first %}loading="lazy" {% endif %}decoding="async" width="900" height="720">
         </a>
         <div class="service-row__body">
-          <p class="service-row__tag">{{ s.tab_label }}</p>
+          <p class="service-row__tag"><span class="chip" style="--hue: {{ s.color }}">{{ s.tab_label }}</span></p>
           <h2 class="service-row__title"><a href="{{ s.get_absolute_url }}">{{ s.title }}</a></h2>
           <p class="service-row__text">{{ s.summary }}</p>
           <dl class="spec">
