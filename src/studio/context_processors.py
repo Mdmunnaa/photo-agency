@@ -1,3 +1,6 @@
+import hashlib
+import time
+
 from django.conf import settings
 
 from .models import Service
@@ -11,9 +14,31 @@ COLOR_CHART = [
 ]
 
 
+def _asset_version():
+    """A short hash of the CSS, JS and font files, added to their links (?v=...) so browsers
+    can keep them cached for a long time and still pick up every change."""
+    digest = hashlib.sha1()
+    found = False
+    try:
+        root = settings.SRC_DIR / "static"
+        for path in sorted(root.rglob("*")):
+            if path.suffix in {".css", ".js", ".woff2", ".svg"}:
+                digest.update(path.read_bytes())
+                found = True
+    except Exception:
+        found = False
+    if not found:  # the files aren't readable on this server: never let a browser keep an old copy
+        return str(int(time.time()))
+    return digest.hexdigest()[:10]
+
+
+ASSET_V = _asset_version()
+
+
 def studio(request):
     return {
         "STUDIO": settings.STUDIO,
         "COLOR_CHART": COLOR_CHART,
+        "ASSET_V": ASSET_V,
         "nav_services": Service.objects.filter(is_active=True).only("title", "slug", "color"),
     }

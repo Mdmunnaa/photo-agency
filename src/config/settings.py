@@ -74,15 +74,16 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    "studio",  # before staticfiles: its collectstatic also writes public/_headers
     "django.contrib.staticfiles",
     "django.contrib.sitemaps",
-    "studio",
     "portal",
     "hq",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "studio.middleware.AnonymousPageCache",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -93,6 +94,12 @@ MIDDLEWARE = [
 if not ON_CLOUDFLARE:
     # On Cloudflare, static files are served by Workers Static Assets instead.
     MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    if setting_bool("GZIP_PAGES", False):
+        # Cloudflare compresses pages at the edge; this does the same for local speed tests.
+        MIDDLEWARE.insert(0, "django.middleware.gzip.GZipMiddleware")
+
+# Public pages for signed-out visitors are kept in memory this long (see studio/middleware.py).
+PAGE_CACHE_SECONDS = int(os.environ.get("PAGE_CACHE_SECONDS", "0" if DEBUG else "300"))
 
 ROOT_URLCONF = "config.urls"
 

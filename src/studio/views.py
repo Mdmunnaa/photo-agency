@@ -22,6 +22,16 @@ def _portfolio():
     return PortfolioItem.objects.filter(service__is_active=True).for_display().select_related("service")
 
 
+def _reel_rows(items):
+    """Two rows for the sliding photo strips; with only a few photos both rows show all of them."""
+    if len(items) >= 10:
+        half = (len(items) + 1) // 2
+        return [items[:half], items[half:]]
+    if len(items) >= 4:
+        return [items, items[len(items) // 2:] + items[: len(items) // 2]]
+    return [items] if items else []
+
+
 def home(request):
     items = list(_portfolio())
     hero = next((i for i in items if i.featured), items[0] if items else None)
@@ -34,14 +44,24 @@ def home(request):
             seen.add(item.service_id)
     lab = lab[:6]
     more = [i for i in rest if i not in lab][:6]
+    # The hero rotates through the featured photo and one photo from each of a few other services.
+    hero_items = [hero] if hero else []
+    for item in lab:
+        if len(hero_items) >= 4:
+            break
+        if hero and item.service_id == hero.service_id:
+            continue
+        hero_items.append(item)
     return render(
         request,
         "studio/home.html",
         {
             "hero_item": hero,
+            "hero_items": hero_items,
             "lab_items": lab,
             "more_items": more,
             "reel_items": items[:16],
+            "reel_rows": _reel_rows(items[:16]),
             "services": Service.objects.filter(is_active=True),
             "faqs": FAQ.objects.filter(show_on_home=True)[:5],
         },

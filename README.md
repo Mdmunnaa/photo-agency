@@ -1,6 +1,14 @@
 # Kroma Post website
 
-Website for Kroma Post, a product photo retouching studio. Built with Django 5.2 (LTS) and Bootstrap 5.
+Website for Kroma Post, a product photo retouching studio. Built with Django 5.2 (LTS), with no CSS or JavaScript framework.
+
+Look and speed, in short:
+
+- Colors and type live at the top of `src/static/css/site.css`: a six-color wheel (one color per service, set in the admin as each service's color), the pen-path blue for buttons and links, and Mona Sans (self-hosted in `src/static/fonts`, wide for headings).
+- The portal and HQ load `app.css` on top of `site.css`.
+- CSS, JS and the font are linked with `?v=<hash of their contents>`; `cloudflare/_headers` (copied into the published assets by `collectstatic`) lets browsers keep them for 30 days.
+- Pages for signed-out visitors are kept in memory for 5 minutes (`PAGE_CACHE_SECONDS`, see `studio/middleware.py`). Saving a service, photo pair, FAQ or team member in the admin clears them.
+- Demo photos from Unsplash are requested at the size they're shown (`img_w` and `img_srcset` in `studio/templatetags/studio_tags.py`).
 
 It runs on **Cloudflare Workers** (Python), with the database in **D1** and uploaded photos in **R2**. The same code also runs on a normal server or your computer with SQLite or PostgreSQL.
 

@@ -2,66 +2,64 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="theme-color" content="#F7F6F2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FFFFFF">
   <title>{% block title %}{{ STUDIO.name }}: product photo retouching, done by hand{% endblock %}</title>
   <meta name="description" content="{% block description %}A retouching studio near Dhaka, Bangladesh. Clipping paths, ghost mannequin, jewelry and product photo retouching, done by hand in Photoshop and back in 24 hours.{% endblock %}">
   <meta property="og:title" content="{% block og_title %}{{ STUDIO.name }}: product photo retouching{% endblock %}">
   <meta property="og:description" content="{% block og_description %}Product photos retouched by hand in Photoshop. Send 1 photo free and get it back edited, free.{% endblock %}">
   <meta property="og:type" content="website">
   <link rel="canonical" href="{{ STUDIO.site_url }}{{ request.path }}">
-  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/400.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/400-italic.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/plus-jakarta-sans@5/wght.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono@5/wght.css">
-  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  <link rel="icon" href="{% static 'img/favicon.svg' %}?v={{ ASSET_V }}" type="image/svg+xml">
+  <link rel="preload" href="{% static 'fonts/mona-sans.woff2' %}" as="font" type="font/woff2" crossorigin>
+  {% block preconnect %}<link rel="preconnect" href="https://images.unsplash.com">{% endblock %}
+  <link rel="stylesheet" href="{% static 'css/site.css' %}?v={{ ASSET_V }}">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header">
-    <nav class="navbar navbar-expand-lg" aria-label="Main">
-      <div class="container-xl">
-        <a class="brand" href="{% url 'studio:home' %}">
-          <span class="brand__mark" aria-hidden="true">{% include "partials/mark.html" %}</span>
-          <span class="brand__name">{{ STUDIO.name }}</span>
-        </a>
-        <button class="navbar-toggler menu-btn" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Open menu">
-          <span></span><span></span>
-        </button>
-        <div class="collapse navbar-collapse" id="mainNav">
-          <ul class="navbar-nav mx-lg-auto">
-            <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle {% if request.resolver_match.url_name == 'services' or request.resolver_match.url_name == 'service_detail' %}is-current{% endif %}" href="{% url 'studio:services' %}" role="button" data-bs-toggle="dropdown" aria-expanded="false">Services</a>
-              <ul class="dropdown-menu">
-                {% for s in nav_services %}
-                  <li><a class="dropdown-item" href="{{ s.get_absolute_url }}">{{ s.title }}</a></li>
-                {% endfor %}
-                <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item" href="{% url 'studio:services' %}">All services</a></li>
-              </ul>
-            </li>
-            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'work' %}is-current{% endif %}" href="{% url 'studio:work' %}">Our work</a></li>
-            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'process' %}is-current{% endif %}" href="{% url 'studio:process' %}">How we work</a></li>
-            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'pricing' %}is-current{% endif %}" href="{% url 'studio:pricing' %}">Pricing</a></li>
-            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'about' %}is-current{% endif %}" href="{% url 'studio:about' %}">About</a></li>
-            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'faq' %}is-current{% endif %}" href="{% url 'studio:faq' %}">FAQ</a></li>
-          </ul>
-          <div class="nav-actions">
-            <a class="nav-link nav-link--quiet" href="{% url 'studio:contact' %}">Contact</a>
-            {% if user.is_authenticated %}
-            <a class="nav-link nav-link--quiet" href="{% if user.is_staff %}{% url 'hq:home' %}{% else %}{% url 'portal:home' %}{% endif %}">{% if user.is_staff %}HQ{% else %}My projects{% endif %}</a>
-            {% else %}
-            <a class="nav-link nav-link--quiet" href="{% url 'portal:login' %}">Log in</a>
-            {% endif %}
-            <a class="btn-main btn-small" href="{% url 'studio:free_test' %}">Try 1 photo free</a>
-          </div>
+    <div class="spectrum" aria-hidden="true"></div>
+    {% with here=request.resolver_match.url_name %}
+    <nav class="nav container-xl" aria-label="Main" data-nav>
+      <a class="brand" href="{% url 'studio:home' %}">
+        <span class="brand__mark" aria-hidden="true">{% include "partials/mark.html" %}</span>
+        <span class="brand__name">{{ STUDIO.name }}</span>
+      </a>
+      <button class="menu-btn" type="button" aria-controls="mainNav" aria-expanded="false" aria-label="Open menu" data-menu-btn>
+        <span></span><span></span>
+      </button>
+      <div class="nav__panel" id="mainNav">
+        <ul class="nav__links">
+          <li class="nav__drop" data-drop>
+            <button class="nav__link {% if here == 'services' or here == 'service_detail' %}is-current{% endif %}" type="button" aria-expanded="false" aria-controls="servicesMenu">Services
+              <svg viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 1.5 6 6.5l5-5"/></svg></button>
+            <ul class="nav__menu" id="servicesMenu" hidden>
+              {% for s in nav_services %}
+              <li><a href="{{ s.get_absolute_url }}" style="--hue: {{ s.color }}">{{ s.title }}</a></li>
+              {% endfor %}
+              <li class="is-all"><a href="{% url 'studio:services' %}">All services</a></li>
+            </ul>
+          </li>
+          <li><a class="nav__link {% if here == 'work' %}is-current{% endif %}" href="{% url 'studio:work' %}">Our work</a></li>
+          <li><a class="nav__link {% if here == 'process' %}is-current{% endif %}" href="{% url 'studio:process' %}">How we work</a></li>
+          <li><a class="nav__link {% if here == 'pricing' %}is-current{% endif %}" href="{% url 'studio:pricing' %}">Pricing</a></li>
+          <li><a class="nav__link {% if here == 'about' %}is-current{% endif %}" href="{% url 'studio:about' %}">About</a></li>
+          <li><a class="nav__link {% if here == 'faq' %}is-current{% endif %}" href="{% url 'studio:faq' %}">FAQ</a></li>
+        </ul>
+        <div class="nav__actions">
+          <a class="nav__link" href="{% url 'studio:contact' %}">Contact</a>
+          {% if user.is_authenticated %}
+          <a class="nav__link" href="{% if user.is_staff %}{% url 'hq:home' %}{% else %}{% url 'portal:home' %}{% endif %}">{% if user.is_staff %}HQ{% else %}My projects{% endif %}</a>
+          {% else %}
+          <a class="nav__link" href="{% url 'portal:login' %}">Log in</a>
+          {% endif %}
+          <a class="btn-main btn-small" href="{% url 'studio:free_test' %}">Try 1 photo free</a>
         </div>
       </div>
     </nav>
+    {% endwith %}
   </header>
 
   <main id="main">
@@ -112,8 +110,7 @@
     </div>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="{% static 'js/site.js' %}"></script>
+  <script src="{% static 'js/site.js' %}?v={{ ASSET_V }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

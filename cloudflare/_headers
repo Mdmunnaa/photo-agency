@@ -1,0 +1,6 @@
+# Copied to public/_headers by `manage.py collectstatic` (see studio/management/commands). Workers Static Assets read it.
+# CSS, JS and the font are linked with ?v=<hash of their contents>, so they can be cached for long.
+/static/*
+  Cache-Control: public, max-age=2592000
+/static/fonts/*
+  Cache-Control: public, max-age=31536000, immutable

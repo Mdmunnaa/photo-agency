@@ -1,16 +1,19 @@
-{% comment %}
-Before/after comparer. Pass item=PortfolioItem. Optional: ratio="wide|square|tall", eager=True.
-{% endcomment %}
-<div class="compare compare--{{ ratio|default:'wide' }}" data-compare>
-  <img class="compare__img" src="{{ item.after_src }}" alt="{{ item.title }}, after retouching" {% if not eager %}loading="lazy"{% endif %} draggable="false">
+{% load studio_tags %}{% comment %}
+Before/after comparer. Pass item=PortfolioItem. Optional:
+  ratio="wide|square|photo", start=100 (where the line starts), eager=True (load now, high priority), defer=True (no src until script sets it),
+  sizes="..." (how wide the photo shows, for picking a file size).
+{% endcomment %}{% with sz=sizes|default:"(min-width: 992px) 50vw, 100vw" after_ss=item.after_src|img_srcset:"480,720,960,1280" before_ss=item.before_src|img_srcset:"480,720,960,1280" %}
+<div class="compare compare--{{ ratio|default:'wide' }}" data-compare{% if start %} style="--pos: {{ start }}%"{% endif %}>
+  <img class="compare__img" {% if defer %}data-{% endif %}src="{{ item.after_src|img_w:960 }}"{% if after_ss %} {% if defer %}data-{% endif %}srcset="{{ after_ss }}" sizes="{{ sz }}"{% endif %} alt="{{ item.title }}, after retouching" {% if eager %}fetchpriority="high"{% elif not defer %}loading="lazy"{% endif %} decoding="async" draggable="false">
   <div class="compare__before">
-    <img class="compare__img {% if item.raw_look %}is-raw{% endif %}" src="{{ item.before_src }}" alt="{{ item.title }}, before retouching" {% if not eager %}loading="lazy"{% endif %} draggable="false">
+    <img class="compare__img {% if item.raw_look %}is-raw{% endif %}" {% if defer %}data-{% endif %}src="{{ item.before_src|img_w:960 }}"{% if before_ss %} {% if defer %}data-{% endif %}srcset="{{ before_ss }}" sizes="{{ sz }}"{% endif %} alt="{{ item.title }}, before retouching" {% if not eager and not defer %}loading="lazy"{% endif %} decoding="async" draggable="false">
   </div>
   <span class="compare__tag compare__tag--before">Before</span>
   <span class="compare__tag compare__tag--after">After</span>
   {% if item.is_demo %}<span class="sample-chip" title="Stock photo used as a placeholder. Replace it with your own work in the admin.">Sample image</span>{% endif %}
   <div class="compare__line" aria-hidden="true">
-    <span class="compare__knob"><svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 1 1 6l5 5M16 1l5 5-5 5"/></svg></span>
+    <span class="compare__knob"><svg width="20" height="12" viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 1 1 6l5 5M16 1l5 5-5 5"/></svg></span>
   </div>
-  <input class="compare__range" type="range" min="0" max="100" value="50" step="0.5" aria-label="Drag to compare {{ item.title }} before and after retouching">
+  <input class="compare__range" type="range" min="0" max="100" value="{{ start|default:50 }}" step="0.5" aria-label="Drag to compare {{ item.title }} before and after retouching">
 </div>
+{% endwith %}
