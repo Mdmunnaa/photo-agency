@@ -1,0 +1,48 @@
+{% extends "hq/_layout.html" %}
+{% block title %}Payments | HQ{% endblock %}
+{% block content %}
+<div class="app-head">
+  <div><h1 class="app-title">Payments</h1><p class="app-lead">Advances and balances you've asked clients for. When a client says they've paid, check Payoneer or the bank, then mark it as received. Final files unlock when a project is paid in full.</p></div>
+  <div class="head-actions"><a class="btn-ghost btn-small" href="{% url 'hq:payment_settings' %}">Payment settings</a></div>
+</div>
+{% if not pay.ready %}
+<p class="notice">Clients can't see how to pay yet. <a href="{% url 'hq:payment_settings' %}">Add your Payoneer link and bank details</a> and every payment request will show them.</p>
+{% endif %}
+<div class="stat-grid stat-grid--4">
+  <a class="stat {% if stats.to_confirm %}stat--alert{% endif %}" href="?show=reported"><b>{{ stats.to_confirm }}</b><span>Clients say they've paid</span></a>
+  <a class="stat" href="?show=open"><b>{{ stats.waiting }}</b><span>Asked for, not received</span></a>
+  <a class="stat" href="?show=confirmed"><b>{{ stats.month }}</b><span>Received this month</span></a>
+  <a class="stat" href="?show=confirmed"><b>{{ stats.all }}</b><span>Received in total</span></a>
+</div>
+<div class="toolbar mt-4">
+  <div class="cat-tabs cat-tabs--tight">
+    {% for value, label in tabs %}<a class="cat-tab" href="?show={{ value }}" {% if show == value %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </div>
+</div>
+<div class="table-card">
+  <table class="data-table pay-table">
+    <thead><tr><th>Request</th><th>Project</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for p in items %}
+      <tr>
+        <td><b>{{ p.label }}</b><small class="d-block">{{ p.number }}, asked {{ p.created|date:"j M Y" }}</small></td>
+        <td><a href="{{ p.project.get_hq_url }}#pay-{{ p.pk }}">{{ p.project.title }}</a><small class="d-block">{{ p.project.client.get_full_name|default:p.project.client.email }}</small></td>
+        <td class="pay-table__amount">{{ p.amount }}</td>
+        <td>
+          <span class="pay-pill is-{{ p.status }}">{% if p.status == "reported" %}Client says paid{% else %}{{ p.get_status_display }}{% endif %}</span>
+          {% if p.status == "reported" %}<small class="d-block">{{ p.get_method_display }}{% if p.reference %}, ref {{ p.reference }}{% endif %}</small>{% elif p.status == "confirmed" %}<small class="d-block">{{ p.confirmed_at|date:"j M Y" }}</small>{% endif %}
+        </td>
+        <td class="pay-table__actions">
+          {% if p.is_open %}
+          <form method="post" action="{% url 'portal:payment_confirm' p.pk %}" data-confirm="Mark {{ p.number }} ({{ p.amount }}) as received?">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn-main btn-small">Mark as received</button></form>
+          <form method="post" action="{% url 'portal:payment_cancel' p.pk %}" data-confirm="Cancel payment request {{ p.number }}?">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="mini-btn">Cancel</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="table-empty">{% if show == "reported" %}Nothing to confirm right now.{% elif show == "open" %}No open payment requests. Ask for one from a project's chat.{% else %}No payments here yet.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

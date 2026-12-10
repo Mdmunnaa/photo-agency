@@ -269,3 +269,225 @@ class QuoteAndPaymentTests(TestCase):
         self.assertContains(page, "Send a quote")
         self.assertContains(page, "Free test: shoes")
         self.assertEqual(self.client.get(reverse("hq:inbox") + "?show=free&q=shoes").status_code, 200)
+
+
+@override_settings(MEDIA_ROOT=MEDIA, R2_ACCESS_KEY_ID="", R2_SECRET_ACCESS_KEY="", STUDIO={
+    "name": "Kroma Post", "email": "studio@example.com", "whatsapp": "", "location": "Savar", "legal_entity": "Edumi", "site_url": "",
+})
+class AdvancePaymentTests(TestCase):
+    def setUp(self):
+        from .models import PaymentSettings
+
+        self.client_user = make_client()
+        self.staff = User.objects.create_user("boss", "boss@example.com", "x", is_staff=True)
+        self.project = Project.objects.create(client=self.client_user, title="Spring catalog")
+        PaymentSettings.objects.create(pk=1, card_link="https://pay.example.com/kroma",
+                                       bank_details="Account name: Edumi\nSWIFT: TESTBDDH", default_advance=50)
+
+    def post(self, user, name, args, data=None):
+        self.client.force_login(user)
+        return self.client.post(reverse(name, args=args), data or {})
+
+    def test_advance_then_balance_unlocks_final_files(self):
+        from .models import Payment, Quote
+
+        # Staff send a quote that asks for half up front.
+        r = self.post(self.staff, "portal:quote_create", [self.project.pk], {"photos": 100, "price": "1.00", "advance": "50"})
+        self.assertEqual(r.status_code, 200)
+        quote = Quote.objects.get()
+        self.assertEqual(quote.advance_percent, 50)
+        self.assertEqual(quote.advance, "$50.00")
+        self.client.force_login(self.client_user)
+        self.assertContains(self.client.get(self.project.get_absolute_url()), "50% advance ($50.00)")
+
+        # Approving it asks for the advance at once, by email too.
+        mail.outbox.clear()
+        r = self.post(self.client_user, "portal:quote_approve", [quote.pk])
+        self.assertEqual(r.status_code, 200)
+        advance = Payment.objects.get()
+        self.assertEqual((advance.kind, advance.amount_cents, advance.status), ("advance", 5000, "requested"))
+        self.assertIn("Pay by card or PayPal", r.json()["html"])
+        self.assertIn("https://pay.example.com/kroma", r.json()["html"])
+        self.assertIn("SWIFT: TESTBDDH", r.json()["html"])
+        self.assertTrue(any(m.subject.startswith("Payment request for Spring catalog: $50.00") for m in mail.outbox))
+        self.assertIn("Advance paid", r.json()["tracker_html"])
+
+        # Nobody else can report it, and staff can't report for the client.
+        self.assertEqual(self.post(make_client("eve@example.com"), "portal:payment_report", [advance.pk], {"method": "card"}).status_code, 404)
+        self.assertEqual(self.post(self.staff, "portal:payment_report", [advance.pk], {"method": "card"}).status_code, 404)
+        # Clients can't confirm their own payment.
+        self.assertEqual(self.post(self.client_user, "portal:payment_confirm", [advance.pk]).status_code, 404)
+
+        # The client says it's paid; the studio gets an email.
+        mail.outbox.clear()
+        r = self.post(self.client_user, "portal:payment_report", [advance.pk], {"method": "bank", "reference": "TT-778"})
+        self.assertEqual(r.status_code, 200)
+        advance.refresh_from_db()
+        self.assertEqual((advance.status, advance.method, advance.reference), ("reported", "bank", "TT-778"))
+        self.assertEqual(mail.outbox[-1].to, ["studio@example.com"])
+        self.assertIn("TT-778", mail.outbox[-1].subject)
+        self.client.force_login(self.staff)
+        self.assertContains(self.client.get(reverse("hq:payments") + "?show=reported"), "TT-778")
+
+        # Staff confirm it: the advance is in, the final files stay locked.
+        r = self.post(self.staff, "portal:payment_confirm", [advance.pk])
+        self.assertEqual(r.status_code, 200)
+        self.project.refresh_from_db()
+        self.assertIsNone(self.project.paid_at)
+        self.assertTrue(self.project.messages.filter(kind="event", body__startswith="Advance of $50.00 received").exists())
+        self.assertEqual(self.project.money_summary()["due"], 5000)
+        # It can't be confirmed twice.
+        self.assertEqual(self.post(self.staff, "portal:payment_confirm", [advance.pk]).status_code, 400)
+
+        # Work is delivered, locked, and staff ask for the balance.
+        self.client.force_login(self.staff)
+        start = self.client.post(reverse("portal:file_start", args=[self.project.pk]),
+                                 json.dumps({"name": "final.tif", "size": 4}), content_type="application/json").json()
+        self.client.post(start["upload"]["url"], {"file": SimpleUploadedFile("final.tif", b"abcd")})
+        self.client.post(start["done_url"])
+        self.client.post(reverse("portal:thread", args=[self.project.pk]), {"files": [start["id"]], "lock": "1"})
+        final = Attachment.objects.get(name="final.tif")
+        r = self.post(self.staff, "portal:payment_create", [self.project.pk],
+                      {"amount": "50", "kind": "balance", "note": "Balance for Q-0001"})
+        self.assertEqual(r.status_code, 200)
+        balance = Payment.objects.get(kind="balance")
+        self.assertEqual(balance.amount_cents, 5000)
+        self.client.force_login(self.client_user)
+        self.assertEqual(self.client.get(final.get_download_url()).status_code, 302)
+
+        # Paid in full: the final files unlock by themselves.
+        self.post(self.client_user, "portal:payment_report", [balance.pk], {"method": "card"})
+        r = self.post(self.staff, "portal:payment_confirm", [balance.pk])
+        self.project.refresh_from_db()
+        self.assertIsNotNone(self.project.paid_at)
+        self.assertIn("Paid in full", r.json()["html"])
+        self.client.force_login(self.client_user)
+        self.assertEqual(b"".join(self.client.get(final.get_download_url()).streaming_content), b"abcd")
+
+    def test_payment_request_is_checked(self):
+        from .models import Payment
+
+        url = reverse("portal:payment_create", args=[self.project.pk])
+        self.client.force_login(self.client_user)
+        self.assertEqual(self.client.post(url, {"amount": "10", "kind": "full"}).status_code, 404)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.post(url, {"amount": "", "kind": "full"}).status_code, 400)
+        r = self.client.post(url, {"amount": "10", "kind": "full", "pay_link": "http://insecure.example.com"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("https://", r.json()["error"])
+        r = self.client.post(url, {"amount": "12.50", "kind": "full", "pay_link": "https://payoneer.example.com/req/1"})
+        self.assertEqual(r.status_code, 200)
+        pay = Payment.objects.get()
+        # Its own link wins over the saved one.
+        self.client.force_login(self.client_user)
+        self.assertContains(self.client.get(self.project.get_absolute_url()), "https://payoneer.example.com/req/1")
+        # Cancelled requests can't be reported as paid.
+        self.client.force_login(self.staff)
+        self.client.post(reverse("portal:payment_cancel", args=[pay.pk]))
+        r = self.post(self.client_user, "portal:payment_report", [pay.pk], {"method": "card"})
+        self.assertEqual(r.status_code, 400)
+        # Without a quote, a confirmed full payment unlocks the files.
+        other = Payment.objects.create(project=self.project, kind="full", amount_cents=1000)
+        self.post(self.staff, "portal:payment_confirm", [other.pk], {"next": reverse("hq:payments")})
+        self.project.refresh_from_db()
+        self.assertIsNotNone(self.project.paid_at)
+
+    def test_hq_payment_pages(self):
+        from .models import PaymentSettings
+
+        self.client.force_login(self.client_user)
+        self.assertEqual(self.client.get(reverse("hq:payments")).status_code, 302)
+        self.client.force_login(self.staff)
+        for show in ["open", "reported", "confirmed", "all"]:
+            self.assertEqual(self.client.get(reverse("hq:payments"), {"show": show}).status_code, 200)
+        r = self.client.post(reverse("hq:payment_settings"), {
+            "card_link": "https://pay.example.com/new", "bank_details": "Account name: Edumi", "instructions": "", "default_advance": "25",
+        })
+        self.assertRedirects(r, reverse("hq:payments"))
+        saved = PaymentSettings.load()
+        self.assertEqual((saved.card_link, saved.default_advance), ("https://pay.example.com/new", 25))
+        self.assertEqual(self.client.post(reverse("hq:payment_settings"), {"card_link": "http://x.com", "default_advance": "0"}).status_code, 200)
+
+
+@override_settings(MEDIA_ROOT=MEDIA, R2_ACCESS_KEY_ID="", R2_SECRET_ACCESS_KEY="")
+class ChatSpeedTests(TestCase):
+    def setUp(self):
+        self.client_user = make_client()
+        self.staff = User.objects.create_user("boss", "boss@example.com", "x", is_staff=True)
+        self.project = Project.objects.create(client=self.client_user, title="Spring catalog")
+
+    def test_poll_without_changes_skips_the_messages(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from .models import Message
+        from .views import record_message
+
+        msg = Message.objects.create(project=self.project, sender=self.staff, from_staff=True, body="Hello")
+        record_message(self.project, msg)
+        self.client.force_login(self.client_user)
+        url = reverse("portal:thread", args=[self.project.pk])
+        first = self.client.get(url, {"after": 0}).json()
+        self.assertIn("Hello", first["html"])
+        with CaptureQueriesContext(connection) as quiet:
+            again = self.client.get(url, {"after": first["last_id"], "stamp": first["stamp"]}).json()
+        self.assertNotIn("html", again)
+        self.assertFalse(any("portal_message" in q["sql"] for q in quiet.captured_queries))
+        # A new message changes the stamp, so the next poll picks it up.
+        msg = Message.objects.create(project=self.project, sender=self.staff, from_staff=True, body="Second")
+        record_message(self.project, msg)
+        newer = self.client.get(url, {"after": first["last_id"], "stamp": first["stamp"]}).json()
+        self.assertIn("Second", newer["html"])
+        self.assertEqual(newer["from_other"], 1)
+
+    def test_long_chats_load_in_pages(self):
+        from .models import Message
+        from .views import PAGE
+
+        for i in range(PAGE + 7):
+            Message.objects.create(project=self.project, sender=self.client_user, body=f"Message number {i}")
+        self.client.force_login(self.client_user)
+        page = self.client.get(self.project.get_absolute_url())
+        self.assertContains(page, "Show earlier messages")
+        self.assertNotContains(page, "Message number 6<")
+        self.assertContains(page, f"Message number {PAGE + 6}")
+        first = page.context["thread"][0].pk
+        older = self.client.get(reverse("portal:thread", args=[self.project.pk]), {"before": first}).json()
+        self.assertFalse(older["more"])
+        self.assertIn("Message number 0", older["html"])
+        self.assertIn("Message number 6<", older["html"])
+
+    def test_photo_preview_is_stored_next_to_the_original(self):
+        self.client.force_login(self.client_user)
+        start = self.client.post(reverse("portal:file_start", args=[self.project.pk]),
+                                 json.dumps({"name": "big.png", "size": 4, "thumb": "jpg"}), content_type="application/json").json()
+        self.assertIn("thumb_upload", start)
+        # Only real JPEG or WebP previews are kept.
+        bad = self.client.post(start["thumb_upload"]["url"], {"thumb": SimpleUploadedFile("t.jpg", b"<html>")})
+        self.assertEqual(bad.status_code, 400)
+        jpeg = b"\xff\xd8\xff\xe0" + b"0" * 64
+        self.assertEqual(self.client.post(start["thumb_upload"]["url"], {"thumb": SimpleUploadedFile("t.jpg", jpeg)}).status_code, 200)
+        self.client.post(start["upload"]["url"], {"file": SimpleUploadedFile("big.png", b"abcd")})
+        self.client.post(start["done_url"])
+        r = self.client.post(reverse("portal:thread", args=[self.project.pk]), {"files": [start["id"]]})
+        att = Attachment.objects.get()
+        self.assertTrue(att.thumb_key.endswith(".thumb.jpg"))
+        self.assertIn(reverse("portal:thumb", args=[att.pk]), r.json()["html"])
+        preview = self.client.get(reverse("portal:thumb", args=[att.pk]))
+        self.assertEqual(preview["Content-Type"], "image/jpeg")
+        self.assertEqual(b"".join(preview.streaming_content), jpeg)
+        self.assertIn("max-age", preview["Cache-Control"])
+        # The original is untouched.
+        self.assertEqual(b"".join(self.client.get(att.get_download_url()).streaming_content), b"abcd")
+        # Other clients can't see it.
+        self.client.force_login(make_client("eve@example.com"))
+        self.assertEqual(self.client.get(reverse("portal:thumb", args=[att.pk])).status_code, 404)
+
+    def test_hq_conversation_list_refresh(self):
+        self.client.force_login(self.staff)
+        r = self.client.get(reverse("hq:convos"), {"show": "open", "active": str(self.project.pk)})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Spring catalog", r.json()["html"])
+        self.assertIn("is-active", r.json()["html"])
+        self.client.force_login(self.client_user)
+        self.assertEqual(self.client.get(reverse("hq:convos")).status_code, 302)

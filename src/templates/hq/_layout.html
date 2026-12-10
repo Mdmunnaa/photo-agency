@@ -3,7 +3,8 @@
 <div class="hq">
   <nav class="hq-nav" aria-label="HQ">
     <a href="{% url 'hq:home' %}" {% if nav == "home" %}aria-current="page"{% endif %}>Overview</a>
-    <a href="{% url 'hq:inbox' %}" {% if nav == "inbox" %}aria-current="page"{% endif %}>Projects and chat{% if hq_counts.unread %}<b>{{ hq_counts.unread }}</b>{% endif %}</a>
+    <a href="{% url 'hq:inbox' %}" {% if nav == "inbox" %}aria-current="page"{% endif %}>Projects and chat<b data-unread-badge{% if not hq_counts.unread %} hidden{% endif %}>{{ hq_counts.unread }}</b></a>
+    <a href="{% url 'hq:payments' %}" {% if nav == "payments" %}aria-current="page"{% endif %}>Payments{% if hq_counts.payments %}<b title="Payments to confirm">{{ hq_counts.payments }}</b>{% endif %}</a>
     <a href="{% url 'hq:tests' %}" {% if nav == "tests" %}aria-current="page"{% endif %}>Free tests{% if hq_counts.tests %}<b>{{ hq_counts.tests }}</b>{% endif %}</a>
     <a href="{% url 'hq:inquiries' %}" {% if nav == "inquiries" %}aria-current="page"{% endif %}>Website messages{% if hq_counts.inquiries %}<b>{{ hq_counts.inquiries }}</b>{% endif %}</a>
     <a href="{% url 'hq:clients' %}" {% if nav == "clients" %}aria-current="page"{% endif %}>Clients</a>

@@ -1,0 +1,56 @@
+{% comment %}A payment request in the chat. Needs: p, project, user, pay.{% endcomment %}
+<div class="pay-card is-{{ p.status }}" data-card="p{{ p.pk }}" id="pay-{{ p.pk }}">
+  <div class="pay-card__head"><span class="pay-card__label">{{ p.label }}</span><span class="pay-card__no">{{ p.number }}</span></div>
+  <div class="pay-card__body">
+    <p class="pay-card__amount">{{ p.amount }}<span>USD</span></p>
+    {% if p.note %}<p class="pay-card__for">{{ p.note }}</p>{% endif %}
+
+    {% if p.status == "requested" or p.status == "reported" %}
+      {% if user.pk == project.client_id %}
+        {% if p.status == "reported" %}
+        <p class="pay-card__state is-wait"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.2l2 1.3"/></svg><span>Thanks, you told us this is paid (by {{ p.method_text }}{% if p.reference %}, reference {{ p.reference }}{% endif %}). We'll confirm here as soon as it arrives.</span></p>
+        {% else %}
+        {% firstof p.pay_link pay.card_link as link %}
+        <div class="pay-card__ways">
+          {% if link %}<a class="btn-main pay-card__btn" href="{{ link }}" target="_blank" rel="noopener">Pay by card or PayPal</a>{% endif %}
+          {% if pay.bank_details %}
+          <details class="pay-card__bank"{% if not link %} open{% endif %}>
+            <summary>Pay by bank transfer</summary>
+            <pre class="pay-card__details" data-copy-src>{{ pay.bank_details }}</pre>
+            <p class="pay-card__fine">Write <b>{{ p.number }}</b> as the payment reference.</p>
+            <button type="button" class="mini-btn" data-copy>Copy bank details</button>
+          </details>
+          {% endif %}
+          {% if not link and not pay.bank_details %}<p class="pay-card__fine">We'll send the payment details here in the chat.</p>{% endif %}
+        </div>
+        {% if pay.instructions %}<p class="pay-card__fine">{{ pay.instructions|linebreaksbr }}</p>{% endif %}
+        <form class="pay-card__report" data-report-url="{% url 'portal:payment_report' p.pk %}" hidden novalidate>
+          <fieldset>
+            <legend>How did you pay?</legend>
+            <label><input type="radio" name="method" value="card" {% if link %}checked{% endif %}> Card or PayPal</label>
+            <label><input type="radio" name="method" value="bank" {% if not link and pay.bank_details %}checked{% endif %}> Bank transfer</label>
+            <label><input type="radio" name="method" value="other"> Other</label>
+          </fieldset>
+          <label class="pay-card__ref"><span>Payment reference <i>optional</i></span><input type="text" name="reference" maxlength="120" placeholder="Transaction ID or a note"></label>
+          <div class="pay-card__actions"><button type="submit" class="btn-main btn-small">Tell the studio</button><button type="button" class="mini-btn" data-report-close>Cancel</button></div>
+        </form>
+        <button type="button" class="pay-card__paid" data-report-open>I've paid</button>
+        {% endif %}
+      {% else %}
+        {% if p.status == "reported" %}
+        <p class="pay-card__state is-wait"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.2l2 1.3"/></svg><span>The client says it's paid by {{ p.method_text }}{% if p.reference %}, reference <b>{{ p.reference }}</b>{% endif %}. Check Payoneer or the bank, then mark it as received.</span></p>
+        {% else %}
+        <p class="pay-card__state">Waiting for the client to pay.{% if not p.pay_link and not pay.ready %} They can't see any payment details yet: add them in Payments.{% endif %}</p>
+        {% endif %}
+        <div class="pay-card__actions">
+          <button type="button" class="btn-main btn-small" data-pay-action="{% url 'portal:payment_confirm' p.pk %}" data-ask="Mark {{ p.number }} ({{ p.amount }}) as received?">Mark as received</button>
+          <button type="button" class="mini-btn" data-pay-action="{% url 'portal:payment_cancel' p.pk %}" data-ask="Cancel payment request {{ p.number }}?">Cancel request</button>
+        </div>
+      {% endif %}
+    {% elif p.status == "confirmed" %}
+      <p class="pay-card__state is-ok"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg><span>Received {{ p.confirmed_at|date:"j M, g:i a" }}</span></p>
+    {% else %}
+      <p class="pay-card__state is-old">Cancelled</p>
+    {% endif %}
+  </div>
+</div>

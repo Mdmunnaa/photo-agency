@@ -2,7 +2,8 @@
 <section class="chat" data-thread
   data-url="{% url 'portal:thread' project.pk %}"
   data-start-url="{% url 'portal:file_start' project.pk %}"
-  data-last-id="{{ last_id }}" data-max-mb="{{ max_mb }}" data-seen-at="{{ seen_at }}"
+  data-last-id="{{ last_id }}" data-first-id="{% if thread %}{{ thread.0.pk }}{% else %}0{% endif %}" data-stamp="{{ stamp }}"
+  data-max-mb="{{ max_mb }}" data-seen-at="{{ seen_at }}"
   {% if free_test_for_client %}data-free-test="1" data-client-files="{{ client_file_count }}"{% endif %}
   {% if upload_locked %}data-upload-locked="1"{% endif %}>
 
@@ -35,8 +36,12 @@
   </div>
   {% endif %}
 
-  <div class="chat__log" data-log aria-live="polite">
-    {% if thread %}{% include "portal/_messages.html" %}{% else %}<p class="chat__empty" data-empty>No messages yet. Say hello.</p>{% endif %}
+  <div class="chat__scroll">
+    <div class="chat__log" data-log aria-live="polite">
+      {% if more %}<button type="button" class="chat__more" data-more>Show earlier messages</button>{% endif %}
+      {% if thread %}{% include "portal/_messages.html" %}{% else %}<p class="chat__empty" data-empty>No messages yet. Say hello.</p>{% endif %}
+    </div>
+    <button type="button" class="chat__jump" data-jump hidden><span data-jump-text>New messages</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3v10m-4-4 4 4 4-4"/></svg></button>
   </div>
 
   <div class="chat__drop" aria-hidden="true"><span>Drop files to upload them at full quality</span></div>
@@ -50,9 +55,24 @@
       <label>Extras (USD)<input type="number" name="extras" min="0" step="0.01" inputmode="decimal" placeholder="0.00" data-q-extras></label>
       <label>Extras are for<input type="text" name="extras_note" maxlength="120" placeholder="e.g. 12-hour rush"></label>
       <label>Delivery by<input type="date" name="delivery_date"></label>
+      <label>Advance before work starts<select name="advance" data-q-advance>{% for value, label in pay.ADVANCE_CHOICES %}<option value="{{ value }}"{% if value == pay.default_advance %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
       <label class="is-wide">Note for the client<textarea name="note" rows="2" placeholder="Optional"></textarea></label>
     </div>
-    <div class="quote-form__foot"><span>Total <b data-q-total>$0.00</b></span><button type="submit" class="btn-main btn-small">Send quote</button></div>
+    <div class="quote-form__foot"><span>Total <b data-q-total>$0.00</b><small data-q-split></small></span><button type="submit" class="btn-main btn-small">Send quote</button></div>
+  </form>
+
+  <form class="quote-form pay-form" data-pay-form action="{% url 'portal:payment_create' project.pk %}" hidden novalidate>
+    <div class="quote-form__head"><b>Request a payment</b><button type="button" class="mini-btn" data-close-pay>Cancel</button></div>
+    <div class="quote-form__grid">
+      <label>Amount (USD)<input type="number" name="amount" min="0.01" step="0.01" required inputmode="decimal" data-p-amount></label>
+      <label>For<select name="kind">
+        <option value="balance">Balance</option><option value="advance">Advance</option>
+        <option value="full">Full payment</option><option value="other">Something else</option>
+      </select></label>
+      <label>Note for the client<input type="text" name="note" maxlength="200" placeholder="e.g. Balance for quote Q-0003"></label>
+      <label class="is-wide">Card and PayPal link<input type="url" name="pay_link" maxlength="500" placeholder="https://... from Payoneer (optional)"></label>
+    </div>
+    <div class="quote-form__foot"><span class="pay-form__help">{% if pay.card_link %}Leave the link empty to use the one saved in Payments.{% elif pay.bank_details %}No card link saved, so the client will see your bank details.{% else %}No payment details saved yet. <a href="{% url 'hq:payment_settings' %}">Add them in Payments.</a>{% endif %}</span><button type="submit" class="btn-main btn-small">Send request</button></div>
   </form>
   {% endif %}
 
@@ -74,9 +94,24 @@
       {% if user.is_staff %}
       <label class="compose__lock"><input type="checkbox" data-lock> Lock attached files until paid (final files)</label>
       <button type="button" class="compose__tool" data-open-quote>Send a quote</button>
+      <button type="button" class="compose__tool" data-open-pay>Request payment</button>
       {% endif %}
-      <span class="compose__hint" data-hint>{% if upload_locked %}Your free photo is in. Approve a quote to send the rest.{% elif free_test_for_client %}1 photo for the free test, original quality, up to {{ max_mb }} MB.{% else %}Enter to send, Shift+Enter for a new line. Files keep their original quality, up to {{ max_mb }} MB each.{% endif %}</span>
+      <span class="compose__hint" data-hint>{% if upload_locked %}Your free photo is in. Approve a quote to send the rest.{% elif free_test_for_client %}1 photo for the free test, original quality, up to {{ max_mb }} MB.{% else %}Enter to send, Shift+Enter for a new line. Paste or drop files; they keep their original quality, up to {{ max_mb }} MB each.{% endif %}</span>
     </div>
     <p class="compose__error" data-error role="alert" hidden></p>
   </form>
 </section>
+
+<dialog class="lightbox" data-lightbox-dialog aria-label="Photo">
+  <div class="lightbox__bar">
+    <span class="lightbox__name"><b data-lb-name></b><span data-lb-size></span></span>
+    <a class="lightbox__dl" data-lb-download href="#" download>Download original</a>
+    <button type="button" class="lightbox__close" data-lb-close aria-label="Close">&times;</button>
+  </div>
+  <div class="lightbox__stage">
+    <button type="button" class="lightbox__nav is-prev" data-lb-prev aria-label="Previous photo">&lsaquo;</button>
+    <img data-lb-img alt="">
+    <button type="button" class="lightbox__nav is-next" data-lb-next aria-label="Next photo">&rsaquo;</button>
+  </div>
+  <p class="lightbox__note" data-lb-note hidden>This is a preview. Download the original for full quality.</p>
+</dialog>

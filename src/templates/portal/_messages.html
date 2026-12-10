@@ -3,22 +3,26 @@
 {% if m.kind == "event" %}
 <div class="chat-event" data-id="{{ m.pk }}" data-ts="{{ m.created|date:'c' }}"><span>{{ m.body }}</span></div>
 {% else %}
-<div class="chat-msg{% if m.sender_id == user.pk or m.from_staff and user.is_staff %} is-mine{% endif %}{% if m.from_staff %} is-studio{% endif %}" data-id="{{ m.pk }}" data-ts="{{ m.created|date:'c' }}" data-sender="{% if m.from_staff %}{% if user.is_staff %}s{{ m.sender_id }}{% else %}studio{% endif %}{% else %}client{% endif %}">
+<div class="chat-msg{% if m.sender_id == user.pk or m.from_staff and user.is_staff %} is-mine{% endif %}{% if m.from_staff %} is-studio{% endif %}{% if m.kind != 'text' %} is-card{% endif %}" data-id="{{ m.pk }}" data-ts="{{ m.created|date:'c' }}" data-sender="{% if m.from_staff %}{% if user.is_staff %}s{{ m.sender_id }}{% else %}studio{% endif %}{% else %}client{% endif %}">
   <span class="chat-msg__avatar" aria-hidden="true">{% if m.from_staff and not user.is_staff %}{% include "partials/mark.html" %}{% else %}{{ m.sender|initials }}{% endif %}</span>
   <div class="chat-msg__main">
     <div class="chat-msg__name">{% if m.sender_id == user.pk %}You{% elif m.from_staff and not user.is_staff %}{{ STUDIO.name }}{% if m.sender.first_name %}<span>{{ m.sender.first_name }}</span>{% endif %}{% else %}{{ m.sender|display_name }}{% endif %}</div>
     {% if m.kind == "quote" and m.quote %}
       {% include "portal/_quote_card.html" with q=m.quote %}
+    {% elif m.kind == "payment" and m.payment %}
+      {% include "portal/_payment_card.html" with p=m.payment %}
     {% else %}
     <div class="chat-msg__bubble">
       {% if m.body %}<div class="chat-msg__text">{{ m.body|urlize|linebreaksbr }}</div>{% endif %}
       {% with files=m.attachments.all %}{% if files %}
       <div class="chat-msg__files">
         {% for f in files %}
-          {% if f.is_image and not f|locked_for:user %}
-          <a class="chat-img" href="{{ f.get_view_url }}" target="_blank" rel="noopener">
-            <img src="{{ f.get_view_url }}" alt="{{ f.name }}" loading="lazy">
-            <span class="chat-img__cap">{{ f.name }}<span>{{ f.human_size }}</span></span>
+          {% if f.has_preview and not f|locked_for:user %}
+          <a class="chat-img" href="{{ f.get_view_url }}" target="_blank" rel="noopener" data-lightbox
+             data-preview="{{ f.get_preview_url }}"{% if f.is_image %} data-full="{{ f.get_view_url }}"{% endif %}
+             data-download="{{ f.get_download_url }}" data-name="{{ f.name }}" data-size="{{ f.human_size }}">
+            <img src="{{ f.get_preview_url }}" alt="{{ f.name }}" loading="lazy" decoding="async">
+            <span class="chat-img__cap"><span class="chat-img__name">{{ f.name }}</span><span>{{ f.human_size }}</span></span>
           </a>
           {% else %}
           {% include "portal/_file.html" %}
