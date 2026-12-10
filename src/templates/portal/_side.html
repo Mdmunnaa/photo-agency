@@ -6,21 +6,51 @@
     <div><dt>{{ quote.photos }} photo{{ quote.photos|pluralize }} at {{ quote.price }}</dt><dd>{{ quote.subtotal }}</dd></div>
     {% if quote.extras_cents %}<div><dt>{{ quote.extras_note|default:"Extras" }}</dt><dd>{{ quote.extras }}</dd></div>{% endif %}
     <div class="is-total"><dt>Total</dt><dd>{{ quote.total }}</dd></div>
+    {% if quote.advance_percent %}<div><dt>{% if quote.advance_percent >= 100 %}Paid before work starts{% else %}Advance ({{ quote.advance_percent }}%){% endif %}</dt><dd>{{ quote.advance }}</dd></div>{% endif %}
     {% if quote.delivery_date %}<div><dt>Delivery by</dt><dd>{{ quote.delivery_date|date:"j M Y" }}</dd></div>{% endif %}
   </dl>
 </section>
+{% endif %}
+{% if quote or payments %}
 <section class="side-block">
   <h2 class="side-block__title">Payment</h2>
+  {% if money %}
+  <dl class="side-facts side-facts--money">
+    <div><dt>Received</dt><dd>{{ money.received }}</dd></div>
+    <div class="is-due"><dt>Still due</dt><dd>{{ money.due }}</dd></div>
+  </dl>
+  {% endif %}
+  {% if payments %}
+  <ul class="pay-list">
+    {% for p in payments %}
+    <li><a href="#pay-{{ p.pk }}" data-goto-card="p{{ p.pk }}">
+      <span class="pay-list__what"><b>{{ p.label }}</b><span>{{ p.number }}, {{ p.created|date:"j M" }}</span></span>
+      <span class="pay-list__amount">{{ p.amount }}</span>
+      <span class="pay-pill is-{{ p.status }}">{% if p.status == "requested" %}Waiting{% elif p.status == "reported" %}{% if user.is_staff %}To confirm{% else %}Checking{% endif %}{% elif p.status == "confirmed" %}Received{% else %}Cancelled{% endif %}</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
   {% if project.paid_at %}
-  <p class="pay-state is-paid"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Paid {{ project.paid_at|date:"j M Y" }}. Final files are unlocked.</p>
+  <p class="pay-state is-paid"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Paid in full {{ project.paid_at|date:"j M Y" }}. Final files are unlocked.</p>
+  {% elif user.is_staff %}
+  <p class="pay-state">Final files stay locked for the client until the full amount is received.</p>
+  {% elif to_pay %}
+  <p class="pay-state"><a href="#pay-{{ to_pay.0.pk }}" data-goto-card="p{{ to_pay.0.pk }}">See how to pay {{ to_pay.0.amount }}</a></p>
+  {% elif open_payments %}
+  <p class="pay-state">We're checking your payment and will confirm it here.</p>
   {% else %}
-  <p class="pay-state">{% if user.is_staff %}Not paid yet. Final files stay locked for the client.{% else %}You pay when the work is done. Final files unlock as soon as your payment is confirmed.{% endif %}</p>
+  <p class="pay-state">Final files unlock as soon as the full amount is received.</p>
   {% endif %}
   {% if user.is_staff %}
-  <form method="post" action="{% url 'portal:mark_paid' project.pk %}" class="mt-2">{% csrf_token %}
-    {% if project.paid_at %}<input type="hidden" name="paid" value="0"><button class="mini-btn">Mark as not paid</button>
-    {% else %}<input type="hidden" name="paid" value="1"><button class="btn-main btn-small">Mark as paid</button>{% endif %}
-  </form>
+  <div class="side-actions">
+    <button type="button" class="btn-main btn-small" data-open-pay{% if money and money.to_ask_cents %} data-due="{{ money.to_ask_cents }}"{% endif %}>Request payment</button>
+    <form method="post" action="{% url 'portal:mark_paid' project.pk %}" data-confirm="{% if project.paid_at %}Lock the final files again?{% else %}Unlock the final files without a payment request?{% endif %}">{% csrf_token %}
+      {% if project.paid_at %}<input type="hidden" name="paid" value="0"><button class="mini-btn">Mark as not paid</button>
+      {% else %}<input type="hidden" name="paid" value="1"><button class="mini-btn">Mark paid in full</button>{% endif %}
+    </form>
+  </div>
+  {% if not pay.ready %}<p class="side-note">Clients can't see how to pay yet. <a href="{% url 'hq:payment_settings' %}">Add your Payoneer link and bank details.</a></p>{% endif %}
   {% endif %}
 </section>
 {% endif %}

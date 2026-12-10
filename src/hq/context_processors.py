@@ -2,6 +2,7 @@ def hq_counts(request):
     """Numbers for the HQ sidebar. Only computed for staff on HQ pages."""
     if not request.path.startswith("/hq/") or not getattr(request, "user", None) or not request.user.is_staff:
         return {}
+    from portal.models import Payment
     from studio.models import ContactMessage
 
     from .views import new_free_tests, unread_projects
@@ -10,4 +11,5 @@ def hq_counts(request):
         "unread": unread_projects().count(),
         "tests": new_free_tests(),
         "inquiries": ContactMessage.objects.filter(handled=False).count(),
+        "payments": Payment.objects.filter(status=Payment.Status.REPORTED).count(),
     }}

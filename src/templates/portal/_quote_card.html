@@ -1,16 +1,23 @@
-<div class="quote-card is-{{ q.status }}" data-quote="{{ q.pk }}">
+{% comment %}A quote in the chat. Needs: q, project, user.{% endcomment %}
+<div class="quote-card is-{{ q.status }}" data-quote="{{ q.pk }}" data-card="q{{ q.pk }}">
   <div class="quote-card__head"><span class="quote-card__label">Quote</span><span class="quote-card__no">{{ q.number }}</span></div>
   <dl class="quote-card__rows">
     <div><dt>{{ q.photos }} photo{{ q.photos|pluralize }} &times; {{ q.price }}</dt><dd>{{ q.subtotal }}</dd></div>
     {% if q.extras_cents %}<div><dt>{{ q.extras_note|default:"Extras" }}</dt><dd>{{ q.extras }}</dd></div>{% endif %}
     <div class="is-total"><dt>Total</dt><dd>{{ q.total }}</dd></div>
+    {% if q.advance_percent and q.advance_percent < 100 %}
+    <div class="is-split"><dt>Advance to start ({{ q.advance_percent }}%)</dt><dd>{{ q.advance }}</dd></div>
+    <div class="is-split"><dt>On delivery</dt><dd>{{ q.rest }}</dd></div>
+    {% elif q.advance_percent >= 100 %}
+    <div class="is-split"><dt>Paid before we start</dt><dd>{{ q.total }}</dd></div>
+    {% endif %}
   </dl>
   {% if q.delivery_date %}<p class="quote-card__meta">Delivery by {{ q.delivery_date|date:"l, j F" }}</p>{% endif %}
   {% if q.note %}<p class="quote-card__note">{{ q.note|linebreaksbr }}</p>{% endif %}
   {% if q.status == "sent" %}
     {% if user.pk == project.client_id %}
     <button type="button" class="btn-main quote-card__approve" data-approve-url="{% url 'portal:quote_approve' q.pk %}">Approve quote</button>
-    <p class="quote-card__fine">After you approve, you can send the rest of your photos. You pay when the work is done, before downloading the final files.</p>
+    <p class="quote-card__fine">{% if q.advance_percent >= 100 %}After you approve, we'll ask for the full {{ q.total }} here, and start as soon as it arrives.{% elif q.advance_percent %}After you approve, we'll ask for a {{ q.advance_percent }}% advance ({{ q.advance }}) to start. The rest is due when the work is done, before you download the final files.{% else %}After you approve, you can send the rest of your photos. You pay when the work is done, before downloading the final files.{% endif %}</p>
     {% else %}
     <p class="quote-card__status">Waiting for the client to approve</p>
     {% endif %}

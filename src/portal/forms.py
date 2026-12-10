@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
@@ -5,7 +7,7 @@ from django.contrib.auth.password_validation import validate_password
 
 from studio.models import Service, TrialRequest
 
-from .models import Project
+from .models import Payment, PaymentSettings, Project
 
 User = get_user_model()
 
@@ -97,9 +99,35 @@ class QuoteForm(forms.Form):
     extras_note = forms.CharField(label="What the extras are for", max_length=120, required=False)
     delivery_date = forms.DateField(label="Delivery by", required=False, widget=forms.DateInput(attrs={"type": "date"}))
     note = forms.CharField(label="Note for the client", required=False, widget=forms.Textarea(attrs={"rows": 2}))
+    advance = forms.TypedChoiceField(label="Advance before work starts", coerce=int, required=False, empty_value=0,
+                                     choices=[(str(v), t) for v, t in PaymentSettings.ADVANCE_CHOICES])
 
     def cents(self, field):
-        from decimal import Decimal
+        return to_cents(self.cleaned_data.get(field))
 
-        value = self.cleaned_data.get(field) or Decimal(0)
-        return int((Decimal(value) * 100).to_integral_value())
+
+def to_cents(value):
+    from decimal import Decimal
+
+    return int((Decimal(value or 0) * 100).to_integral_value())
+
+
+class PaymentRequestForm(forms.Form):
+    amount = forms.DecimalField(label="Amount (USD)", min_value=Decimal("0.01"), max_digits=9, decimal_places=2,
+                                error_messages={"required": "Enter the amount to ask for.", "min_value": "Enter an amount above $0."})
+    kind = forms.ChoiceField(label="For", choices=Payment.Kind.choices, initial=Payment.Kind.BALANCE)
+    note = forms.CharField(label="Note for the client", max_length=200, required=False)
+    pay_link = forms.URLField(label="Card and PayPal link", max_length=500, required=False,
+                              error_messages={"invalid": "The payment link should start with https://"})
+
+    def clean_pay_link(self):
+        link = self.cleaned_data.get("pay_link") or ""
+        if link and not link.startswith("https://"):
+            raise forms.ValidationError("The payment link should start with https://")
+        return link
+
+
+class PaymentReportForm(forms.Form):
+    method = forms.ChoiceField(label="How did you pay?", choices=Payment.Method.choices,
+                               error_messages={"required": "Choose how you paid.", "invalid_choice": "Choose how you paid."})
+    reference = forms.CharField(label="Payment reference (optional)", max_length=120, required=False)

@@ -6,21 +6,22 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import user_passes_test
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from portal.models import Project
+from portal.models import Payment, PaymentSettings, Project, Quote
 from portal.views import thread_context
 from studio.email import send_batch
 from studio.http import HttpError
 from studio.models import ContactMessage, TrialRequest
 
 from . import emails
-from .forms import CampaignForm, ContactForm, ImportForm, StatusForm
+from .forms import CampaignForm, ContactForm, ImportForm, PaymentSettingsForm, StatusForm
 from .models import Campaign, Contact
 
 log = logging.getLogger(__name__)
@@ -68,6 +69,9 @@ def home(request):
         "clients": User.objects.filter(is_staff=False).count(),
         "new_clients": User.objects.filter(is_staff=False, date_joined__gte=week).count(),
         "subscribed": Contact.objects.filter(subscribed=True).count(),
+        "to_confirm": Payment.objects.filter(status=Payment.Status.REPORTED).count(),
+        "received_month": Quote.money(_sum(Payment.objects.filter(status=Payment.Status.CONFIRMED, confirmed_at__gte=_month_start()))),
+        "waiting": Quote.money(_sum(Payment.objects.filter(status__in=Payment.OPEN))),
     }
     return render(request, "hq/home.html", {
         "stats": stats,
@@ -104,6 +108,15 @@ def conversations(request):
     if q:
         qs = qs.filter(Q(title__icontains=q) | Q(client__email__icontains=q) | Q(client__first_name__icontains=q) | Q(client__last_name__icontains=q))
     return {"convos": qs[:80], "show": show, "q": q, "convo_tabs": CONVO_TABS}
+
+
+@staff_required
+def convos(request):
+    """The conversation list, refreshed by the chat pages every few seconds."""
+    ctx = conversations(request)
+    active = request.GET.get("active", "")
+    ctx["project"] = Project(pk=int(active)) if active.isdigit() else None
+    return JsonResponse({"html": render_to_string("hq/_convo_items.html", ctx), "unread": unread_projects().count()})
 
 
 @staff_required
@@ -144,6 +157,51 @@ def clients(request):
     if q:
         people = people.filter(Q(email__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(client_profile__company__icontains=q))
     return render(request, "hq/clients.html", {"people": people, "q": q, "nav": "clients"})
+
+
+# ---------- Payments ----------
+
+def _month_start():
+    return timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def _sum(qs):
+    return qs.aggregate(s=Sum("amount_cents"))["s"] or 0
+
+
+PAY_TABS = [("open", "Open"), ("reported", "To confirm"), ("confirmed", "Received"), ("all", "All")]
+
+
+@staff_required
+def payments(request):
+    show = request.GET.get("show", "open")
+    items = Payment.objects.select_related("project", "project__client")
+    if show == "reported":
+        items = items.filter(status=Payment.Status.REPORTED)
+    elif show == "confirmed":
+        items = items.filter(status=Payment.Status.CONFIRMED).order_by("-confirmed_at")
+    elif show == "open":
+        items = items.filter(status__in=Payment.OPEN)
+    stats = {
+        "to_confirm": Payment.objects.filter(status=Payment.Status.REPORTED).count(),
+        "waiting": Quote.money(_sum(Payment.objects.filter(status__in=Payment.OPEN))),
+        "month": Quote.money(_sum(Payment.objects.filter(status=Payment.Status.CONFIRMED, confirmed_at__gte=_month_start()))),
+        "all": Quote.money(_sum(Payment.objects.filter(status=Payment.Status.CONFIRMED))),
+    }
+    return render(request, "hq/payments.html", {
+        "items": items[:200], "show": show, "tabs": PAY_TABS, "stats": stats,
+        "pay": PaymentSettings.load(), "nav": "payments",
+    })
+
+
+@staff_required
+def payment_settings(request):
+    form = PaymentSettingsForm(request.POST or None, instance=PaymentSettings.load())
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Payment settings saved. New and open payment requests use them right away.")
+        return redirect("hq:payments")
+    return render(request, "hq/payment_settings.html", {"form": form, "nav": "payments"})
 
 
 # ---------- Website requests ----------
@@ -231,6 +289,9 @@ def contacts(request):
     counts = {
         "all": Contact.objects.count(),
         "subscribed": Contact.objects.filter(subscribed=True).count(),
+        "to_confirm": Payment.objects.filter(status=Payment.Status.REPORTED).count(),
+        "received_month": Quote.money(_sum(Payment.objects.filter(status=Payment.Status.CONFIRMED, confirmed_at__gte=_month_start()))),
+        "waiting": Quote.money(_sum(Payment.objects.filter(status__in=Payment.OPEN))),
     }
     return render(request, "hq/contacts.html", {
         "items": items[:500], "total": items.count(), "q": q, "show": show, "form": form,
@@ -264,6 +325,9 @@ def campaigns(request):
     return render(request, "hq/campaigns.html", {
         "items": Campaign.objects.all(), "nav": "campaigns", "sending_ready": sending_ready(),
         "subscribed": Contact.objects.filter(subscribed=True).count(),
+        "to_confirm": Payment.objects.filter(status=Payment.Status.REPORTED).count(),
+        "received_month": Quote.money(_sum(Payment.objects.filter(status=Payment.Status.CONFIRMED, confirmed_at__gte=_month_start()))),
+        "waiting": Quote.money(_sum(Payment.objects.filter(status__in=Payment.OPEN))),
     })
 
 

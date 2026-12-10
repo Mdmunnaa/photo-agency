@@ -25,17 +25,23 @@
     return (i ? n.toFixed(1) : n) + " " + units[i];
   }
 
-  document.querySelectorAll("form[data-confirm]").forEach(function (form) {
-    form.addEventListener("submit", function (e) { if (!window.confirm(form.dataset.confirm)) e.preventDefault(); });
+  // Delegated, so forms that are re-rendered later (the chat's side panel) keep asking too.
+  document.addEventListener("submit", function (e) {
+    var form = e.target.closest("form[data-confirm]");
+    if (form && !window.confirm(form.dataset.confirm)) e.preventDefault();
   });
 
   /* ---------- Project chat ---------- */
   var chat = document.querySelector("[data-thread]");
-  if (chat) {
+  if (chat) initChat(chat);
+
+  function initChat(chat) {
     var url = chat.dataset.url;
     var startUrl = chat.dataset.startUrl;
     var maxBytes = parseInt(chat.dataset.maxMb, 10) * 1024 * 1024;
     var lastId = parseInt(chat.dataset.lastId, 10) || 0;
+    var firstId = parseInt(chat.dataset.firstId, 10) || 0;
+    var stamp = chat.dataset.stamp || "";
     var seenAt = chat.dataset.seenAt ? new Date(chat.dataset.seenAt) : null;
     var log = chat.querySelector("[data-log]");
     var form = chat.querySelector("[data-composer]");
@@ -47,8 +53,13 @@
     var errorEl = form.querySelector("[data-error]");
     var hint = form.querySelector("[data-hint]");
     var lockBox = form.querySelector("[data-lock]");
+    var jump = chat.querySelector("[data-jump]");
+    var jumpText = chat.querySelector("[data-jump-text]");
     var freeTest = chat.dataset.freeTest === "1";
-    var busy = false, uploading = 0;
+    var busy = false, uploading = 0, unseen = 0, newBelow = 0;
+    var timer = null, lastActivity = Date.now();
+    var baseTitle = document.title;
+    var draftKey = "kp-draft:" + url;
 
     var timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
     var dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" });
@@ -74,14 +85,14 @@
           sep.textContent = dayLabel(d);
           el.parentNode.insertBefore(sep, el);
         }
-        var t = el.querySelector("time");
-        if (el.classList.contains("chat-event") && !t) {
-          t = document.createElement("time");
-          el.appendChild(t);
+        if (!el.classList.contains("is-sending")) {
+          var t = el.querySelector("time");
+          if (el.classList.contains("chat-event") && !t) { t = document.createElement("time"); el.appendChild(t); }
+          if (t && !t.dataset.done) { t.textContent = timeFmt.format(d); t.dataset.done = "1"; }
         }
-        if (t) t.textContent = timeFmt.format(d);
         if (el.classList.contains("chat-msg")) {
           var cont = prev && prev.classList.contains("chat-msg") && prev.dataset.sender === el.dataset.sender &&
+            !el.classList.contains("is-card") && !prev.classList.contains("is-card") &&
             (d - new Date(prev.dataset.ts)) < 5 * 60000 && new Date(prev.dataset.ts).toDateString() === d.toDateString();
           el.classList.toggle("is-cont", !!cont);
         }
@@ -93,7 +104,7 @@
     function markSeen() {
       log.querySelectorAll(".seen").forEach(function (el) { el.remove(); });
       if (!seenAt) return;
-      var mine = log.querySelectorAll(".chat-msg.is-mine");
+      var mine = log.querySelectorAll(".chat-msg.is-mine:not(.is-sending)");
       for (var i = mine.length - 1; i >= 0; i--) {
         if (new Date(mine[i].dataset.ts) <= seenAt) {
           var s = document.createElement("span");
@@ -106,58 +117,74 @@
     }
 
     function nearBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 160; }
-    function scrollDown() { log.scrollTop = log.scrollHeight; }
+    function scrollDown(smooth) {
+      if (smooth && log.scrollTo) log.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
+      else log.scrollTop = log.scrollHeight;
+      hideJump();
+    }
     function showError(text) { errorEl.textContent = text || ""; errorEl.hidden = !text; }
+    function hideJump() { newBelow = 0; if (jump) jump.hidden = true; }
+    function showJump(n) {
+      if (!jump) return;
+      newBelow += n;
+      jumpText.textContent = newBelow === 1 ? "1 new message" : newBelow + " new messages";
+      jump.hidden = false;
+    }
+    if (jump) jump.addEventListener("click", function () { scrollDown(true); });
+    log.addEventListener("scroll", function () { if (newBelow && nearBottom()) hideJump(); }, { passive: true });
+
+    function fromHtml(html) {
+      var holder = document.createElement("div");
+      holder.innerHTML = html;
+      return Array.prototype.slice.call(holder.children);
+    }
 
     function apply(data, forceScroll) {
       var stick = forceScroll || nearBottom();
+      var added = 0;
       if (data.html) {
         var empty = log.querySelector("[data-empty]");
         if (empty) empty.remove();
-        var holder = document.createElement("div");
-        holder.innerHTML = data.html;
-        Array.prototype.slice.call(holder.children).forEach(function (el) {
-          if (!log.querySelector('[data-id="' + el.dataset.id + '"]')) log.appendChild(el);
+        fromHtml(data.html).forEach(function (el) {
+          if (!el.dataset.id || log.querySelector('[data-id="' + el.dataset.id + '"]')) return;
+          var sending = log.querySelector(".is-sending");
+          log.insertBefore(el, sending && !el.classList.contains("is-mine") ? sending : null);
+          added++;
         });
       }
+      if (data.cards) refreshCards(data.cards);
       if (data.last_id) lastId = Math.max(lastId, data.last_id);
+      if (typeof data.stamp === "string") stamp = data.stamp;
       if (data.seen_at) seenAt = new Date(data.seen_at);
       if (data.side_html) document.querySelectorAll("[data-side]").forEach(function (el) { el.innerHTML = data.side_html; });
       if (data.tracker_html) document.querySelectorAll("[data-tracker]").forEach(function (el) { el.innerHTML = data.tracker_html; });
       if (typeof data.upload_locked === "boolean") setLocked(data.upload_locked);
-      if (data.html) refreshQuotes(data.quotes || {});
       decorate();
-      if (data.html && stick) scrollDown();
+      if (added) {
+        lastActivity = Date.now();
+        if (stick) scrollDown(!forceScroll); else showJump(added);
+      }
+      if (data.from_other && document.visibilityState !== "visible") {
+        unseen += data.from_other;
+        document.title = "(" + unseen + ") " + baseTitle;
+      }
     }
 
-    // Keep quote cards in step with their status; only the newest open quote keeps its Approve button.
-    function refreshQuotes(states) {
-      var cards = log.querySelectorAll("[data-quote]");
-      cards.forEach(function (c) {
-        if (states[c.dataset.quote] === "approved" && !c.classList.contains("is-approved")) {
-          c.classList.remove("is-sent"); c.classList.add("is-approved");
-          ["quote-card__approve", "quote-card__fine", "quote-card__status"].forEach(function (cls) {
-            var el = c.querySelector("." + cls); if (el) el.remove();
-          });
-          var ok = document.createElement("p");
-          ok.className = "quote-card__status is-ok";
-          ok.textContent = "Approved";
-          c.appendChild(ok);
-        }
-      });
-      var latestOpen = null;
-      cards.forEach(function (c) { if (c.classList.contains("is-sent")) latestOpen = c; });
-      cards.forEach(function (c) {
-        if (c !== latestOpen && c.classList.contains("is-sent")) {
-          c.classList.remove("is-sent"); c.classList.add("is-replaced");
-          ["quote-card__approve", "quote-card__fine", "quote-card__status"].forEach(function (cls) {
-            var el = c.querySelector("." + cls); if (el) el.remove();
-          });
-          var old = document.createElement("p");
-          old.className = "quote-card__status is-old";
-          old.textContent = "Replaced by a newer quote";
-          c.appendChild(old);
-        }
+    // Quote and payment cards come back from the server whenever something changes,
+    // so a card higher up the chat always shows its current state.
+    function refreshCards(cards) {
+      Object.keys(cards).forEach(function (key) {
+        log.querySelectorAll('[data-card="' + key + '"]').forEach(function (el) {
+          if (el._src === cards[key]) return;
+          var busyHere = el.contains(document.activeElement) || el.querySelector("form:not([hidden])") || el.classList.contains("is-busy");
+          if (busyHere) return;
+          var fresh = fromHtml(cards[key])[0];
+          if (!fresh) return;
+          fresh._src = cards[key];
+          var bank = el.querySelector("details[open]");
+          if (bank && fresh.querySelector("details")) fresh.querySelector("details").open = true;
+          el.replaceWith(fresh);
+        });
       });
     }
 
@@ -176,80 +203,295 @@
     decorate();
     scrollDown();
 
+    /* Polling: often while a conversation is active, less when it's quiet, never in a hidden tab.
+       When nothing changed the server answers from the project row alone. */
+    function schedule() {
+      clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      var idle = Date.now() - lastActivity;
+      timer = setTimeout(poll, idle < 60000 ? 3000 : idle < 300000 ? 7000 : 15000);
+    }
     function poll() {
-      if (busy || document.visibilityState !== "visible") return;
-      fetch(url + "?after=" + lastId, { credentials: "same-origin" })
+      clearTimeout(timer);
+      if (busy || document.visibilityState !== "visible") { schedule(); return; }
+      fetch(url + "?after=" + lastId + "&stamp=" + encodeURIComponent(stamp), { credentials: "same-origin" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) { if (d) apply(d); })
-        .catch(function () {});
+        .catch(function () {})
+        .then(schedule);
     }
-    setInterval(poll, 5000);
-    document.addEventListener("visibilitychange", poll);
+    schedule();
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") {
+        unseen = 0; document.title = baseTitle; lastActivity = Date.now(); poll();
+      } else {
+        clearTimeout(timer);
+      }
+    });
+    ["keydown", "pointerdown", "focusin"].forEach(function (ev) {
+      chat.addEventListener(ev, function () { lastActivity = Date.now(); }, { passive: true });
+    });
 
-    function refreshSend() { sendBtn.disabled = busy || uploading > 0; }
+    /* Older messages load when the reader reaches the top. */
+    var more = log.querySelector("[data-more]");
+    var loadingOlder = false;
+    function loadOlder() {
+      if (!more || loadingOlder || !firstId) return;
+      loadingOlder = true;
+      more.textContent = "Loading...";
+      fetch(url + "?before=" + firstId, { credentials: "same-origin" })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          var before = log.scrollHeight, top = log.scrollTop;
+          var anchor = more.nextSibling;
+          fromHtml(d.html || "").forEach(function (el) {
+            if (!log.querySelector('[data-id="' + el.dataset.id + '"]')) log.insertBefore(el, anchor);
+          });
+          if (d.first_id) firstId = d.first_id;
+          decorate();
+          log.scrollTop = log.scrollHeight - before + top;
+          if (!d.more) { more.remove(); more = null; } else { more.textContent = "Show earlier messages"; }
+        })
+        .catch(function () { if (more) more.textContent = "Show earlier messages"; })
+        .then(function () { loadingOlder = false; });
+    }
+    if (more) {
+      more.addEventListener("click", loadOlder);
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver(function (entries) {
+          if (entries[0].isIntersecting) loadOlder();
+        }, { root: log, rootMargin: "200px 0px 0px 0px" }).observe(more);
+      }
+    }
+
+    /* Composer */
+    function refreshSend() { sendBtn.disabled = busy; sendBtn.classList.toggle("is-waiting", uploading > 0); }
 
     function autoGrow() {
       body.style.height = "auto";
       body.style.height = Math.min(body.scrollHeight + 2, 180) + "px";
     }
-    body.addEventListener("input", autoGrow);
+    var draftTimer = null;
+    function saveDraft() {
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(function () {
+        try { if (body.value.trim()) localStorage.setItem(draftKey, body.value); else localStorage.removeItem(draftKey); } catch (e) {}
+      }, 300);
+    }
+    try { var saved = localStorage.getItem(draftKey); if (saved && !body.value) { body.value = saved; autoGrow(); } } catch (e) {}
+    body.addEventListener("input", function () { autoGrow(); saveDraft(); });
     body.addEventListener("keydown", function (e) {
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
     });
+    body.addEventListener("paste", function (e) {
+      var files = e.clipboardData && e.clipboardData.files;
+      if (files && files.length) { e.preventDefault(); Array.prototype.forEach.call(files, upload); }
+    });
+
+    function escapeHtml(text) {
+      var div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // The message appears at once; it's swapped for the real one when the server answers.
+    function placeholder(text, names) {
+      var el = document.createElement("div");
+      el.className = "chat-msg is-mine is-sending" + (chat.dataset.staff ? " is-studio" : "");
+      el.dataset.ts = new Date().toISOString();
+      el.dataset.sender = "me";
+      var files = names.length ? '<div class="chat-msg__files">' + names.map(function (n) {
+        return '<div class="file-row file-row--sending"><span class="file-row__ext">' + escapeHtml((n.split(".").pop() || "FILE").slice(0, 5).toUpperCase()) +
+          '</span><span class="file-row__main"><span class="file-row__name">' + escapeHtml(n) + '</span></span></div>';
+      }).join("") + "</div>" : "";
+      el.innerHTML = '<div class="chat-msg__main"><div class="chat-msg__bubble">' +
+        (text ? '<div class="chat-msg__text">' + escapeHtml(text).replace(/\n/g, "<br>") + "</div>" : "") + files +
+        '</div><time class="chat-msg__time">Sending...</time></div>';
+      return el;
+    }
+
+    function send(data, temp) {
+      busy = true; refreshSend();
+      data.set("after", lastId);
+      postForm(url, data)
+        .then(function (d) { temp.remove(); apply(d, true); })
+        .catch(function (err) {
+          temp.classList.add("is-failed");
+          var t = temp.querySelector(".chat-msg__time");
+          t.innerHTML = "";
+          t.appendChild(document.createTextNode((err.message || "Not sent.") + " "));
+          var retry = document.createElement("button");
+          retry.type = "button"; retry.className = "chat-retry"; retry.textContent = "Try again";
+          retry.addEventListener("click", function () {
+            temp.classList.remove("is-failed"); t.textContent = "Sending..."; send(data, temp);
+          });
+          t.appendChild(retry);
+        })
+        .then(function () { busy = false; refreshSend(); schedule(); });
+    }
 
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      if (busy || uploading) return;
-      var ids = Array.prototype.map.call(pendingList.querySelectorAll("li.is-ready"), function (li) { return li.dataset.id; });
-      if (!body.value.trim() && !ids.length) { showError("Write a message or add a file."); return; }
+      if (busy) return;
+      if (uploading) { showError("Wait a moment, files are still uploading."); return; }
+      var ready = pendingList.querySelectorAll("li.is-ready");
+      var ids = Array.prototype.map.call(ready, function (li) { return li.dataset.id; });
+      var names = Array.prototype.map.call(ready, function (li) { return li.querySelector(".upload__name").textContent; });
+      var text = body.value.trim();
+      if (!text && !ids.length) { showError("Write a message or add a file."); return; }
       var data = new FormData();
       data.append("body", body.value);
-      data.append("after", lastId);
       if (lockBox && lockBox.checked) data.append("lock", "1");
       ids.forEach(function (id) { data.append("files", id); });
-      busy = true; refreshSend(); showError("");
-      postForm(url, data)
-        .then(function (d) {
-          body.value = ""; autoGrow();
-          var sent = pendingList.querySelectorAll("li.is-ready").length;
-          pendingList.querySelectorAll("li.is-ready").forEach(function (li) { li.remove(); });
-          if (lockBox) lockBox.checked = false;
-          if (freeTest && sent) {
-            chat.dataset.clientFiles = (parseInt(chat.dataset.clientFiles, 10) || 0) + sent;
-            var note = chat.querySelector("[data-free-notice]");
-            if (note) { note.classList.add("is-done"); note.innerHTML = "<b>We've got your photo.</b> You'll get it back here, retouched, usually within 24 hours."; }
-          }
-          apply(d, true);
-        })
-        .catch(function (err) { showError(err.message); })
-        .then(function () { busy = false; refreshSend(); body.focus(); });
+      showError("");
+      var temp = placeholder(text, names);
+      var empty = log.querySelector("[data-empty]");
+      if (empty) empty.remove();
+      log.appendChild(temp);
+      scrollDown();
+      body.value = ""; autoGrow();
+      try { localStorage.removeItem(draftKey); } catch (err) {}
+      ready.forEach(function (li) { li.remove(); });
+      if (lockBox) lockBox.checked = false;
+      if (freeTest && ids.length) {
+        chat.dataset.clientFiles = (parseInt(chat.dataset.clientFiles, 10) || 0) + ids.length;
+        var note = chat.querySelector("[data-free-notice]");
+        if (note) { note.classList.add("is-done"); note.innerHTML = "<b>We've got your photo.</b> You'll get it back here, retouched, usually within 24 hours."; }
+      }
+      lastActivity = Date.now();
+      send(data, temp);
+      body.focus();
     });
 
-    // Approve a quote (client).
+    function chatAction(actionUrl, data) {
+      data = data || new FormData();
+      data.append("after", lastId);
+      data.append("stamp", stamp);
+      return postForm(actionUrl, data).then(function (d) { lastActivity = Date.now(); apply(d, true); return d; });
+    }
+
+    /* Clicks inside the chat: approving quotes, reporting and confirming payments, copying bank details. */
     log.addEventListener("click", function (e) {
-      var btn = e.target.closest("[data-approve-url]");
-      if (!btn) return;
-      btn.disabled = true; btn.textContent = "Approving...";
-      var data = new FormData(); data.append("after", lastId);
-      postForm(btn.dataset.approveUrl, data)
-        .then(function (d) {
-          var card = btn.closest("[data-quote]");
-          card.classList.remove("is-sent"); card.classList.add("is-approved");
-          var fine = card.querySelector(".quote-card__fine"); if (fine) fine.remove();
-          var ok = document.createElement("p");
-          ok.className = "quote-card__status is-ok";
-          ok.textContent = "Approved just now";
-          btn.replaceWith(ok);
-          apply(d, true);
-        })
-        .catch(function (err) { btn.disabled = false; btn.textContent = "Approve quote"; showError(err.message); });
+      var approve = e.target.closest("[data-approve-url]");
+      if (approve) {
+        approve.disabled = true; approve.textContent = "Approving...";
+        chatAction(approve.dataset.approveUrl).catch(function (err) {
+          approve.disabled = false; approve.textContent = "Approve quote"; showError(err.message);
+        });
+        return;
+      }
+      var open = e.target.closest("[data-report-open]");
+      if (open) {
+        var card = open.closest("[data-card]");
+        card.querySelector("form").hidden = false;
+        open.hidden = true;
+        var first = card.querySelector("input:checked") || card.querySelector("input[type=radio]");
+        if (first) first.focus();
+        return;
+      }
+      var close = e.target.closest("[data-report-close]");
+      if (close) {
+        var c = close.closest("[data-card]");
+        c.querySelector("form").hidden = true;
+        c.querySelector("[data-report-open]").hidden = false;
+        return;
+      }
+      var action = e.target.closest("[data-pay-action]");
+      if (action) {
+        if (action.dataset.ask && !window.confirm(action.dataset.ask)) return;
+        var holder = action.closest("[data-card]");
+        holder.classList.add("is-busy");
+        action.disabled = true;
+        chatAction(action.dataset.payAction)
+          .catch(function (err) { showError(err.message); action.disabled = false; })
+          .then(function () { holder.classList.remove("is-busy"); });
+        return;
+      }
+      var copy = e.target.closest("[data-copy]");
+      if (copy) {
+        var src = copy.closest("[data-card]").querySelector("[data-copy-src]");
+        var done = function () { copy.textContent = "Copied"; setTimeout(function () { copy.textContent = "Copy bank details"; }, 1800); };
+        if (navigator.clipboard) navigator.clipboard.writeText(src.textContent).then(done, function () {});
+        return;
+      }
     });
 
-    /* Uploads: straight to storage, byte for byte */
+    log.addEventListener("submit", function (e) {
+      var reportForm = e.target.closest("form[data-report-url]");
+      if (!reportForm) return;
+      e.preventDefault();
+      var card = reportForm.closest("[data-card]");
+      var btn = reportForm.querySelector("button[type=submit]");
+      btn.disabled = true;
+      chatAction(reportForm.dataset.reportUrl, new FormData(reportForm))
+        .then(function () { reportForm.hidden = true; card._src = null; })
+        .catch(function (err) { showError(err.message); })
+        .then(function () { btn.disabled = false; });
+    });
+
+    /* Side panel links to a card in the chat */
+    document.addEventListener("click", function (e) {
+      var link = e.target.closest("[data-goto-card]");
+      if (!link) return;
+      var card = log.querySelector('[data-card="' + link.dataset.gotoCard + '"]');
+      if (!card) return;
+      e.preventDefault();
+      document.body.classList.remove("details-open");
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      card.classList.remove("is-flash"); void card.offsetWidth; card.classList.add("is-flash");
+    });
+
+    /* Uploads: straight to storage, byte for byte, three at a time. Photos the browser can
+       read get a small preview for the chat; the original file is never changed. */
+    var queue = [], active = 0, MAX_PARALLEL = 3;
+
+    function makePreview(file) {
+      return new Promise(function (resolve) {
+        if (!/^image\/(jpeg|png|webp|gif|avif|bmp)$/i.test(file.type) || file.size < 400 * 1024 || file.size > 80 * 1024 * 1024) return resolve(null);
+        var finished = false, src = URL.createObjectURL(file), img = new Image();
+        var finish = function (blob) { if (finished) return; finished = true; URL.revokeObjectURL(src); resolve(blob); };
+        setTimeout(function () { finish(null); }, 12000);
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth, h = img.naturalHeight, scale = Math.min(1, 720 / Math.max(w, h));
+            var c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(h * scale));
+            var ctx = c.getContext("2d");
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            c.toBlob(function (blob) {
+              if (blob && blob.type === "image/webp") return finish(blob);
+              ctx.globalCompositeOperation = "destination-over";
+              ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+              c.toBlob(function (jpeg) { finish(jpeg); }, "image/jpeg", 0.82);
+            }, "image/webp", 0.8);
+          } catch (err) { finish(null); }
+        };
+        img.onerror = function () { finish(null); };
+        img.src = src;
+      });
+    }
+
+    function sendBlob(target, blob, field) {
+      return new Promise(function (resolve) {
+        var xhr = new XMLHttpRequest();
+        xhr.open(target.method, target.url);
+        var payload = blob;
+        if (target.method === "PUT") {
+          xhr.setRequestHeader("Content-Type", blob.type);
+        } else {
+          xhr.setRequestHeader("X-CSRFToken", csrf());
+          payload = new FormData();
+          payload.append(field, blob, field + (blob.type === "image/webp" ? ".webp" : ".jpg"));
+        }
+        xhr.onload = xhr.onerror = function () { resolve(); };
+        xhr.send(payload);
+      });
+    }
+
     function chipFor(file) {
       var li = document.createElement("li");
-      li.className = "upload";
-      li.innerHTML = '<span class="upload__name"></span><span class="upload__size"></span>' +
+      li.className = "upload is-queued";
+      li.innerHTML = '<span class="upload__thumb" aria-hidden="true"></span><span class="upload__name"></span><span class="upload__size"></span>' +
         '<span class="upload__bar"><i></i></span><button type="button" class="upload__x" aria-label="Remove">&times;</button>';
       li.querySelector(".upload__name").textContent = file.name;
       li.querySelector(".upload__size").textContent = sizeText(file.size);
@@ -266,30 +508,62 @@
       }
       showError("");
       var li = chipFor(file);
-      var bar = li.querySelector(".upload__bar i");
-      var xhr = null;
+      var job = { file: file, li: li, xhr: null, cancelled: false };
       li.querySelector(".upload__x").addEventListener("click", function () {
-        if (xhr) xhr.abort();
+        job.cancelled = true;
+        if (job.xhr) job.xhr.abort();
         if (li.dataset.id) postForm("/portal/files/" + li.dataset.id + "/discard/", new FormData()).catch(function () {});
-        if (!li.classList.contains("is-ready") && !li.classList.contains("is-failed")) { uploading--; refreshSend(); }
+        if (li.classList.contains("is-active")) { uploading--; active--; pump(); }
+        else if (li.classList.contains("is-queued")) { uploading--; queue = queue.filter(function (j) { return j !== job; }); }
+        refreshSend();
         li.remove();
       });
       if (file.size > maxBytes) {
-        li.classList.add("is-failed");
+        li.classList.remove("is-queued"); li.classList.add("is-failed");
         li.querySelector(".upload__size").textContent = "Too large (max " + chat.dataset.maxMb + " MB)";
         return;
       }
+      li.querySelector(".upload__size").textContent = sizeText(file.size) + ", waiting";
       uploading++; refreshSend();
-      fetch(startUrl, {
-        method: "POST", credentials: "same-origin",
-        headers: { "X-CSRFToken": csrf(), "Content-Type": "application/json" },
-        body: JSON.stringify({ name: file.name, size: file.size, type: file.type })
-      })
+      queue.push(job);
+      pump();
+    }
+
+    function pump() {
+      while (active < MAX_PARALLEL && queue.length) run(queue.shift());
+    }
+
+    function run(job) {
+      var file = job.file, li = job.li, bar = li.querySelector(".upload__bar i");
+      var sizeEl = li.querySelector(".upload__size");
+      active++;
+      li.classList.remove("is-queued"); li.classList.add("is-active");
+      sizeEl.textContent = sizeText(file.size);
+      var preview = null;
+      makePreview(file)
+        .then(function (blob) {
+          preview = blob;
+          if (blob) {
+            var t = li.querySelector(".upload__thumb");
+            t.style.backgroundImage = "url(" + URL.createObjectURL(blob) + ")";
+            li.classList.add("has-thumb");
+          }
+          if (job.cancelled) throw new Error("abort");
+          return fetch(startUrl, {
+            method: "POST", credentials: "same-origin",
+            headers: { "X-CSRFToken": csrf(), "Content-Type": "application/json" },
+            body: JSON.stringify({ name: file.name, size: file.size, type: file.type, thumb: blob ? (blob.type === "image/webp" ? "webp" : "jpg") : "" })
+          });
+        })
         .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error); return d; }); })
         .then(function (d) {
           li.dataset.id = d.id;
+          if (job.cancelled) throw new Error("abort");
+          return (d.thumb_upload && preview ? sendBlob(d.thumb_upload, preview, "thumb") : Promise.resolve()).then(function () { return d; });
+        })
+        .then(function (d) {
           return new Promise(function (resolve, reject) {
-            xhr = new XMLHttpRequest();
+            var xhr = job.xhr = new XMLHttpRequest();
             xhr.open(d.upload.method, d.upload.url);
             var payload = file;
             if (d.upload.method === "PUT") {
@@ -300,7 +574,10 @@
               payload.append("file", file);
             }
             xhr.upload.addEventListener("progress", function (e) {
-              if (e.lengthComputable) bar.style.width = Math.round((e.loaded / e.total) * 100) + "%";
+              if (!e.lengthComputable) return;
+              var pct = Math.round((e.loaded / e.total) * 100);
+              bar.style.width = pct + "%";
+              sizeEl.textContent = pct + "% of " + sizeText(file.size);
             });
             xhr.onload = function () {
               if (xhr.status < 300) return resolve(d);
@@ -315,17 +592,18 @@
         })
         .then(function (d) { return postForm(d.done_url, new FormData()); })
         .then(function () {
-          li.classList.add("is-ready");
+          li.classList.remove("is-active"); li.classList.add("is-ready");
           bar.style.width = "100%";
-          uploading--; refreshSend();
+          sizeEl.textContent = sizeText(file.size) + ", ready";
+          active--; uploading--; refreshSend(); pump();
           // The free-test photo is sent as soon as it's uploaded, so it can't be forgotten.
           if (freeTest && !uploading) form.requestSubmit();
         })
         .catch(function (err) {
           if (err.message === "abort") return;
-          li.classList.add("is-failed");
-          li.querySelector(".upload__size").textContent = err.message || "Upload failed.";
-          uploading--; refreshSend();
+          li.classList.remove("is-active"); li.classList.add("is-failed");
+          sizeEl.textContent = err.message || "Upload failed.";
+          active--; uploading--; refreshSend(); pump();
         });
     }
 
@@ -350,29 +628,109 @@
       if (uploading > 0) { e.preventDefault(); e.returnValue = ""; }
     });
 
+    /* Photo viewer: the preview shows at once, the original replaces it when it has loaded. */
+    var box = document.querySelector("[data-lightbox-dialog]");
+    if (box && box.showModal) {
+      var boxImg = box.querySelector("[data-lb-img]");
+      var current = null;
+      var show = function (link) {
+        current = link;
+        box.querySelector("[data-lb-name]").textContent = link.dataset.name;
+        box.querySelector("[data-lb-size]").textContent = link.dataset.size;
+        box.querySelector("[data-lb-download]").href = link.dataset.download;
+        box.querySelector("[data-lb-note]").hidden = !!link.dataset.full;
+        boxImg.alt = link.dataset.name;
+        boxImg.src = link.dataset.preview;
+        if (link.dataset.full && link.dataset.full !== link.dataset.preview) {
+          var full = new Image();
+          full.onload = function () { if (current === link) boxImg.src = link.dataset.full; };
+          full.src = link.dataset.full;
+        }
+        var all = Array.prototype.slice.call(log.querySelectorAll("[data-lightbox]"));
+        var i = all.indexOf(link);
+        box.querySelector("[data-lb-prev]").hidden = i <= 0;
+        box.querySelector("[data-lb-next]").hidden = i < 0 || i >= all.length - 1;
+      };
+      var step = function (n) {
+        var all = Array.prototype.slice.call(log.querySelectorAll("[data-lightbox]"));
+        var next = all[all.indexOf(current) + n];
+        if (next) show(next);
+      };
+      log.addEventListener("click", function (e) {
+        var link = e.target.closest("[data-lightbox]");
+        if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        show(link);
+        box.showModal();
+      });
+      box.querySelector("[data-lb-close]").addEventListener("click", function () { box.close(); });
+      box.querySelector("[data-lb-prev]").addEventListener("click", function () { step(-1); });
+      box.querySelector("[data-lb-next]").addEventListener("click", function () { step(1); });
+      box.addEventListener("click", function (e) { if (e.target === box || e.target.classList.contains("lightbox__stage")) box.close(); });
+      box.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowLeft") step(-1);
+        if (e.key === "ArrowRight") step(1);
+      });
+      box.addEventListener("close", function () { boxImg.removeAttribute("src"); current = null; });
+    }
+
     /* Quote form (HQ) */
     var qForm = chat.querySelector("[data-quote-form]");
-    var qOpen = chat.querySelector("[data-open-quote]");
-    if (qForm && qOpen) {
+    var pForm = chat.querySelector("[data-pay-form]");
+    function closeForms() { if (qForm) qForm.hidden = true; if (pForm) pForm.hidden = true; }
+    var money = function (cents) { return "$" + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    if (qForm) {
       var qTotal = qForm.querySelector("[data-q-total]");
+      var qSplit = qForm.querySelector("[data-q-split]");
       var total = function () {
         var n = parseInt(qForm.querySelector("[data-q-photos]").value, 10) || 0;
         var p = parseFloat(qForm.querySelector("[data-q-price]").value) || 0;
         var x = parseFloat(qForm.querySelector("[data-q-extras]").value) || 0;
         var cents = n * Math.round(p * 100) + Math.round(x * 100);
-        qTotal.textContent = "$" + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        var pct = parseInt(qForm.querySelector("[data-q-advance]").value, 10) || 0;
+        qTotal.textContent = money(cents);
+        qSplit.textContent = pct && pct < 100 && cents ? money(Math.floor((cents * pct + 50) / 100)) + " advance, the rest on delivery" : (pct >= 100 && cents ? "all before work starts" : "");
       };
       qForm.addEventListener("input", total);
-      qOpen.addEventListener("click", function () { qForm.hidden = false; qForm.querySelector("[data-q-photos]").focus(); });
+      qForm.addEventListener("change", total);
+      chat.querySelector("[data-open-quote]").addEventListener("click", function () {
+        closeForms(); qForm.hidden = false; qForm.querySelector("[data-q-photos]").focus();
+      });
       qForm.querySelector("[data-close-quote]").addEventListener("click", function () { qForm.hidden = true; });
       qForm.addEventListener("submit", function (e) {
         e.preventDefault();
-        var data = new FormData(qForm);
-        data.append("after", lastId);
         var btn = qForm.querySelector("button[type=submit]");
         btn.disabled = true; showError("");
-        postForm(qForm.action, data)
-          .then(function (d) { qForm.reset(); total(); qForm.hidden = true; apply(d, true); })
+        chatAction(qForm.action, new FormData(qForm))
+          .then(function () { qForm.reset(); total(); qForm.hidden = true; })
+          .catch(function (err) { showError(err.message); })
+          .then(function () { btn.disabled = false; });
+      });
+    }
+
+    /* Payment request form (HQ). Opened from the composer or the side panel. */
+    if (pForm) {
+      var openPay = function (due) {
+        closeForms();
+        pForm.hidden = false;
+        var amount = pForm.querySelector("[data-p-amount]");
+        if (due && !amount.value) amount.value = (parseInt(due, 10) / 100).toFixed(2);
+        document.body.classList.remove("details-open");
+        amount.focus();
+      };
+      document.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-open-pay]");
+        if (!btn) return;
+        var sideBtn = document.querySelector("[data-side] [data-open-pay][data-due]");
+        openPay(btn.dataset.due || (sideBtn && sideBtn.dataset.due));
+      });
+      pForm.querySelector("[data-close-pay]").addEventListener("click", function () { pForm.hidden = true; });
+      pForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var btn = pForm.querySelector("button[type=submit]");
+        btn.disabled = true; showError("");
+        chatAction(pForm.action, new FormData(pForm))
+          .then(function () { pForm.reset(); pForm.hidden = true; })
           .catch(function (err) { showError(err.message); })
           .then(function () { btn.disabled = false; });
       });
@@ -385,6 +743,33 @@
       var tick = function () { clock.textContent = dhaka.format(new Date()).toLowerCase(); };
       tick(); setInterval(tick, 30000);
     }
+  }
+
+  /* HQ conversation list: refreshed every 20 seconds while the tab is open. */
+  var convos = document.querySelector("[data-convos]");
+  if (convos) {
+    var list = convos.querySelector("[data-convos-list]");
+    var badge = document.querySelector("[data-unread-badge]");
+    var convoTimer = null;
+    var refreshConvos = function () {
+      clearTimeout(convoTimer);
+      if (document.visibilityState !== "visible") return;
+      fetch(convos.dataset.url, { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d) return;
+          var top = list.scrollTop;
+          list.innerHTML = d.html;
+          list.scrollTop = top;
+          if (badge) { badge.textContent = d.unread; badge.hidden = !d.unread; }
+        })
+        .catch(function () {})
+        .then(function () { convoTimer = setTimeout(refreshConvos, 20000); });
+    };
+    convoTimer = setTimeout(refreshConvos, 20000);
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") refreshConvos(); else clearTimeout(convoTimer);
+    });
   }
 
   /* Details panel toggle (HQ, narrower screens) */

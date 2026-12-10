@@ -20,8 +20,8 @@ from hq.models import Contact
 from studio import r2
 
 from . import google
-from .forms import LoginForm, ProjectForm, SignupForm
-from .models import Attachment, ClientProfile, Message, Project, Quote
+from .forms import LoginForm, PaymentReportForm, PaymentRequestForm, ProjectForm, SignupForm, to_cents
+from .models import Attachment, ClientProfile, Message, Payment, PaymentSettings, Project, Quote
 
 log = logging.getLogger(__name__)
 User = get_user_model()
@@ -139,31 +139,80 @@ def project(request, pk):
     return render(request, "portal/project.html", thread_context(request, project))
 
 
+PAGE = 50  # messages loaded at a time; older ones load when the reader scrolls up
+
+
+def pay_settings(request):
+    """Payment settings, read once per request."""
+    found = getattr(request, "_pay_settings", None)
+    if found is None:
+        found = request._pay_settings = PaymentSettings.load()
+    return found
+
+
+def load_messages(project, after=0, before=0):
+    """Messages with everything the templates need, in as few queries as possible."""
+    qs = project.messages.select_related("sender", "quote", "payment").prefetch_related("attachments")
+    if after:
+        rows, more = list(qs.filter(pk__gt=after).order_by("id")), False
+    else:
+        if before:
+            qs = qs.filter(pk__lt=before)
+        rows = list(qs.order_by("-id")[:PAGE + 1])
+        more = len(rows) > PAGE
+        rows = rows[:PAGE][::-1]
+    for m in rows:  # every file already knows its project, so checking locks costs no queries
+        m.project = project
+        for a in m.attachments.all():
+            a.project = project
+    return rows, more
+
+
 def thread_context(request, project):
-    msgs = list(project.messages.select_related("sender", "quote").prefetch_related("attachments"))
+    msgs, more = load_messages(project)
     return {
         "project": project,
         "thread": msgs,
+        "more": more,
         "last_id": msgs[-1].pk if msgs else 0,
+        "stamp": _stamp(project),
+        "pay": pay_settings(request),
         "max_mb": settings.PORTAL_MAX_FILE_MB if r2.configured() else settings.PORTAL_DIRECT_MAX_MB,
         "direct_upload": r2.configured(),
         # The one-photo limit applies until the client approves a quote.
         "free_test_for_client": project.is_free_test and not request.user.is_staff
         and not project.quotes.filter(status=Quote.Status.APPROVED).exists(),
-        "client_file_count": project.client_files().count(),
-        "upload_locked": project.free_test_full() and not request.user.is_staff,
+        "client_file_count": project.client_files().count() if project.is_free_test else 0,
+        "upload_locked": project.is_free_test and not request.user.is_staff and project.free_test_full(),
         "seen_at": _other_read_at(request, project),
-        **side_context(project),
+        **side_context(request, project),
     }
 
 
-def side_context(project):
+def side_context(request, project):
     files = list(project.files.filter(is_uploaded=True).order_by("-created"))
+    for f in files:
+        f.project = project
+    approved = project.approved_quote()
+    payments = list(project.payments.all())
+    received = sum(p.amount_cents for p in payments if p.status == Payment.Status.CONFIRMED)
+    money = None
+    if approved:
+        due = max(approved.total_cents - received, 0)
+        asked = sum(p.amount_cents for p in payments if p.is_open)
+        # What a new request should ask for: the rest, minus requests that are still open.
+        money = {"total": approved.total, "received": Quote.money(received), "due": Quote.money(due),
+                 "to_ask_cents": max(due - asked, 0)}
     return {
         "studio_files": [f for f in files if f.from_staff],
         "client_files": [f for f in files if not f.from_staff],
-        "quote": project.approved_quote() or project.open_quote(),
-        "steps": project.progress(),
+        "quote": approved or project.open_quote(),
+        "payments": payments,
+        "open_payments": [p for p in payments if p.is_open],
+        "to_pay": [p for p in payments if p.status == Payment.Status.REQUESTED],
+        "money": money,
+        "pay": pay_settings(request),
+        "steps": project.progress(approved or False),
     }
 
 
@@ -172,13 +221,32 @@ def _other_read_at(request, project):
     return when.isoformat() if when else ""
 
 
+def _stamp(project):
+    return project.last_message_at.isoformat() if project.last_message_at else ""
+
+
 def panels(request, project):
     """Side panel and progress bar, re-rendered when something changes in the chat."""
-    ctx = {"project": project, **side_context(project)}
+    ctx = {"project": project, **side_context(request, project)}
     return {
         "side_html": render_to_string("portal/_side.html", ctx, request=request),
         "tracker_html": render_to_string("portal/_tracker.html", ctx, request=request),
     }
+
+
+def card_context(request, project):
+    return {"project": project, "user": request.user, "pay": pay_settings(request), "STUDIO": settings.STUDIO}
+
+
+def render_cards(request, project):
+    """Fresh HTML for every quote and payment card, so cards already in the chat show their current state."""
+    ctx = card_context(request, project)
+    cards = {}
+    for q in project.quotes.all():
+        cards[f"q{q.pk}"] = render_to_string("portal/_quote_card.html", {**ctx, "q": q})
+    for pay in project.payments.all():
+        cards[f"p{pay.pk}"] = render_to_string("portal/_payment_card.html", {**ctx, "p": pay})
+    return cards
 
 
 def record_message(project, msg):
@@ -188,6 +256,8 @@ def record_message(project, msg):
     if msg.from_staff and project.status == Project.Status.NEW:
         fields["status"] = Project.Status.IN_PROGRESS
     Project.objects.filter(pk=project.pk).update(**fields)
+    for name, value in fields.items():  # keep the object in memory in step with the database
+        setattr(project, name, value)
 
 
 def notify(request, msg):
@@ -214,6 +284,11 @@ def notify(request, msg):
         q = msg.quote
         subject = f"Your quote for {project.title}: {q.total}"
         intro = f"{settings.STUDIO['name']} sent you a quote for {project.title}: {q.photos} photos at {q.price} each, {q.total} in total. Open the project to approve it."
+    elif msg.kind == Message.Kind.PAYMENT and msg.payment:
+        pay = msg.payment
+        subject = f"Payment request for {project.title}: {pay.amount}"
+        intro = (f"{settings.STUDIO['name']} asked for {pay.label.lower()} of {pay.amount} for {project.title}"
+                 f"{' (' + pay.note + ')' if pay.note else ''}. Open the project to see how to pay.")
     elif msg.kind == Message.Kind.EVENT:
         subject = f"{project.title}: {msg.body}"
         intro = msg.body
@@ -235,24 +310,29 @@ def _viewable_project(request, pk):
 
 
 def render_messages(request, project, msgs):
-    return render_to_string("portal/_messages.html", {"thread": msgs, "project": project}, request=request)
+    return render_to_string("portal/_messages.html", {"thread": msgs, "project": project, "pay": pay_settings(request)}, request=request)
 
 
-def chat_reply(request, project, after):
-    """JSON for the chat page: new messages after `after`, plus fresh panels when something changed."""
-    msgs = list(project.messages.filter(pk__gt=after).select_related("sender", "quote").prefetch_related("attachments"))
+def chat_reply(request, project, after, stamp=""):
+    """JSON for the chat page: messages after `after`, plus fresh panels and cards when something changed.
+
+    The page sends back the `stamp` it was given. When it still matches, nothing new was posted,
+    so the answer is built from the project row alone, without looking at messages.
+    """
+    current = _stamp(project)
+    data = {"stamp": current, "seen_at": _other_read_at(request, project), "last_id": after}
+    if project.is_free_test and not request.user.is_staff:
+        data["upload_locked"] = project.free_test_full()
+    if after and stamp and stamp == current:
+        return JsonResponse(data)
+    msgs, _ = load_messages(project, after=after)
     if msgs:
         project.mark_read(request.user)
-        project.refresh_from_db()
-    data = {
-        "html": render_messages(request, project, msgs) if msgs else "",
-        "last_id": msgs[-1].pk if msgs else after,
-        "seen_at": _other_read_at(request, project),
-        "upload_locked": project.free_test_full() and not request.user.is_staff,
-    }
-    if msgs:
+        data["html"] = render_messages(request, project, msgs)
+        data["last_id"] = msgs[-1].pk
+        data["from_other"] = sum(1 for m in msgs if m.from_staff != request.user.is_staff and m.kind != Message.Kind.EVENT)
+        data["cards"] = render_cards(request, project)
         data.update(panels(request, project))
-        data["quotes"] = {str(q.pk): q.status for q in project.quotes.all()}
     return JsonResponse(data)
 
 
@@ -261,6 +341,22 @@ def _after(request):
         return int(request.GET.get("after") or request.POST.get("after") or 0)
     except ValueError:
         return 0
+
+
+def _reply(request, project):
+    """After an action: back to the page it came from (HQ lists), or the chat's JSON."""
+    nxt = request.POST.get("next")
+    if nxt and url_has_allowed_host_and_scheme(nxt, {request.get_host()}, require_https=request.is_secure()):
+        return redirect(nxt)
+    return chat_reply(request, project, _after(request), request.POST.get("stamp", ""))
+
+
+def _error(request, text):
+    if request.POST.get("next"):
+        messages.error(request, text)
+        return redirect(request.POST["next"] if url_has_allowed_host_and_scheme(
+            request.POST["next"], {request.get_host()}, require_https=request.is_secure()) else "hq:payments")
+    return JsonResponse({"error": text}, status=400)
 
 
 def post_event(project, user, text):
@@ -272,7 +368,7 @@ def post_event(project, user, text):
 
 @login_required
 def thread(request, pk):
-    """GET: messages newer than ?after=. POST: send a message with any uploaded files."""
+    """GET: messages newer than ?after= (or older than ?before=). POST: send a message with any uploaded files."""
     project = _viewable_project(request, pk)
     if request.method == "POST":
         body = (request.POST.get("body") or "").strip()[:10000]
@@ -286,11 +382,18 @@ def thread(request, pk):
         record_message(project, msg)
         if lock and pending and project.status in (Project.Status.NEW, Project.Status.IN_PROGRESS):
             Project.objects.filter(pk=project.pk).update(status=Project.Status.DELIVERED)
+            project.status = Project.Status.DELIVERED
         notify(request, msg)
-    return chat_reply(request, project, _after(request))
+        return chat_reply(request, project, _after(request))
+    before = request.GET.get("before", "")
+    if before.isdigit():
+        msgs, more = load_messages(project, before=int(before))
+        return JsonResponse({"html": render_messages(request, project, msgs), "more": more,
+                             "first_id": msgs[0].pk if msgs else 0})
+    return chat_reply(request, project, _after(request), request.GET.get("stamp", ""))
 
 
-# ---------- Quotes and payment ----------
+# ---------- Quotes ----------
 
 @login_required
 @require_POST
@@ -310,7 +413,7 @@ def quote_create(request, pk):
     quote = Quote.objects.create(
         project=project, created_by=request.user, photos=d["photos"], price_cents=price,
         extras_cents=extras, extras_note=d.get("extras_note") or "", total_cents=d["photos"] * price + extras,
-        delivery_date=d.get("delivery_date"), note=d.get("note") or "",
+        delivery_date=d.get("delivery_date"), note=d.get("note") or "", advance_percent=min(d.get("advance") or 0, 100),
     )
     msg = Message.objects.create(project=project, sender=request.user, from_staff=True, kind=Message.Kind.QUOTE, quote=quote)
     record_message(project, msg)
@@ -321,7 +424,7 @@ def quote_create(request, pk):
 @login_required
 @require_POST
 def quote_approve(request, pk):
-    quote = get_object_or_404(Quote.objects.select_related("project"), pk=pk)
+    quote = get_object_or_404(Quote.objects.select_related("project", "created_by"), pk=pk)
     project = quote.project
     if request.user.pk != project.client_id:
         raise Http404
@@ -333,14 +436,129 @@ def quote_approve(request, pk):
     quote.save(update_fields=["status", "approved_at", "approved_by"])
     if project.status in (Project.Status.NEW, Project.Status.DELIVERED):
         Project.objects.filter(pk=project.pk).update(status=Project.Status.IN_PROGRESS)
+        project.status = Project.Status.IN_PROGRESS
     msg = post_event(project, request.user, f"Quote {quote.number} approved: {quote.total}")
+    notify(request, msg)
+    if quote.advance_percent and quote.advance_cents:
+        full = quote.advance_percent >= 100
+        payment = Payment.objects.create(
+            project=project, quote=quote, created_by=quote.created_by,
+            kind=Payment.Kind.FULL if full else Payment.Kind.ADVANCE, amount_cents=quote.advance_cents,
+            note=f"Full payment for quote {quote.number}" if full else f"{quote.advance_percent}% advance for quote {quote.number}",
+        )
+        send_payment_request(request, payment, quote.created_by or request.user)
+    return chat_reply(request, project, _after(request))
+
+
+# ---------- Payments ----------
+
+def send_payment_request(request, payment, staff_user):
+    msg = Message.objects.create(project=payment.project, sender=staff_user, from_staff=True,
+                                 kind=Message.Kind.PAYMENT, payment=payment)
+    record_message(payment.project, msg)
+    notify(request, msg)
+    return msg
+
+
+@login_required
+@require_POST
+def payment_create(request, pk):
+    project = _viewable_project(request, pk)
+    if not request.user.is_staff:
+        raise Http404
+    form = PaymentRequestForm(request.POST)
+    if not form.is_valid():
+        first = next(iter(form.errors.values()))[0]
+        return JsonResponse({"error": first}, status=400)
+    d = form.cleaned_data
+    payment = Payment.objects.create(
+        project=project, quote=project.approved_quote(), created_by=request.user, kind=d["kind"],
+        amount_cents=to_cents(d["amount"]), note=d.get("note") or "", pay_link=d.get("pay_link") or "",
+    )
+    send_payment_request(request, payment, request.user)
+    return chat_reply(request, project, _after(request))
+
+
+@login_required
+@require_POST
+def payment_report(request, pk):
+    """The client says they've paid."""
+    payment = get_object_or_404(Payment.objects.select_related("project", "project__client"), pk=pk)
+    project = payment.project
+    if request.user.pk != project.client_id:
+        raise Http404
+    if not payment.is_open:
+        return JsonResponse({"error": "This payment request is already closed."}, status=400)
+    form = PaymentReportForm(request.POST)
+    if not form.is_valid():
+        first = next(iter(form.errors.values()))[0]
+        return JsonResponse({"error": first}, status=400)
+    payment.status = Payment.Status.REPORTED
+    payment.method = form.cleaned_data["method"]
+    payment.reference = form.cleaned_data.get("reference") or ""
+    payment.reported_at = timezone.now()
+    payment.save(update_fields=["status", "method", "reference", "reported_at"])
+    ref = f", reference {payment.reference}" if payment.reference else ""
+    msg = post_event(project, request.user,
+                     f"{payment.number} ({payment.amount}) marked as paid by the client: {payment.method_text}{ref}")
     notify(request, msg)
     return chat_reply(request, project, _after(request))
 
 
 @login_required
 @require_POST
+def payment_confirm(request, pk):
+    """Staff confirm the money arrived. Paid in full unlocks the final files."""
+    if not request.user.is_staff:
+        raise Http404
+    payment = get_object_or_404(Payment.objects.select_related("project"), pk=pk)
+    project = payment.project
+    if not payment.is_open:
+        return _error(request, "This payment request is already closed.")
+    payment.status = Payment.Status.CONFIRMED
+    payment.confirmed_at = timezone.now()
+    payment.confirmed_by = request.user
+    payment.save(update_fields=["status", "confirmed_at", "confirmed_by"])
+    quote = project.approved_quote()
+    if quote:
+        in_full = project.received_cents() >= quote.total_cents
+    else:
+        in_full = payment.kind in (Payment.Kind.FULL, Payment.Kind.BALANCE)
+    if in_full and not project.paid_at:
+        project.paid_at = timezone.now()
+        project.save(update_fields=["paid_at"])
+        text = f"{payment.amount} received, thank you. Paid in full: final files are unlocked."
+    elif payment.kind == Payment.Kind.ADVANCE:
+        text = f"Advance of {payment.amount} received, thank you. Work is underway."
+    else:
+        text = f"{payment.label} of {payment.amount} received, thank you."
+    msg = post_event(project, request.user, text)
+    notify(request, msg)
+    if request.POST.get("next"):
+        messages.success(request, f"{payment.number} marked as received.")
+    return _reply(request, project)
+
+
+@login_required
+@require_POST
+def payment_cancel(request, pk):
+    if not request.user.is_staff:
+        raise Http404
+    payment = get_object_or_404(Payment.objects.select_related("project"), pk=pk)
+    if not payment.is_open:
+        return _error(request, "This payment request is already closed.")
+    payment.status = Payment.Status.CANCELLED
+    payment.save(update_fields=["status"])
+    post_event(payment.project, request.user, f"Payment request {payment.number} ({payment.amount}) cancelled")
+    if request.POST.get("next"):
+        messages.info(request, f"{payment.number} cancelled.")
+    return _reply(request, payment.project)
+
+
+@login_required
+@require_POST
 def mark_paid(request, pk):
+    """Unlock (or lock again) the final files by hand, e.g. for money that arrived outside a request."""
     project = _viewable_project(request, pk)
     if not request.user.is_staff:
         raise Http404
@@ -378,16 +596,49 @@ def file_start(request, pk):
     limit_mb = settings.PORTAL_MAX_FILE_MB if direct else settings.PORTAL_DIRECT_MAX_MB
     if size > limit_mb * 1024 * 1024:
         return JsonResponse({"error": f"{name} is larger than {limit_mb} MB. Share a Drive or WeTransfer link in the chat instead."}, status=400)
+    # The browser makes a small preview of photos it can read; the original is still stored untouched.
+    thumb = str(data.get("thumb") or "")
+    key = Attachment.new_key(project, name)
     att = Attachment.objects.create(
         project=project, uploaded_by=request.user, from_staff=request.user.is_staff,
-        name=name, key=Attachment.new_key(project, name), size=size,
-        content_type=str(data.get("type") or "")[:120],
+        name=name, key=key, size=size, content_type=str(data.get("type") or "")[:120],
+        thumb_key=f"{key}.thumb.{thumb}" if direct and thumb in THUMB_TYPES else "",
     )
+    reply = {"id": att.pk, "done_url": reverse("portal:file_done", args=[att.pk])}
     if direct:
-        upload = {"method": "PUT", "url": r2.presign("PUT", r2.object_key(att.key), expires=6 * 3600)}
+        reply["upload"] = {"method": "PUT", "url": r2.presign("PUT", r2.object_key(att.key), expires=6 * 3600)}
+        if att.thumb_key:
+            reply["thumb_upload"] = {"method": "PUT", "url": r2.presign("PUT", r2.object_key(att.thumb_key), expires=3600)}
     else:
-        upload = {"method": "POST", "url": reverse("portal:file_direct", args=[att.pk])}
-    return JsonResponse({"id": att.pk, "upload": upload, "done_url": reverse("portal:file_done", args=[att.pk])})
+        reply["upload"] = {"method": "POST", "url": reverse("portal:file_direct", args=[att.pk])}
+        if thumb in THUMB_TYPES:
+            reply["thumb_upload"] = {"method": "POST", "url": reverse("portal:file_thumb", args=[att.pk])}
+    return JsonResponse(reply)
+
+
+THUMB_TYPES = {"webp": "image/webp", "jpg": "image/jpeg"}
+THUMB_MAX_BYTES = 1536 * 1024
+
+
+@login_required
+@require_POST
+def file_thumb(request, pk):
+    """The small preview of a photo, when uploads go through the site."""
+    att = _own_pending(request, pk)
+    upload = request.FILES.get("thumb")
+    if not upload or upload.size > THUMB_MAX_BYTES:
+        return JsonResponse({"error": "Preview too large."}, status=400)
+    head = upload.read(12)
+    upload.seek(0)
+    if head[:3] == b"\xff\xd8\xff":
+        ext = "jpg"
+    elif head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        ext = "webp"
+    else:
+        return JsonResponse({"error": "Previews must be JPEG or WebP."}, status=400)
+    att.thumb_key = default_storage.save(f"{att.key}.thumb.{ext}", upload)
+    att.save(update_fields=["thumb_key"])
+    return JsonResponse({"ok": True})
 
 
 def _own_pending(request, pk):
@@ -409,6 +660,8 @@ def _refuse_extra(att):
     try:
         if att.is_uploaded or default_storage.exists(att.key):
             default_storage.delete(att.key)
+        if att.thumb_key:
+            default_storage.delete(att.thumb_key)
     except Exception:
         log.exception("Could not delete %s", att.key)
     att.delete()
@@ -448,8 +701,14 @@ def file_done(request, pk):
             att.size = default_storage.size(att.key) or att.size
         except Exception:
             log.exception("Could not check upload %s", att.key)
+        if att.thumb_key and r2.configured():
+            try:
+                if not default_storage.exists(att.thumb_key):
+                    att.thumb_key = ""
+            except Exception:
+                att.thumb_key = ""
         att.is_uploaded = True
-        att.save(update_fields=["size", "is_uploaded"])
+        att.save(update_fields=["size", "is_uploaded", "thumb_key"])
     return JsonResponse({"id": att.pk, "ok": True})
 
 
@@ -457,11 +716,13 @@ def file_done(request, pk):
 @require_POST
 def file_discard(request, pk):
     att = _own_pending(request, pk)
-    try:
-        if att.is_uploaded:
-            default_storage.delete(att.key)
-    except Exception:
-        log.exception("Could not delete %s", att.key)
+    for key in (att.key if att.is_uploaded else "", att.thumb_key):
+        if not key:
+            continue
+        try:
+            default_storage.delete(key)
+        except Exception:
+            log.exception("Could not delete %s", key)
     att.delete()
     return JsonResponse({"ok": True})
 
@@ -479,9 +740,33 @@ def download(request, pk):
         disposition = "inline" if inline else r2.download_disposition(att.name)
         url = r2.presign("GET", r2.object_key(att.key), expires=3600,
                          params={"response-content-disposition": disposition})
-        return redirect(url)
+        response = redirect(url)
+        if inline:  # the browser can reuse the link instead of asking again for every picture
+            response["Cache-Control"] = "private, max-age=3000"
+        return response
     if not default_storage.exists(att.key):
         raise Http404
     response = FileResponse(default_storage.open(att.key, "rb"), as_attachment=not inline, filename=att.name)
-    response["Cache-Control"] = "private, no-store"
+    # Stored files never change, so pictures shown in the chat can be kept by the browser.
+    response["Cache-Control"] = "private, max-age=86400" if inline else "private, no-store"
+    return response
+
+
+@login_required
+def thumb(request, pk):
+    """The small preview of a photo, shown in the chat instead of the full original."""
+    att = get_object_or_404(Attachment.objects.select_related("project"), pk=pk, is_uploaded=True)
+    if not att.thumb_key or not att.project.can_view(request.user) or att.locked_for(request.user):
+        raise Http404
+    if r2.configured():
+        response = redirect(r2.presign("GET", r2.object_key(att.thumb_key), expires=3600))
+        response["Cache-Control"] = "private, max-age=3000"
+        return response
+    try:
+        handle = default_storage.open(att.thumb_key, "rb")
+    except Exception:
+        raise Http404
+    kind = THUMB_TYPES["webp"] if att.thumb_key.endswith(".webp") else THUMB_TYPES["jpg"]
+    response = FileResponse(handle, content_type=kind)
+    response["Cache-Control"] = "private, max-age=604800, immutable"
     return response

@@ -1,0 +1,30 @@
+{% extends "hq/_layout.html" %}
+{% block title %}Payment settings | HQ{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{% url 'hq:payments' %}">Payments</a></p>
+<div class="app-head"><div><h1 class="app-title">Payment settings</h1><p class="app-lead">What clients see on every payment request. Changes show up right away, also on requests that are still open.</p></div></div>
+<div class="row g-4"><div class="col-xl-7">
+<form method="post" class="form-card" novalidate>
+  {% csrf_token %}
+  <div class="row g-3">
+    {% with field=form.card_link %}{% include "partials/field.html" %}{% endwith %}
+    {% with field=form.bank_details %}{% include "partials/field.html" %}{% endwith %}
+    {% with field=form.instructions %}{% include "partials/field.html" %}{% endwith %}
+    {% with field=form.default_advance col="col-md-7" %}{% include "partials/field.html" %}{% endwith %}
+  </div>
+  <div class="form-foot"><p>Saved details are shown only to signed-in clients, on their own projects.</p><button type="submit" class="btn-main">Save</button></div>
+</form>
+</div>
+<div class="col-xl-5">
+  <div class="side-card">
+    <h2 class="side-card__title">How a payment works</h2>
+    <ol class="steps-list">
+      <li>Send a quote with an advance. When the client approves, they're asked for the advance right away.</li>
+      <li>They pay by card or PayPal through your link, or by bank transfer, then press "I've paid".</li>
+      <li>You get an email. Check Payoneer or the bank, then press "Mark as received".</li>
+      <li>Ask for the balance from the chat when the work is done. Final files unlock when it's paid in full.</li>
+    </ol>
+    <p class="side-card__note">For a request with a different link (say, a Payoneer request for that exact amount), paste the link when you ask for the payment.</p>
+  </div>
+</div></div>
+{% endblock %}

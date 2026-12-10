@@ -124,6 +124,7 @@ Static files are served by WhiteNoise. Uploaded files are served by Django at `/
 
 - **Clients** sign up at `/account/signup/` (email and password, or Google) and get a portal at `/portal/`: one chat per project, with files in both directions.
 - **HQ** at `/hq/` is for staff accounts: project chats, free tests, website messages, clients, contacts and campaigns. Site content is still edited in `/admin/`.
+- **Chat speed.** Pages load the newest 50 messages and fetch older ones on scroll. The chat polls every 3 seconds while a conversation is active, slower when it's quiet, and not at all in a hidden tab; when nothing changed the server answers from the project row alone. Photos the browser can read get a small preview (made in the browser, about 720 px) so the chat never loads full-size originals; the original file is stored untouched next to it.
 - **Files are never changed.** With R2 API keys set, browsers upload straight to R2 (any size) and downloads are the original object. Without them, files go through the Worker and are limited to `PORTAL_DIRECT_MAX_MB` (8 MB on Cloudflare).
 - **Campaigns** go to contacts who opted in or were imported. Every email has an unsubscribe link and one-click unsubscribe headers.
 
@@ -144,7 +145,14 @@ The R2 bucket also needs a CORS rule so browsers can upload to it:
 
 ## Payments
 
-Not built yet. Note that Paddle's rules say it isn't a fit for businesses whose main offer is human services such as design, so check with Paddle before building on it. Invoicing through Payoneer or bank transfer works today.
+Payments are asked for and tracked in the project chat; the money itself goes through Payoneer (card and PayPal) or a bank transfer. Paddle and similar checkouts don't accept human services such as photo editing.
+
+1. **Set up once** in HQ > Payments > Payment settings: a Payoneer payment link, the bank transfer details (shown only to signed-in clients on their own projects), a note, and the default advance for new quotes.
+2. **Quote with an advance** (none, 25%, 50% or 100%). When the client approves, a payment request for the advance appears in the chat and they get an email.
+3. **The client pays** with the link or by bank transfer, then presses "I've paid" with a reference. Staff get an email, and the request shows in HQ > Payments under "To confirm".
+4. **Staff mark it as received** after checking Payoneer or the bank. Ask for the balance with "Request payment" (it fills in what's left). When the full quote total is received, the final files unlock by themselves. "Mark paid in full" in the side panel still unlocks them by hand.
+
+A request can carry its own link (for example a Payoneer request for that exact amount) instead of the saved one.
 
 ## Tests
 

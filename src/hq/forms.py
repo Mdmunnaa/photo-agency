@@ -5,7 +5,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
-from portal.models import Project
+from portal.models import PaymentSettings, Project
 
 from .models import Campaign, Contact
 
@@ -71,3 +71,20 @@ class StatusForm(forms.ModelForm):
     class Meta:
         model = Project
         fields = ["status"]
+
+
+class PaymentSettingsForm(forms.ModelForm):
+    class Meta:
+        model = PaymentSettings
+        fields = ["card_link", "bank_details", "instructions", "default_advance"]
+        widgets = {
+            "card_link": forms.URLInput(attrs={"placeholder": "https://..."}),
+            "bank_details": forms.Textarea(attrs={"rows": 7, "placeholder": "Account name: Edumi\nAccount number: ...\nBank: ...\nBranch address: ...\nSWIFT code: ..."}),
+            "instructions": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def clean_card_link(self):
+        link = self.cleaned_data.get("card_link") or ""
+        if link and not link.startswith("https://"):
+            raise forms.ValidationError("The link should start with https://")
+        return link
