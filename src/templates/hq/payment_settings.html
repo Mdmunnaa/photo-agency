@@ -11,6 +11,7 @@
     {% with field=form.bank_details %}{% include "partials/field.html" %}{% endwith %}
     {% with field=form.instructions %}{% include "partials/field.html" %}{% endwith %}
     {% with field=form.default_advance col="col-md-7" %}{% include "partials/field.html" %}{% endwith %}
+    {% with field=form.invoice_details %}{% include "partials/field.html" %}{% endwith %}
   </div>
   <div class="form-foot"><p>Saved details are shown only to signed-in clients, on their own projects.</p><button type="submit" class="btn-main">Save</button></div>
 </form>

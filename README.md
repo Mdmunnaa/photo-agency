@@ -159,6 +159,8 @@ Payments are asked for and tracked in the project chat; the money itself goes th
 
 A request can carry its own link (for example a Payoneer request for that exact amount) instead of the saved one.
 
+Every request has a PDF: an **invoice** (with how to pay, and a clickable card/PayPal link) while it's open, and a **receipt** marked PAID once it's confirmed. Clients open it from the payment card; it's attached to the payment request email and to the "received" email. The business details printed on it (legal name, address, trade license) come from Payment settings. The PDF is written by `portal/pdf.py` without any library, so the Worker stays small.
+
 ## Tests
 
 ```bash

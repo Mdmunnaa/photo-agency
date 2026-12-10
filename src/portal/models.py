@@ -220,6 +220,10 @@ class PaymentSettings(models.Model):
         help_text="For example: Card and PayPal payments are processed securely by Payoneer.",
     )
     default_advance = models.PositiveSmallIntegerField("advance on new quotes", choices=ADVANCE_CHOICES, default=50)
+    invoice_details = models.TextField(
+        "business details on invoices", blank=True,
+        help_text="Printed under the studio name on every invoice and receipt: legal name, address, trade license or tax number.",
+    )
     updated = models.DateTimeField(auto_now=True)
 
     class Meta:

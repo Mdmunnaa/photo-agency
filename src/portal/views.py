@@ -7,8 +7,8 @@ from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.files.storage import default_storage
-from django.core.mail import send_mail
-from django.http import FileResponse, Http404, HttpResponseBadRequest, JsonResponse
+from django.core.mail import EmailMessage
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -267,7 +267,7 @@ def record_message(project, msg):
         setattr(project, name, value)
 
 
-def notify(request, msg):
+def notify(request, msg, attach=None):
     """Email the other side about a new message, at most once every 10 minutes per side."""
     project = msg.project
     if msg.kind == Message.Kind.TEXT:
@@ -295,7 +295,9 @@ def notify(request, msg):
         pay = msg.payment
         subject = f"Payment request for {project.title}: {pay.amount}"
         intro = (f"{settings.STUDIO['name']} asked for {pay.label.lower()} of {pay.amount} for {project.title}"
-                 f"{' (' + pay.note + ')' if pay.note else ''}. Open the project to see how to pay.")
+                 f"{' (' + pay.note + ')' if pay.note else ''}. The invoice is attached; open the project to see how to pay.")
+        if attach is None and to == project.client.email:
+            attach = payment_attachment(request, pay)
     elif msg.kind == Message.Kind.EVENT:
         subject = f"{project.title}: {msg.body}"
         intro = msg.body
@@ -304,7 +306,21 @@ def notify(request, msg):
     if files:
         body += f"\n{files} file{'s' if files != 1 else ''} attached.\n"
     body += f"\nOpen the project: {link}\n"
-    send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [to], fail_silently=True)
+    email = EmailMessage(subject, body, settings.DEFAULT_FROM_EMAIL, [to])
+    if attach:
+        email.attach(*attach)
+    email.send(fail_silently=True)
+
+
+def payment_attachment(request, payment):
+    """(filename, bytes, type) of a payment's invoice or receipt, for an email."""
+    from . import pdf
+
+    try:
+        return pdf.filename(payment), pdf.payment_pdf(payment, pay_settings(request)), "application/pdf"
+    except Exception:
+        log.exception("Could not make the PDF for %s", payment.number)
+        return None
 
 
 # ---------- Chat (shared by clients and HQ) ----------
@@ -540,7 +556,7 @@ def payment_confirm(request, pk):
     else:
         text = f"{payment.label} of {payment.amount} received, thank you."
     msg = post_event(project, request.user, text)
-    notify(request, msg)
+    notify(request, msg, attach=payment_attachment(request, payment))
     if request.POST.get("next"):
         messages.success(request, f"{payment.number} marked as received.")
     return _reply(request, project)
@@ -560,6 +576,22 @@ def payment_cancel(request, pk):
     if request.POST.get("next"):
         messages.info(request, f"{payment.number} cancelled.")
     return _reply(request, payment.project)
+
+
+@login_required
+def payment_document(request, pk):
+    """The invoice for a payment request as a PDF; a receipt once the money is confirmed."""
+    from . import pdf
+
+    payment = get_object_or_404(Payment.objects.select_related("project", "project__client", "quote"), pk=pk)
+    if not payment.project.can_view(request.user):
+        raise Http404
+    if payment.status == Payment.Status.CANCELLED and not request.user.is_staff:
+        raise Http404
+    response = HttpResponse(pdf.payment_pdf(payment, pay_settings(request)), content_type="application/pdf")
+    response["Content-Disposition"] = f'{"attachment" if request.GET.get("download") else "inline"}; filename="{pdf.filename(payment)}"'
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @login_required

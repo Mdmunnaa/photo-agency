@@ -76,11 +76,12 @@ class StatusForm(forms.ModelForm):
 class PaymentSettingsForm(forms.ModelForm):
     class Meta:
         model = PaymentSettings
-        fields = ["card_link", "bank_details", "instructions", "default_advance"]
+        fields = ["card_link", "bank_details", "instructions", "default_advance", "invoice_details"]
         widgets = {
             "card_link": forms.URLInput(attrs={"placeholder": "https://..."}),
             "bank_details": forms.Textarea(attrs={"rows": 7, "placeholder": "Account name: Edumi\nAccount number: ...\nBank: ...\nBranch address: ...\nSWIFT code: ..."}),
             "instructions": forms.Textarea(attrs={"rows": 3}),
+            "invoice_details": forms.Textarea(attrs={"rows": 4, "placeholder": "Edumi\nHemayetpur, Savar, Dhaka 1340, Bangladesh\nTrade license: ..."}),
         }
 
     def clean_card_link(self):

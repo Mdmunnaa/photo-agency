@@ -25,7 +25,7 @@
     <tbody>
     {% for p in items %}
       <tr>
-        <td><b>{{ p.label }}</b><small class="d-block">{{ p.number }}, asked {{ p.created|date:"j M Y" }}</small></td>
+        <td><b>{{ p.label }}</b><small class="d-block">{{ p.number }}, asked {{ p.created|date:"j M Y" }}</small><a class="pay-table__pdf" href="{% url 'portal:payment_pdf' p.pk %}" target="_blank" rel="noopener">{% if p.status == "confirmed" %}Receipt{% else %}Invoice{% endif %} PDF</a></td>
         <td><a href="{{ p.project.get_hq_url }}#pay-{{ p.pk }}">{{ p.project.title }}</a><small class="d-block">{{ p.project.client.get_full_name|default:p.project.client.email }}</small></td>
         <td class="pay-table__amount">{{ p.amount }}</td>
         <td>

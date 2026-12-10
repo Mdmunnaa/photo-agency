@@ -1,4 +1,6 @@
 """Send email through Resend's HTTP API (works on Cloudflare Workers, where SMTP doesn't)."""
+import base64
+
 from django.conf import settings
 from django.core.mail.backends.base import BaseEmailBackend
 
@@ -26,6 +28,13 @@ def resend_payload(message):
         payload["reply_to"] = list(message.reply_to)
     if message.extra_headers:
         payload["headers"] = dict(message.extra_headers)
+    files = []
+    for item in message.attachments or []:
+        if isinstance(item, (tuple, list)) and len(item) >= 2:  # (filename, content, mimetype)
+            content = item[1].encode() if isinstance(item[1], str) else item[1]
+            files.append({"filename": item[0], "content": base64.b64encode(content).decode()})
+    if files:
+        payload["attachments"] = files
     return payload
 
 
