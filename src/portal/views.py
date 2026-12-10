@@ -52,19 +52,26 @@ def login_view(request):
     return render(request, "portal/login.html", {"form": form, "next": nxt, "google": google.enabled(), "for_free_test": "free-test" in nxt})
 
 
+def create_client(request, d):
+    """A new client account from SignupForm data, signed in straight away."""
+    first, _, last = d["name"].partition(" ")
+    user = User.objects.create_user(
+        username=d["email"], email=d["email"], password=d["password"], first_name=first[:150], last_name=last[:150]
+    )
+    ClientProfile.objects.create(user=user, company=d.get("company") or "")
+    Contact.remember(d["email"], d["name"], d.get("company") or "", Contact.Source.SIGNUP, opted_in=d.get("news"))
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return user
+
+
 def signup_view(request):
     if request.user.is_authenticated:
         return redirect(home_for(request.user))
+    if "free-test" in request.GET.get("next", ""):
+        return redirect("studio:free_test")  # the free test page has its own sign-up
     form = SignupForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        d = form.cleaned_data
-        first, _, last = d["name"].partition(" ")
-        user = User.objects.create_user(
-            username=d["email"], email=d["email"], password=d["password"], first_name=first[:150], last_name=last[:150]
-        )
-        ClientProfile.objects.create(user=user, company=d["company"])
-        Contact.remember(d["email"], d["name"], d["company"], Contact.Source.SIGNUP, opted_in=d["news"])
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        create_client(request, form.cleaned_data)
         nxt = safe_next(request, "")
         if not nxt:
             messages.success(request, "Your account is ready. Start a project whenever you like.")
