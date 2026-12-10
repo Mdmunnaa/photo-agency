@@ -491,3 +491,100 @@ class ChatSpeedTests(TestCase):
         self.assertIn("is-active", r.json()["html"])
         self.client.force_login(self.client_user)
         self.assertEqual(self.client.get(reverse("hq:convos")).status_code, 302)
+
+
+
+@override_settings(MEDIA_ROOT=MEDIA, R2_ACCESS_KEY_ID="", R2_SECRET_ACCESS_KEY="", STUDIO={
+    "name": "Kroma Post", "email": "studio@example.com", "whatsapp": "", "location": "Savar, Dhaka, Bangladesh",
+    "legal_entity": "Edumi", "site_url": "https://kromapost.com",
+})
+class InvoicePdfTests(TestCase):
+    def setUp(self):
+        from .models import PaymentSettings, Quote
+
+        self.client_user = make_client()
+        self.client_user.first_name, self.client_user.last_name = "Zoë", "Müller"
+        self.client_user.save()
+        self.staff = User.objects.create_user("boss", "boss@example.com", "x", is_staff=True)
+        self.project = Project.objects.create(client=self.client_user, title="Spring catalog")
+        PaymentSettings.objects.create(pk=1, card_link="https://pay.example.com/kroma", bank_details="Account name: Edumi\nSWIFT: TESTBDDH",
+                                       invoice_details="Edumi\nHemayetpur, Savar")
+        self.quote = Quote.objects.create(project=self.project, created_by=self.staff, photos=100, price_cents=100, total_cents=10000,
+                                          advance_percent=50, status="approved")
+
+    @staticmethod
+    def text_of(data):
+        import re
+        import zlib
+
+        stream = re.search(rb"stream\n(.*?)\nendstream", data, re.S).group(1)
+        return zlib.decompress(stream).decode("latin-1")
+
+    def test_invoice_then_receipt(self):
+        from .models import Payment
+
+        self.client.force_login(self.client_user)
+        mail.outbox.clear()
+        self.client.post(reverse("portal:quote_approve", args=[self.quote.pk]))  # already approved: refused, nothing sent
+        self.quote.status = "sent"
+        self.quote.save()
+        self.client.post(reverse("portal:quote_approve", args=[self.quote.pk]))
+        pay = Payment.objects.get()
+        # The payment request email carries the invoice.
+        request_mail = [m for m in mail.outbox if m.subject.startswith("Payment request")][0]
+        name, content, kind = request_mail.attachments[0]
+        self.assertEqual((name, kind), (f"Kroma-Post-invoice-{pay.number}.pdf", "application/pdf"))
+        self.assertTrue(content.startswith(b"%PDF-1.4"))
+
+        url = reverse("portal:payment_pdf", args=[pay.pk])
+        res = self.client.get(url)
+        self.assertEqual(res["Content-Type"], "application/pdf")
+        self.assertIn("inline", res["Content-Disposition"])
+        text = self.text_of(res.content)
+        for expected in ["INVOICE", "AMOUNT DUE", "$50.00", "Edumi", "https://pay.example.com/kroma", "SWIFT: TESTBDDH", pay.number]:
+            self.assertIn(expected, text)
+        self.assertIn("Zo\xeb M\xfcller", text)  # accents print with the built-in fonts
+        self.assertIn(b"/URI (https://pay.example.com/kroma)", res.content)  # the link is clickable
+        self.assertContains(self.client.get(self.project.get_absolute_url()), f"Invoice {pay.number} (PDF)")
+        # Nobody else gets it.
+        self.client.force_login(make_client("eve@example.com"))
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+        # Once the money is confirmed it's a receipt, and the email to the client carries it.
+        self.client.force_login(self.staff)
+        mail.outbox.clear()
+        self.client.post(reverse("portal:payment_confirm", args=[pay.pk]))
+        receipt_mail = mail.outbox[-1]
+        self.assertEqual(receipt_mail.to, [self.client_user.email])
+        self.assertEqual(receipt_mail.attachments[0][0], f"Kroma-Post-receipt-{pay.number}.pdf")
+        self.client.force_login(self.client_user)
+        text = self.text_of(self.client.get(url).content)
+        self.assertIn("RECEIPT", text)
+        self.assertIn("PAID", text)
+        self.assertIn("Payment received", text)
+        self.assertNotIn("How to pay", text)
+
+    def test_cancelled_requests_are_staff_only(self):
+        from .models import Payment
+
+        pay = Payment.objects.create(project=self.project, kind="balance", amount_cents=5000, status="cancelled")
+        url = reverse("portal:payment_pdf", args=[pay.pk])
+        self.client.force_login(self.client_user)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.staff)
+        self.assertIn("CANCELLED", self.text_of(self.client.get(url).content))
+
+    def test_resend_sends_attachments(self):
+        import base64
+
+        from django.core.mail import EmailMessage
+
+        from studio.email import resend_payload
+
+        msg = EmailMessage("Hi", "Body", "a@example.com", ["b@example.com"])
+        msg.attach("invoice.pdf", b"%PDF-1.4 test", "application/pdf")
+        payload = resend_payload(msg)
+        self.assertEqual(payload["attachments"][0]["filename"], "invoice.pdf")
+        self.assertEqual(base64.b64decode(payload["attachments"][0]["content"]), b"%PDF-1.4 test")

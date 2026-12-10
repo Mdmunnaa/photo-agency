@@ -40,6 +40,7 @@ urlpatterns = [
     path("portal/payments/<int:pk>/paid/", views.payment_report, name="payment_report"),
     path("portal/payments/<int:pk>/confirm/", views.payment_confirm, name="payment_confirm"),
     path("portal/payments/<int:pk>/cancel/", views.payment_cancel, name="payment_cancel"),
+    path("portal/payments/<int:pk>/pdf/", views.payment_document, name="payment_pdf"),
     path("portal/files/<int:pk>/direct/", views.file_direct, name="file_direct"),
     path("portal/files/<int:pk>/done/", views.file_done, name="file_done"),
     path("portal/files/<int:pk>/thumb/", views.file_thumb, name="file_thumb"),
