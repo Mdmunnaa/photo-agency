@@ -120,8 +120,13 @@ gunicorn config.wsgi:application --chdir src   # PythonAnywhere: point its WSGI 
 
 Static files are served by WhiteNoise. Uploaded files are served by Django at `/media/`; customers' free-test photos there are only visible to logged-in staff.
 
+## Where the code runs
+
+`wrangler.jsonc` sets `placement.region` so the Worker runs next to the D1 database (its primary copy is in Atlanta), not next to each visitor. A signed-in page makes 10 to 20 queries; run near a visitor in Bangladesh, each would cross the ocean (about 250 ms each). Next to the database they take a few milliseconds, so the page costs one trip instead of twenty. Static files are still served from the location nearest the visitor. If the database ever moves, change the region to match.
+
 ## Client accounts, HQ and email marketing
 
+- **Free test** at `/free-test/` is one page: the photo, what to do with it, and (for new visitors) name, email and password. Sending it creates the account and the free-test project, then uploads the photo at full quality straight into it. Every "Try 1 photo free" button leads there.
 - **Clients** sign up at `/account/signup/` (email and password, or Google) and get a portal at `/portal/`: one chat per project, with files in both directions.
 - **HQ** at `/hq/` is for staff accounts: project chats, free tests, website messages, clients, contacts and campaigns. Site content is still edited in `/admin/`.
 - **Chat speed.** Pages load the newest 50 messages and fetch older ones on scroll. The chat polls every 3 seconds while a conversation is active, slower when it's quiet, and not at all in a hidden tab; when nothing changed the server answers from the project row alone. Photos the browser can read get a small preview (made in the browser, about 720 px) so the chat never loads full-size originals; the original file is stored untouched next to it.

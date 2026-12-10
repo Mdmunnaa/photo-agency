@@ -1,44 +1,17 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Try 1 photo free | {{ STUDIO.name }}{% endblock %}
-{% block description %}Create a free account and send us 1 product photo. We'll retouch it and send it back with an exact price. No card needed.{% endblock %}
+{% block description %}Send us 1 product photo on one page: no card needed. We'll retouch it within 24 hours and send it back with an exact price for the rest.{% endblock %}
 {% block cta %}{% endblock %}
 
 {% block content %}
-{% include "partials/page_hero.html" with title="Try 1 photo free" lead="Send us one photo from your shoot. We'll retouch it the way you want, send it back, and give you an exact price for the rest. No card needed." %}
+{% include "partials/page_hero.html" with title="Try 1 photo free" lead="Send one photo from your shoot. We'll retouch it the way you want and send it back, usually within 24 hours, with an exact price for the rest. No card needed." %}
 
-<section class="sec sec--alabaster">
+<section class="sec sec--alabaster ft-sec">
   <div class="container-xl">
     <div class="row g-5">
-      <div class="col-lg-4 order-lg-2">
-        <aside class="aside-card">
-          <h2 class="aside-card__title">How the free test works</h2>
-          <ol class="aside-steps">
-            <li>Create a free account, or sign in with Google.</li>
-            <li>Tell us what you need and upload 1 photo, at full quality. RAW, TIFF and PSD files are fine.</li>
-            <li>We retouch it, usually within 24 hours, and send it back in your project chat with an exact per-photo price.</li>
-          </ol>
-          <p class="aside-card__note">One free photo per account. Your file is kept exactly as you upload it and is never shared.</p>
-        </aside>
-      </div>
-
-      <div class="col-lg-8 order-lg-1">
-        {% if gate %}
-        <div class="form-card gate">
-          <h2 class="gate__title">First, a free account</h2>
-          <p class="gate__text">Your free test lives in your own project page, where you upload the photo at full quality and get the finished file back. It takes a few seconds.</p>
-          {% if google %}
-          <a class="btn-google gate__google" href="{% url 'portal:google_start' %}?next={{ next|urlencode }}">
-            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C1 16.5 0 20.1 0 24s1 7.5 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>
-            Continue with Google
-          </a>
-          {% endif %}
-          <div class="gate__actions">
-            <a class="btn-main" href="{% url 'portal:signup' %}?next={{ next|urlencode }}">Create a free account</a>
-            <a class="link-arrow" href="{% url 'portal:login' %}?next={{ next|urlencode }}">I already have an account</a>
-          </div>
-        </div>
-
-        {% elif used %}
+      <div class="col-lg-8">
+        {% if used %}
         <div class="form-card gate">
           <h2 class="gate__title">You've used your free test</h2>
           <p class="gate__text">Each account gets one free photo. You can follow it, and talk to us about the rest of your shoot, in its project page.</p>
@@ -47,25 +20,89 @@
             <a class="link-arrow" href="{% url 'portal:new_project' %}">Start a paid project</a>
           </div>
         </div>
-
         {% else %}
-        <form method="post" class="form-card" novalidate>
+        <form method="post" enctype="multipart/form-data" class="form-card ft" data-free-test data-max-mb="{{ max_mb }}" novalidate>
           {% csrf_token %}
-          {% if form.errors %}<div class="form-alert" role="alert">Please check the fields marked below.</div>{% endif %}
-          <div class="row g-3">
-            {% with field=form.service col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
-            {% with field=form.volume col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
-            {% with field=form.notes %}{% include "partials/field.html" %}{% endwith %}
-            {% with field=form.website %}{% include "partials/field.html" %}{% endwith %}
+          <div class="form-alert" data-alert role="alert"{% if not form.errors and not signup.errors and not photo_error %} hidden{% endif %}>Please check the fields marked below.</div>
+
+          {% if signup %}
+          <div class="ft__account">
+            <p>Have an account? <a href="{% url 'portal:login' %}?next={% url 'studio:free_test' %}">Log in</a> first.{% if google %} Or sign up with Google, then add your photo here.{% endif %}</p>
+            {% if google %}{% include "portal/_google_button.html" with next=request.get_full_path %}{% endif %}
           </div>
+          {% endif %}
+
+          <div class="ft__step">
+            <h2 class="ft__title"><span class="ft__num">1</span>Your photo</h2>
+            <label class="drop" data-ft-drop>
+              <input type="file" name="photo" class="drop__input" data-photo accept="image/*,.tif,.tiff,.psd,.psb,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.heic">
+              <span class="drop__empty">
+                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="6" y="9" width="36" height="30" rx="3"/><path d="m6 33 10-10 8 8 6-6 12 12"/><circle cx="31" cy="18" r="3.5"/></svg>
+                <b class="drop__mouse">Drop your photo here</b>
+                <span class="drop__mouse">or <u>choose a file</u></span>
+                <b class="drop__touch">Tap to choose your photo</b>
+                <small>Full quality, up to {{ max_mb }} MB. JPG, PNG, TIFF, PSD and RAW are all fine.</small>
+              </span>
+              <span class="drop__chosen" hidden>
+                <span class="drop__thumb" data-thumb></span>
+                <span class="drop__meta"><b data-name></b><small data-size></small></span>
+                <span class="drop__change">Change</span>
+              </span>
+            </label>
+            <p class="field-error" data-error-for="photo"{% if not photo_error %} hidden{% endif %}>{{ photo_error }}</p>
+            <p class="field-help">Is the file larger than {{ max_mb }} MB? Paste a Google Drive or WeTransfer link in the notes below instead.</p>
+          </div>
+
+          <div class="ft__step">
+            <h2 class="ft__title"><span class="ft__num">2</span>Tell us what you need</h2>
+            <div class="row g-3">
+              {% with field=form.notes %}{% include "partials/field.html" %}{% endwith %}
+              {% with field=form.service col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
+              {% with field=form.volume col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
+              {% with field=form.website %}{% include "partials/field.html" %}{% endwith %}
+            </div>
+          </div>
+
+          {% if signup %}
+          <div class="ft__step">
+            <h2 class="ft__title"><span class="ft__num">3</span>Your details</h2>
+            <p class="ft__sub">This creates your free account. Your retouched photo comes back there.</p>
+            <div class="row g-3">
+              {% with field=signup.name col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
+              {% with field=signup.email col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
+              {% with field=signup.password col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
+              {% with field=signup.company col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
+              {% with field=signup.news %}{% include "partials/field.html" %}{% endwith %}
+            </div>
+          </div>
+          {% endif %}
+
           <div class="form-foot">
-            <p>On the next page you'll upload your photo, at full quality.</p>
-            <button type="submit" class="btn-main">Continue to upload</button>
+            <p>{% if signup %}By sending, you create a free account and agree to our <a href="{% url 'studio:terms' %}">terms</a> and <a href="{% url 'studio:privacy' %}">privacy policy</a>.{% else %}Your photo is kept exactly as you upload it.{% endif %}</p>
+            <button type="submit" class="btn-main" data-submit>Send my free photo</button>
+          </div>
+          <div class="ft__progress" data-progress hidden>
+            <div class="ft__bar"><i data-bar></i></div>
+            <p data-progress-text>Creating your free test...</p>
           </div>
         </form>
         {% endif %}
       </div>
+      <div class="col-lg-4">
+        <aside class="aside-card">
+          <h2 class="aside-card__title">How the free test works</h2>
+          <ol class="aside-steps">
+            <li>Fill in this page and attach 1 photo, at full quality. RAW, TIFF and PSD files are fine.</li>
+            <li>We retouch it by hand, usually within 24 hours.</li>
+            <li>It comes back in your own project page, with an exact per-photo price for the rest of your shoot.</li>
+          </ol>
+          <p class="aside-card__note">One free photo per account. Your file is kept exactly as you upload it and is never shared.</p>
+        </aside>
+      </div>
+
     </div>
   </div>
 </section>
 {% endblock %}
+
+{% block scripts %}{% if not used %}<script src="{% static 'js/free-test.js' %}?v={{ ASSET_V }}" defer></script>{% endif %}{% endblock %}

@@ -41,5 +41,11 @@
 		"R2_BUCKET": "kromapost-media"
 	},
 
+	// Run the code next to the database. The D1 database's primary copy is in eastern North
+	// America (Atlanta), and a signed-in page makes 10 to 20 queries: run near the visitor, each
+	// one would cross the ocean (about 250 ms each from Bangladesh). Next to the database a
+	// query takes a few milliseconds. Static files are still served from the nearest location.
+	"placement": { "region": "gcp:us-east1" },
+
 	"observability": { "enabled": true }
 }

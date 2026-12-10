@@ -52,10 +52,76 @@ class SiteTests(TestCase):
         shown = list(PortfolioItem.objects.for_display())
         self.assertEqual([i.title for i in shown], ["Our real shoe"])
 
-    def test_free_test_needs_an_account(self):
+    def test_free_test_is_one_page(self):
         res = self.client.get(reverse("studio:free_test") + "?service=clipping-path")
-        self.assertContains(res, "Create a free account")
-        self.assertContains(res, "next=/free-test/%3Fservice%3Dclipping-path")
+        # Photo, job and sign-up on the same page, with the service already chosen.
+        self.assertContains(res, "Drop your photo here")
+        self.assertContains(res, "Your details")
+        self.assertContains(res, 'name="password"')
+        self.assertContains(res, "next=/free-test/")
+        self.assertEqual(res.context["form"].initial["service"].slug, "clipping-path")
+        # The old sign-up link for the free test leads here too.
+        self.assertRedirects(self.client.get(reverse("portal:signup") + "?next=/free-test/"), reverse("studio:free_test"))
+
+    def _free_test_data(self, **extra):
+        data = {"name": "Ana Silva", "email": "Ana@Example.com", "password": "Very-long-pass-123", "company": "Silva Shoes",
+                "volume": "once", "notes": "White background, soft shadow"}
+        data.update(extra)
+        return data
+
+    def test_free_test_signs_up_and_sends_the_photo_with_javascript(self):
+        import json
+
+        from portal.models import Attachment, Project
+
+        url = reverse("studio:free_test")
+        ajax = {"HTTP_X_REQUESTED_WITH": "fetch"}
+        # No photo and no link: nothing is created.
+        res = self.client.post(url, self._free_test_data(has_photo="0"), **ajax)
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("photo", res.json()["errors"])
+        self.assertFalse(Project.objects.exists())
+        # Missing details are reported per field.
+        res = self.client.post(url, self._free_test_data(has_photo="1", email="", password=""), **ajax)
+        self.assertEqual(set(res.json()["errors"]), {"email", "password"})
+        # All good: account, project and notes in one go, then the photo from the browser.
+        res = self.client.post(url, self._free_test_data(has_photo="1"), **ajax)
+        self.assertEqual(res.status_code, 200)
+        d = res.json()
+        project = Project.objects.get()
+        self.assertEqual(d["project_url"], project.get_absolute_url())
+        self.assertTrue(project.is_free_test)
+        self.assertEqual(project.client.email, "ana@example.com")
+        self.assertEqual(int(self.client.session["_auth_user_id"]), project.client_id)
+        self.assertEqual(len(mail.outbox), 1)  # the studio hears about it straight away
+        start = self.client.post(d["start_url"], json.dumps({"name": "shoe.tif", "size": 10}), content_type="application/json").json()
+        self.client.post(start["upload"]["url"], {"file": SimpleUploadedFile("shoe.tif", b"0123456789")})
+        self.assertEqual(self.client.post(start["done_url"]).status_code, 200)
+        self.assertEqual(self.client.post(d["thread_url"], {"files": [start["id"]], "body": ""}).status_code, 200)
+        self.assertTrue(Attachment.objects.get().message_id)
+        self.assertEqual(len(mail.outbox), 1)  # one email per free test, not one per message
+        # The same email can't sign up twice.
+        self.client.logout()
+        res = self.client.post(url, self._free_test_data(has_photo="1"), **ajax)
+        self.assertIn("email", res.json()["errors"])
+
+    def test_free_test_without_javascript(self):
+        from portal.models import Project
+
+        url = reverse("studio:free_test")
+        res = self.client.post(url, self._free_test_data())
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Add your photo")
+        res = self.client.post(url, self._free_test_data(photo=SimpleUploadedFile("shoe.jpg", b"jpegbytes")))
+        project = Project.objects.get()
+        self.assertRedirects(res, project.get_absolute_url())
+        att = project.client_files().get()
+        self.assertEqual(b"".join(self.client.get(att.get_download_url()).streaming_content), b"jpegbytes")
+        self.assertEqual(len(mail.outbox), 1)
+        # A link in the notes is enough when the file is too big to attach.
+        self.client.logout()
+        res = self.client.post(url, self._free_test_data(email="b@example.com", notes="Files: https://wetransfer.com/abc"))
+        self.assertEqual(Project.objects.count(), 2)
 
     def test_free_test_is_one_project_per_account(self):
         import json
@@ -65,7 +131,7 @@ class SiteTests(TestCase):
 
         user = get_user_model().objects.create_user("ana@example.com", "ana@example.com", "Very-long-pass-123")
         self.client.force_login(user)
-        res = self.client.post(reverse("studio:free_test"), {"volume": "once", "notes": "White background please"})
+        res = self.client.post(reverse("studio:free_test"), {"volume": "once", "notes": "White background please, files at https://drive.google.com/x"})
         project = Project.objects.get()
         self.assertRedirects(res, project.get_absolute_url())
         self.assertTrue(project.is_free_test)

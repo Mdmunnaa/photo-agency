@@ -111,42 +111,93 @@ def about(request):
 
 def free_test(request):
     """
-    One free photo per client account. Visitors sign up (or log in) first; the
-    free test then becomes a project in their portal, where they upload the
-    photo at full quality and get the retouched file back in the same chat.
+    One free photo per client account, on one page: a visitor signs up, describes the job and
+    attaches the photo in a single form. The free test becomes a project in their portal, where
+    the retouched photo comes back in the same chat.
+
+    With JavaScript the page sends the form first (no file), then uploads the photo at full
+    quality straight to storage, the same way the project chat does. Without it, the photo comes
+    with the form (up to PORTAL_DIRECT_MAX_MB).
     """
+    from django.http import JsonResponse
+    from django.middleware.csrf import get_token
+    from django.urls import reverse
+
     from portal import google
-    from portal.forms import FreeTestForm
-    from portal.models import Message, Project
-    from portal.views import notify, record_message
+
+    from . import r2
+    from portal.forms import FreeTestForm, SignupForm
+    from portal.models import Attachment, Message, Project
+    from portal.views import create_client, notify, record_message
 
     slug = request.GET.get("service") or ""
     service = Service.objects.filter(slug=slug, is_active=True).first() if slug else None
     user = request.user
-    if not user.is_authenticated:
-        return render(request, "studio/free_test.html", {
-            "gate": True, "next": request.get_full_path(), "google": google.enabled(), "service": service,
-        })
-    if user.is_staff:
+    if user.is_authenticated and user.is_staff:
         messages.info(request, "You're logged in as staff. Clients fill in the free test form; their requests appear here.")
         return redirect("hq:tests")
-    used = user.projects.filter(is_free_test=True).first()
-    if used:
-        return render(request, "studio/free_test.html", {"used": used})
-    form = FreeTestForm(request.POST or None, initial={"service": service} if service else None)
-    if request.method == "POST" and form.is_valid():
-        d = form.cleaned_data
-        label = d["service"].tab_label if d["service"] else "1 photo"
-        project = Project.objects.create(client=user, is_free_test=True, service=d["service"], title=f"Free test: {label}")
-        lines = [d["notes"].strip(), "", f"Usual volume: {dict(TrialRequest.VOLUMES)[d['volume']]}"]
-        if d["website"]:
-            lines.append(f"Website: {d['website']}")
-        msg = Message.objects.create(project=project, sender=user, body="\n".join(lines))
-        record_message(project, msg)
-        notify(request, msg)
-        messages.success(request, "Almost done: add your photo below, at full quality.")
-        return redirect(project)
-    return render(request, "studio/free_test.html", {"form": form})
+    if user.is_authenticated:
+        used = user.projects.filter(is_free_test=True).first()
+        if used:
+            return render(request, "studio/free_test.html", {"used": used})
+
+    is_ajax = request.headers.get("x-requested-with") == "fetch"
+    max_mb = settings.PORTAL_MAX_FILE_MB if r2.configured() else settings.PORTAL_DIRECT_MAX_MB
+    data = request.POST if request.method == "POST" else None
+    form = FreeTestForm(data, initial={"service": service} if service else None)
+    signup = None if user.is_authenticated else SignupForm(data)
+    photo_error = ""
+    if data is not None:
+        ok = form.is_valid()
+        ok = (signup.is_valid() if signup else True) and ok
+        photo = request.FILES.get("photo")
+        has_link = "http" in (data.get("notes") or "")
+        if not is_ajax:
+            if photo and photo.size > settings.PORTAL_DIRECT_MAX_MB * 1024 * 1024:
+                photo_error = f"Photos sent this way can be up to {settings.PORTAL_DIRECT_MAX_MB} MB. Paste a Drive or WeTransfer link in the notes instead."
+            elif not photo and not has_link:
+                photo_error = "Add your photo, or paste a link to it in the notes."
+        elif data.get("has_photo") != "1" and not has_link:
+            photo_error = "Add your photo, or paste a link to it in the notes."
+        if ok and not photo_error:
+            if signup:
+                user = create_client(request, signup.cleaned_data)
+            d = form.cleaned_data
+            label = d["service"].tab_label if d["service"] else "1 photo"
+            project = Project.objects.create(client=user, is_free_test=True, service=d["service"], title=f"Free test: {label}")
+            lines = [d["notes"].strip(), "", f"Usual volume: {dict(TrialRequest.VOLUMES)[d['volume']]}"]
+            if d["website"]:
+                lines.append(f"Website: {d['website']}")
+            msg = Message.objects.create(project=project, sender=user, body="\n".join(lines))
+            if photo and not is_ajax:
+                att = Attachment.objects.create(
+                    project=project, uploaded_by=user, name=photo.name[:255], key=Attachment.new_key(project, photo.name),
+                    size=photo.size, content_type=(photo.content_type or "")[:120], message=msg,
+                )
+                att.key = default_storage.save(att.key, photo)
+                att.is_uploaded = True
+                att.save(update_fields=["key", "is_uploaded"])
+            record_message(project, msg)
+            notify(request, msg)
+            if is_ajax:
+                # The photo follows from the browser, straight to storage, as its own message.
+                return JsonResponse({
+                    "project_url": project.get_absolute_url(),
+                    "start_url": reverse("portal:file_start", args=[project.pk]),
+                    "thread_url": reverse("portal:thread", args=[project.pk]),
+                    "csrf": get_token(request),
+                })
+            messages.success(request, "Got it. We'll send your photo back here, retouched, usually within 24 hours.")
+            return redirect(project)
+        if is_ajax:
+            errors = {name: [str(e) for e in errs] for f in (form, signup) if f for name, errs in f.errors.items()}
+            if photo_error:
+                errors["photo"] = [photo_error]
+            return JsonResponse({"errors": errors}, status=400)
+    return render(request, "studio/free_test.html", {
+        "form": form, "signup": signup, "photo_error": photo_error, "service": service,
+        "google": google.enabled(), "max_mb": max_mb,
+    })
 
 
 def contact(request):
