@@ -1,4 +1,4 @@
-/* Kroma Post: small interactive pieces. No build step, no dependencies. */
+/* Zen Edits: small interactive pieces. No build step, no dependencies. */
 (function () {
   "use strict";
 

@@ -1,7 +1,7 @@
 /* =====================================================================
-   Kroma Post: site styles (public pages; the portal and HQ add app.css)
+   Zen Edits: site styles (public pages; the portal and HQ add app.css)
 
-   Kroma = chroma. The look borrows from the tools retouchers use all day:
+   The look borrows from the tools retouchers use all day:
    a cool grey pasteboard around a white canvas, the blue of a selection
    and pen path, the checkerboard of a removed background, and a six-hue
    color wheel (one hue per service) for the color.
@@ -194,9 +194,9 @@ dd { margin-left: 0; }
 
 .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; margin-right: 20px; }
 .brand:hover { color: var(--ink); }
-.brand__mark { width: 36px; height: 36px; flex: none; display: block; }
-.brand__mark svg { width: 100%; height: 100%; display: block; }
-.brand__name { font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 1.125rem; letter-spacing: -.02em; line-height: 1; }
+.brand__mark { width: 34px; height: 34px; flex: none; display: block; color: var(--ink); }
+.brand__mark svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.brand__name { font-family: var(--display); font-weight: 720; font-stretch: 112%; font-size: 1.25rem; letter-spacing: -.015em; line-height: 1; }
 
 .nav__panel { display: flex; align-items: center; flex: 1; gap: 8px; }
 .nav__links { list-style: none; margin: 0 auto; padding: 0; display: flex; align-items: center; gap: 2px; }
@@ -622,7 +622,7 @@ dd { margin-left: 0; }
 .site-footer a:hover { color: var(--yellow); }
 .brand--footer { color: #fff; margin-bottom: 18px; }
 .brand--footer:hover { color: #fff; }
-.brand--footer .brand__mark { --mark-bg: var(--ink-3); }
+.brand--footer .brand__mark { color: #fff; --enso-anchor: #FFC531; --enso-handle: #13A9E0; --enso-knob: var(--ink); }
 .footer-blurb { max-width: 28em; margin-bottom: 18px; }
 .footer-title { font-size: .9375rem; font-stretch: 110%; font-weight: 700; color: #fff; margin-bottom: 14px; }
 .footer-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }

@@ -1,0 +1,44 @@
+{% extends "hq/_layout.html" %}
+{% load portal_tags %}
+{% block title %}Deliveries | HQ{% endblock %}
+{% block content %}
+<div class="app-head">
+  <div><h1 class="app-title">Deliveries</h1><p class="app-lead">Work that hasn't gone back to the client yet, soonest deadline first. Times are Dhaka time. A deadline is set from the approved quote's delivery date (end of that day), or 24 hours after a free test comes in. Change it here or in the project.</p></div>
+</div>
+<div class="stat-grid stat-grid--4">
+  <a class="stat {% if counts.overdue %}stat--alert{% endif %}" href="?show=overdue"><b>{{ counts.overdue }}</b><span>Overdue</span></a>
+  <a class="stat" href="?show=today"><b>{{ counts.today }}</b><span>Due in the next 24 hours</span></a>
+  <a class="stat" href="?show=due"><b>{{ counts.due }}</b><span>Waiting, with a deadline</span></a>
+  <a class="stat" href="?show=none"><b>{{ counts.none }}</b><span>No deadline set</span></a>
+</div>
+<div class="toolbar mt-4">
+  <div class="cat-tabs cat-tabs--tight">
+    {% for value, label in tabs %}<a class="cat-tab" href="?show={{ value }}" {% if show == value %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </div>
+</div>
+<div class="table-card">
+  <table class="data-table dl-table">
+    <thead><tr><th>Time left</th><th>Project</th><th>Job</th><th>Deadline (Dhaka)</th><th></th></tr></thead>
+    <tbody>
+    {% for p in items %}
+      <tr class="{{ p.deadline|deadline_state }}">
+        <td>{% if p.deadline %}<span class="left {{ p.deadline|deadline_state }}" data-deadline="{{ p.deadline|date:'c' }}">{{ p.deadline|time_left }}</span>{% else %}<span class="left">No deadline</span>{% endif %}</td>
+        <td><a class="dl-table__title" href="{{ p.get_hq_url }}">{{ p.title }}</a><small class="d-block">{{ p.client|display_name }}{% if p.client.client_profile.company %}, {{ p.client.client_profile.company }}{% endif %}</small></td>
+        <td>{% if p.is_free_test and not p.has_quote %}Free test, 1 photo{% elif p.photos %}{{ p.photos }} photo{{ p.photos|pluralize }}{% else %}No quote yet{% endif %}<small class="d-block">{{ p.get_status_display }}</small></td>
+        <td>
+          <form method="post" action="{% url 'hq:set_deadline' p.pk %}" class="dl-form">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <label class="visually-hidden" for="dl-{{ p.pk }}">Deadline for {{ p.title }}</label>
+            <input type="datetime-local" id="dl-{{ p.pk }}" name="deadline" value="{{ p.deadline|date:'Y-m-d\TH:i' }}">
+            <button type="submit" class="mini-btn">Save</button>
+          </form>
+        </td>
+        <td class="dl-table__open"><a class="mini-btn" href="{{ p.get_hq_url }}">Open chat</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="table-empty">{% if show == "overdue" %}Nothing overdue. Nice.{% elif show == "today" %}Nothing due in the next 24 hours.{% elif show == "none" %}Every waiting project has a deadline.{% else %}No work waiting for delivery.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

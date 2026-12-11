@@ -178,7 +178,7 @@ FAQS = [
 
 TEAM = [
     {"name": "", "role": "Lead retoucher", "order": 1,
-     "bio": "Worked full-time in Photoshop at a Dhaka photo-editing agency before we started Kroma Post. Does the hardest cutouts and checks every file before it goes out."},
+     "bio": "Worked full-time in Photoshop at a Dhaka photo-editing agency before we started Zen Edits. Does the hardest cutouts and checks every file before it goes out."},
     {"name": "Munna", "role": "Operations and technology", "order": 2,
      "bio": "Software developer. Answers your emails, sends quotes and invoices, and built the tools we use to move your files safely."},
 ]

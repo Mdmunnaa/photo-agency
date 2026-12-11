@@ -15,7 +15,7 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="app-bar">
     <a class="brand" href="{% if user.is_staff %}{% url 'hq:home' %}{% else %}{% url 'portal:home' %}{% endif %}">
-      <span class="brand__mark" aria-hidden="true">{% include "partials/mark.html" %}</span>
+      <span class="brand__mark" aria-hidden="true">{% include "partials/logo_mark.html" %}</span>
       <span class="brand__name">{{ STUDIO.name }}</span>
       {% if user.is_staff %}<span class="app-bar__tag">HQ</span>{% endif %}
     </a>

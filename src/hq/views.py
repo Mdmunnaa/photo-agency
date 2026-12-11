@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import user_passes_test
-from django.db.models import Count, F, Q, Sum
+from django.db.models import Count, Exists, F, OuterRef, Q, Subquery, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -21,7 +21,7 @@ from studio.http import HttpError
 from studio.models import ContactMessage, TrialRequest
 
 from . import emails
-from .forms import CampaignForm, ContactForm, ImportForm, PaymentSettingsForm, StatusForm
+from .forms import CampaignForm, ContactForm, DeadlineForm, ImportForm, PaymentSettingsForm, StatusForm
 from .models import Campaign, Contact
 
 log = logging.getLogger(__name__)
@@ -70,6 +70,7 @@ def home(request):
         "new_clients": User.objects.filter(is_staff=False, date_joined__gte=week).count(),
         "subscribed": Contact.objects.filter(subscribed=True).count(),
         "to_confirm": Payment.objects.filter(status=Payment.Status.REPORTED).count(),
+        "due_soon": due_soon_count(),
         "received_month": Quote.money(_sum(Payment.objects.filter(status=Payment.Status.CONFIRMED, confirmed_at__gte=_month_start()))),
         "waiting": Quote.money(_sum(Payment.objects.filter(status__in=Payment.OPEN))),
     }
@@ -130,7 +131,8 @@ def project(request, pk):
     project.mark_read(request.user)
     ctx = thread_context(request, project)
     ctx.update(conversations(request))
-    ctx.update({"status_form": StatusForm(instance=project), "nav": "inbox", "project": project})
+    ctx.update({"status_form": StatusForm(instance=project), "deadline_form": DeadlineForm(instance=project),
+                "nav": "inbox", "project": project, "now": timezone.now()})
     return render(request, "hq/project.html", ctx)
 
 
@@ -157,6 +159,78 @@ def clients(request):
     if q:
         people = people.filter(Q(email__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(client_profile__company__icontains=q))
     return render(request, "hq/clients.html", {"people": people, "q": q, "nav": "clients"})
+
+
+# ---------- Deliveries ----------
+
+def pending_deliveries():
+    """Projects whose work hasn't gone back to the client yet."""
+    from portal.models import Attachment
+
+    sent_back = Attachment.objects.filter(project=OuterRef("pk"), from_staff=True, is_uploaded=True)
+    approved = Quote.objects.filter(project=OuterRef("pk"), status=Quote.Status.APPROVED)
+    return (
+        Project.objects.exclude(status__in=[Project.Status.DELIVERED, Project.Status.CLOSED])
+        .annotate(sent_back=Exists(sent_back), has_quote=Exists(approved),
+                  photos=Subquery(approved.order_by("-approved_at").values("photos")[:1]))
+        # A free test is done once its sample has gone back, until a quote turns it into a paid job.
+        .exclude(Q(is_free_test=True) & Q(sent_back=True) & Q(has_quote=False))
+    )
+
+
+def due_soon_count():
+    return pending_deliveries().filter(deadline__lt=timezone.now() + timedelta(hours=24)).count()
+
+
+DELIVERY_TABS = [("due", "All with a deadline"), ("overdue", "Overdue"), ("today", "Next 24 hours"), ("none", "No deadline")]
+
+
+@staff_required
+def deliveries(request):
+    now = timezone.now()
+    base = pending_deliveries().select_related("client", "client__client_profile")
+    show = request.GET.get("show", "due")
+    counts = {
+        "overdue": base.filter(deadline__lt=now).count(),
+        "today": base.filter(deadline__gte=now, deadline__lt=now + timedelta(hours=24)).count(),
+        "none": base.filter(deadline__isnull=True).count(),
+    }
+    counts["due"] = base.filter(deadline__isnull=False).count()
+    items = base
+    if show == "overdue":
+        items = items.filter(deadline__lt=now)
+    elif show == "today":
+        items = items.filter(deadline__gte=now, deadline__lt=now + timedelta(hours=24))
+    elif show == "none":
+        items = items.filter(deadline__isnull=True).order_by("-last_message_at")
+    else:
+        show = "due"
+        items = items.filter(deadline__isnull=False)
+    if show != "none":
+        items = items.order_by("deadline")
+    return render(request, "hq/deliveries.html", {
+        "items": items[:200], "show": show, "tabs": DELIVERY_TABS, "counts": counts, "now": now, "nav": "deliveries",
+    })
+
+
+@staff_required
+@require_POST
+def set_deadline(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    form = DeadlineForm(request.POST, instance=project)
+    if form.is_valid():
+        form.save()
+        if project.deadline:
+            when = timezone.localtime(project.deadline)
+            messages.success(request, f"Deadline set: {when.day} {when:%b}, {when:%I:%M %p} (Dhaka time).")
+        else:
+            messages.info(request, "Deadline removed.")
+    else:
+        messages.error(request, "Pick a date and time for the deadline.")
+    nxt = request.POST.get("next", "")
+    if nxt.startswith("/hq/"):
+        return redirect(nxt)
+    return redirect("hq:project", pk=pk)
 
 
 # ---------- Payments ----------
@@ -290,6 +364,7 @@ def contacts(request):
         "all": Contact.objects.count(),
         "subscribed": Contact.objects.filter(subscribed=True).count(),
         "to_confirm": Payment.objects.filter(status=Payment.Status.REPORTED).count(),
+        "due_soon": due_soon_count(),
         "received_month": Quote.money(_sum(Payment.objects.filter(status=Payment.Status.CONFIRMED, confirmed_at__gte=_month_start()))),
         "waiting": Quote.money(_sum(Payment.objects.filter(status__in=Payment.OPEN))),
     }
@@ -326,6 +401,7 @@ def campaigns(request):
         "items": Campaign.objects.all(), "nav": "campaigns", "sending_ready": sending_ready(),
         "subscribed": Contact.objects.filter(subscribed=True).count(),
         "to_confirm": Payment.objects.filter(status=Payment.Status.REPORTED).count(),
+        "due_soon": due_soon_count(),
         "received_month": Quote.money(_sum(Payment.objects.filter(status=Payment.Status.CONFIRMED, confirmed_at__gte=_month_start()))),
         "waiting": Quote.money(_sum(Payment.objects.filter(status__in=Payment.OPEN))),
     })

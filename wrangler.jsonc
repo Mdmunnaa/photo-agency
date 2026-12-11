@@ -29,14 +29,14 @@
 	// Public settings. Secrets (DJANGO_SECRET_KEY, ADMIN_SETUP_TOKEN, RESEND_API_KEY)
 	// are added with `npx wrangler secret put NAME` or in the dashboard, never here.
 	"vars": {
-		"STUDIO_NAME": "Kroma Post",
-		"STUDIO_EMAIL": "hello@kromapost.com",
+		"STUDIO_NAME": "Zen Edits",
+		"STUDIO_EMAIL": "hello@zenedits.com",
 		"STUDIO_LOCATION": "Savar, Dhaka, Bangladesh",
 		"STUDIO_LEGAL_ENTITY": "Edumi",
-		"SITE_URL": "https://kromapost.com",
+		"SITE_URL": "https://zenedits.com",
 		"ALLOWED_HOSTS": "*",
-		"CSRF_TRUSTED_ORIGINS": "https://*.workers.dev,https://kromapost.com,https://www.kromapost.com",
-		"DEFAULT_FROM_EMAIL": "Kroma Post <hello@kromapost.com>",
+		"CSRF_TRUSTED_ORIGINS": "https://*.workers.dev,https://zenedits.com,https://www.zenedits.com",
+		"DEFAULT_FROM_EMAIL": "Zen Edits <hello@zenedits.com>",
 		"R2_ACCOUNT_ID": "0c5dc12c8f2cb73f93d85be7d218f5c7",
 		"R2_BUCKET": "kromapost-media"
 	},

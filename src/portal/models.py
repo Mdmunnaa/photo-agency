@@ -31,6 +31,10 @@ class Project(models.Model):
     title = models.CharField(max_length=120)
     service = models.ForeignKey("studio.Service", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
+    deadline = models.DateTimeField(
+        "delivery deadline", null=True, blank=True, db_index=True,
+        help_text="Set from the approved quote's delivery date, or 24 hours after a free test comes in. Staff can change it.",
+    )
     is_free_test = models.BooleanField("free test", default=False)
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
@@ -79,6 +83,14 @@ class Project(models.Model):
             and self.client_files().count() >= self.FREE_TEST_PHOTOS
             and not self.quotes.filter(status=Quote.Status.APPROVED).exists()
         )
+
+    def deadline_from_quote(self, quote):
+        """End of the quote's delivery day, studio time."""
+        from datetime import datetime, time
+
+        if quote and quote.delivery_date:
+            self.deadline = timezone.make_aware(datetime.combine(quote.delivery_date, time(23, 59)))
+        return self.deadline
 
     def has_finals(self):
         return self.files.filter(is_final=True, is_uploaded=True).exists()

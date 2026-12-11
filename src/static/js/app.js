@@ -745,6 +745,29 @@
     }
   }
 
+  /* Deadlines: "5 h 20 m left", kept up to date while the page is open. */
+  var deadlines = document.querySelectorAll("[data-deadline]");
+  if (deadlines.length) {
+    var leftText = function (ms) {
+      var minutes = Math.floor(Math.abs(ms) / 60000);
+      var d = Math.floor(minutes / 1440), h = Math.floor((minutes % 1440) / 60), m = minutes % 60;
+      var text = d ? d + " d " + h + " h" : h ? h + " h " + m + " m" : m + " m";
+      return ms < 0 ? "Overdue " + text : text + " left";
+    };
+    var tick = function () {
+      deadlines.forEach(function (el) {
+        if (!el.dataset.deadline) return;
+        var ms = new Date(el.dataset.deadline) - Date.now();
+        el.textContent = leftText(ms);
+        el.classList.toggle("is-overdue", ms < 0);
+        el.classList.toggle("is-soon", ms >= 0 && ms < 6 * 3600000);
+        el.classList.toggle("is-today", ms >= 6 * 3600000 && ms < 86400000);
+      });
+    };
+    tick();
+    setInterval(tick, 30000);
+  }
+
   /* HQ conversation list: refreshed every 20 seconds while the tab is open. */
   var convos = document.querySelector("[data-convos]");
   if (convos) {

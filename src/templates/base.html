@@ -26,7 +26,7 @@
     {% with here=request.resolver_match.url_name %}
     <nav class="nav container-xl" aria-label="Main" data-nav>
       <a class="brand" href="{% url 'studio:home' %}">
-        <span class="brand__mark" aria-hidden="true">{% include "partials/mark.html" %}</span>
+        <span class="brand__mark" aria-hidden="true">{% include "partials/logo_mark.html" %}</span>
         <span class="brand__name">{{ STUDIO.name }}</span>
       </a>
       <button class="menu-btn" type="button" aria-controls="mainNav" aria-expanded="false" aria-label="Open menu" data-menu-btn>
@@ -75,7 +75,7 @@
       <div class="row g-5">
         <div class="col-lg-4">
           <a class="brand brand--footer" href="{% url 'studio:home' %}">
-            <span class="brand__mark" aria-hidden="true">{% include "partials/mark.html" %}</span>
+            <span class="brand__mark" aria-hidden="true">{% include "partials/logo_mark.html" %}</span>
             <span class="brand__name">{{ STUDIO.name }}</span>
           </a>
           <p class="footer-blurb">Product photos retouched by hand in Photoshop, by a small team in {{ STUDIO.location }}.</p>

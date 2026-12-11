@@ -125,17 +125,37 @@ class Page:
         self.links.append((x, H - y - h, x + w, H - y, url))
 
     def logo(self, x, y, size):
-        s = size / 36
-        self.round_rect(x, y, size, size, 10 * s, INK)
-        white = _rgb("#FFFFFF")
-        pts = lambda px, py: (x + px * s, H - (y + py * s))  # noqa: E731
-        self._op("%.3f %.3f %.3f RG %.2f w 1 J 1 j" % (*white, 2.6 * s))
-        for (ax, ay), (bx, by) in [((12.5, 9.5), (12.5, 26.5)), ((12.5, 19.5), (24, 9.5)), ((16.6, 16), (25, 26.5))]:
-            (x1, y1), (x2, y2) = pts(ax, ay), pts(bx, by)
-            self._op(f"{x1:.2f} {y1:.2f} m {x2:.2f} {y2:.2f} l S")
-        self._op("0 J 0 j")
-        for (sx, sy), color in [((9.8, 6.8), "#FFC531"), ((21.3, 6.8), "#13A9E0"), ((22.3, 23.8), "#EE3C8F"), ((9.8, 23.8), "#1DB97A")]:
-            self.round_rect(x + sx * s, y + sy * s, 5.4 * s, 5.4 * s, 1.2 * s, color)
+        """The app icon: the enso on an ink square, with its yellow anchor (same shapes as favicon.svg)."""
+        import math
+
+        s = size / 64
+        self.round_rect(x, y, size, size, 15 * s, INK)
+
+        def pt(px, py):
+            return x + px * s, H - (y + py * s)
+
+        def arc(cx, cy, r, a0, a1):
+            """Cubic Bezier pieces of a circle arc from angle a0 to a1 (degrees, clockwise on screen)."""
+            pieces = max(1, math.ceil(abs(a1 - a0) / 90))
+            step = (a1 - a0) / pieces
+            out = []
+            for n in range(pieces):
+                t1, t2 = math.radians(a0 + n * step), math.radians(a0 + (n + 1) * step)
+                k = 4 / 3 * math.tan((t2 - t1) / 4)
+                p0 = (cx + r * math.cos(t1), cy + r * math.sin(t1))
+                p3 = (cx + r * math.cos(t2), cy + r * math.sin(t2))
+                p1 = (p0[0] - k * r * math.sin(t1), p0[1] + k * r * math.cos(t1))
+                p2 = (p3[0] + k * r * math.sin(t2), p3[1] - k * r * math.cos(t2))
+                out.append("%.2f %.2f %.2f %.2f %.2f %.2f c" % (*pt(*p1), *pt(*p2), *pt(*p3)))
+            return out
+
+        a, b = -22, 282
+        start = pt(32 + 22 * math.cos(math.radians(a)), 33 + 22 * math.sin(math.radians(a)))
+        inner_b = pt(33.8 + 15.4 * math.cos(math.radians(b)), 31.2 + 15.4 * math.sin(math.radians(b)))
+        path = ["1 1 1 rg", "%.2f %.2f m" % start] + arc(32, 33, 22, a, b)
+        path += ["%.2f %.2f l" % inner_b] + arc(33.8, 31.2, 15.4, b, a) + ["h f"]
+        self._op(" ".join(path))
+        self.round_rect(x + 32.04 * s, y + 9.06 * s, 9.5 * s, 9.5 * s, 1.3 * s, "#FFC531")
 
     def render(self, title):
         content = zlib.compress(b"\n".join(self.ops))
