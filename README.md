@@ -1,6 +1,6 @@
-# Kroma Post website
+# Zen Edits website
 
-Website for Kroma Post, a product photo retouching studio. Built with Django 5.2 (LTS), with no CSS or JavaScript framework.
+Website for Zen Edits (formerly Kroma Post), a product photo retouching studio. Built with Django 5.2 (LTS), with no CSS or JavaScript framework.
 
 Look and speed, in short:
 
@@ -103,8 +103,8 @@ Set these in `.env` on the server:
 ```
 DEBUG=False
 SECRET_KEY=<long random string>
-ALLOWED_HOSTS=kromapost.com,www.kromapost.com
-CSRF_TRUSTED_ORIGINS=https://kromapost.com,https://www.kromapost.com
+ALLOWED_HOSTS=zenedits.com,www.zenedits.com
+CSRF_TRUSTED_ORIGINS=https://zenedits.com,https://www.zenedits.com
 DATABASE_URL=postgres://user:password@localhost:5432/kromapost
 ```
 
@@ -120,12 +120,24 @@ gunicorn config.wsgi:application --chdir src   # PythonAnywhere: point its WSGI 
 
 Static files are served by WhiteNoise. Uploaded files are served by Django at `/media/`; customers' free-test photos there are only visible to logged-in staff.
 
+## Brand and domain
+
+The studio is **Zen Edits** (it started as Kroma Post). The logo is an enso, the zen brush circle, drawn as a pen path with its anchor and handle: `templates/partials/logo_mark.html` beside the name, `templates/partials/mark.html` as the square app icon (chat avatar), `static/img/favicon.svg`, and the same shapes in `portal/pdf.py` for invoices. The name, email and site address come from `STUDIO_NAME`, `STUDIO_EMAIL` and `SITE_URL` in `wrangler.jsonc`.
+
+The Worker, the D1 database and the R2 bucket keep their old `kromapost` names: renaming them would change the workers.dev address and the bindings for no visible gain. To move the site to zenedits.com once the domain is bought:
+
+1. Add zenedits.com to the same Cloudflare account (buying it through Cloudflare Registrar does this).
+2. Workers & Pages > kromapost > Settings > Domains & Routes: add `zenedits.com` and `www.zenedits.com` as custom domains.
+3. Google sign-in: add `https://zenedits.com/account/google/callback/` to the OAuth client's redirect URIs.
+4. Resend: verify the zenedits.com domain so emails can come from hello@zenedits.com.
+
 ## Where the code runs
 
 `wrangler.jsonc` sets `placement.region` so the Worker runs next to the D1 database (its primary copy is in Atlanta), not next to each visitor. A signed-in page makes 10 to 20 queries; run near a visitor in Bangladesh, each would cross the ocean (about 250 ms each). Next to the database they take a few milliseconds, so the page costs one trip instead of twenty. Static files are still served from the location nearest the visitor. If the database ever moves, change the region to match.
 
 ## Client accounts, HQ and email marketing
 
+- **Deliveries** in HQ lists the work that hasn't gone back to the client, soonest deadline first, with a live "hours left" count and overdue rows marked. A project's deadline is set from its approved quote's delivery date (end of that day, Dhaka time) or 24 hours after a free test comes in, and staff can change it on that page or in the project. The sidebar shows how many are overdue or due within a day.
 - **Free test** at `/free-test/` is one page: the photo, what to do with it, and (for new visitors) name, email and password. Sending it creates the account and the free-test project, then uploads the photo at full quality straight into it. Every "Try 1 photo free" button leads there.
 - **Clients** sign up at `/account/signup/` (email and password, or Google) and get a portal at `/portal/`: one chat per project, with files in both directions.
 - **HQ** at `/hq/` is for staff accounts: project chats, free tests, website messages, clients, contacts and campaigns. Site content is still edited in `/admin/`.
@@ -144,7 +156,7 @@ Secrets to add to the Worker (Settings > Variables and Secrets, type Secret):
 The R2 bucket also needs a CORS rule so browsers can upload to it:
 
 ```json
-[{"AllowedOrigins": ["https://kromapost.smmahib.workers.dev", "https://kromapost.com", "https://www.kromapost.com"],
+[{"AllowedOrigins": ["https://kromapost.smmahib.workers.dev", "https://zenedits.com", "https://www.zenedits.com"],
   "AllowedMethods": ["PUT", "GET", "HEAD"], "AllowedHeaders": ["content-type"], "ExposeHeaders": ["ETag"], "MaxAgeSeconds": 3600}]
 ```
 

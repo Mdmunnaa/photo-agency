@@ -1,5 +1,5 @@
 """
-Django settings for the Kroma Post website.
+Django settings for the Zen Edits website.
 
 The same code runs in two places:
 
@@ -62,7 +62,7 @@ if not SECRET_KEY:
         from django.core.exceptions import ImproperlyConfigured
 
         raise ImproperlyConfigured("Set the DJANGO_SECRET_KEY secret on the Worker.")
-    SECRET_KEY = "dev-only-change-me-kroma-post"
+    SECRET_KEY = "dev-only-change-me-zen-edits"
 ALLOWED_HOSTS = setting_list("ALLOWED_HOSTS", "*" if ON_CLOUDFLARE else "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = setting_list(
     "CSRF_TRUSTED_ORIGINS", "https://*.workers.dev" if ON_CLOUDFLARE else ""
@@ -215,7 +215,7 @@ EMAIL_PORT = int(setting("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = setting("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = setting("EMAIL_HOST_PASSWORD")
 EMAIL_USE_TLS = setting_bool("EMAIL_USE_TLS", True)
-DEFAULT_FROM_EMAIL = setting("DEFAULT_FROM_EMAIL", "Kroma Post <hello@kromapost.com>")
+DEFAULT_FROM_EMAIL = setting("DEFAULT_FROM_EMAIL", "Zen Edits <hello@zenedits.com>")
 
 # Client accounts. Clients sign up with email and password, or with Google.
 LOGIN_URL = "portal:login"
@@ -240,7 +240,7 @@ PORTAL_DIRECT_MAX_MB = int(setting("PORTAL_DIRECT_MAX_MB", "8" if ON_CLOUDFLARE 
 
 # Email marketing (HQ > Campaigns). Sending needs RESEND_API_KEY and a domain
 # verified in Resend.
-MARKETING_FROM_EMAIL = setting("MARKETING_FROM_EMAIL") or setting("DEFAULT_FROM_EMAIL", "Kroma Post <hello@kromapost.com>")
+MARKETING_FROM_EMAIL = setting("MARKETING_FROM_EMAIL") or setting("DEFAULT_FROM_EMAIL", "Zen Edits <hello@zenedits.com>")
 
 # One-time admin setup: open /setup/<ADMIN_SETUP_TOKEN>/ to create the first
 # admin user. The page switches itself off once an admin exists.
@@ -248,12 +248,12 @@ ADMIN_SETUP_TOKEN = setting("ADMIN_SETUP_TOKEN")
 
 # Studio details used across the site (footer, contact page, emails).
 STUDIO = {
-    "name": setting("STUDIO_NAME", "Kroma Post"),
-    "email": setting("STUDIO_EMAIL", "hello@kromapost.com"),
+    "name": setting("STUDIO_NAME", "Zen Edits"),
+    "email": setting("STUDIO_EMAIL", "hello@zenedits.com"),
     "whatsapp": setting("STUDIO_WHATSAPP"),  # digits only, e.g. 8801XXXXXXXXX
     "location": setting("STUDIO_LOCATION", "Savar, Dhaka, Bangladesh"),
     "legal_entity": setting("STUDIO_LEGAL_ENTITY", "Edumi"),
-    "site_url": setting("SITE_URL", "https://kromapost.com"),
+    "site_url": setting("SITE_URL", "https://zenedits.com"),
 }
 
 if not DEBUG:

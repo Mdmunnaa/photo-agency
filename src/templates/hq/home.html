@@ -5,6 +5,7 @@
 <div class="stat-grid">
   <a class="stat {% if stats.unread %}stat--alert{% endif %}" href="{% url 'hq:inbox' %}?show=unread"><b>{{ stats.unread }}</b><span>Chats waiting for a reply</span></a>
   <a class="stat {% if stats.tests %}stat--alert{% endif %}" href="{% url 'hq:tests' %}?show=new"><b>{{ stats.tests }}</b><span>New free tests</span></a>
+  <a class="stat {% if stats.due_soon %}stat--alert{% endif %}" href="{% url 'hq:deliveries' %}"><b>{{ stats.due_soon }}</b><span>Deliveries due in 24 hours</span></a>
   <a class="stat {% if stats.to_confirm %}stat--alert{% endif %}" href="{% url 'hq:payments' %}?show=reported"><b>{{ stats.to_confirm }}</b><span>Payments to confirm</span></a>
   <a class="stat" href="{% url 'hq:inquiries' %}"><b>{{ stats.inquiries }}</b><span>Website messages to answer</span></a>
   <a class="stat" href="{% url 'hq:inbox' %}"><b>{{ stats.open }}</b><span>Open projects</span></a>

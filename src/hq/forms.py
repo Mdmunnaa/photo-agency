@@ -73,6 +73,19 @@ class StatusForm(forms.ModelForm):
         fields = ["status"]
 
 
+class DeadlineForm(forms.ModelForm):
+    """The delivery deadline, in studio time (Dhaka)."""
+
+    class Meta:
+        model = Project
+        fields = ["deadline"]
+        widgets = {"deadline": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["deadline"].input_formats = ["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"]
+
+
 class PaymentSettingsForm(forms.ModelForm):
     class Meta:
         model = PaymentSettings

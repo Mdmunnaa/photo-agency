@@ -1,4 +1,5 @@
 import mimetypes
+from datetime import timedelta
 from io import StringIO
 from pathlib import PurePosixPath
 
@@ -10,6 +11,7 @@ from django.core.files.storage import default_storage
 from django.core.mail import EmailMessage
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.generic import TemplateView
 
 from hq.models import Contact
@@ -164,7 +166,9 @@ def free_test(request):
                 user = create_client(request, signup.cleaned_data)
             d = form.cleaned_data
             label = d["service"].tab_label if d["service"] else "1 photo"
-            project = Project.objects.create(client=user, is_free_test=True, service=d["service"], title=f"Free test: {label}")
+            # We promise the free photo back within 24 hours.
+            project = Project.objects.create(client=user, is_free_test=True, service=d["service"], title=f"Free test: {label}",
+                                             deadline=timezone.now() + timedelta(hours=24))
             lines = [d["notes"].strip(), "", f"Usual volume: {dict(TrialRequest.VOLUMES)[d['volume']]}"]
             if d["website"]:
                 lines.append(f"Website: {d['website']}")

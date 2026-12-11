@@ -5,11 +5,12 @@ def hq_counts(request):
     from portal.models import Payment
     from studio.models import ContactMessage
 
-    from .views import new_free_tests, unread_projects
+    from .views import due_soon_count, new_free_tests, unread_projects
 
     return {"hq_counts": {
         "unread": unread_projects().count(),
         "tests": new_free_tests(),
         "inquiries": ContactMessage.objects.filter(handled=False).count(),
         "payments": Payment.objects.filter(status=Payment.Status.REPORTED).count(),
+        "deliveries": due_soon_count(),
     }}

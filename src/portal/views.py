@@ -460,6 +460,8 @@ def quote_approve(request, pk):
     if project.status in (Project.Status.NEW, Project.Status.DELIVERED):
         Project.objects.filter(pk=project.pk).update(status=Project.Status.IN_PROGRESS)
         project.status = Project.Status.IN_PROGRESS
+    if project.deadline_from_quote(quote):
+        Project.objects.filter(pk=project.pk).update(deadline=project.deadline)
     msg = post_event(project, request.user, f"Quote {quote.number} approved: {quote.total}")
     notify(request, msg)
     if quote.advance_percent and quote.advance_cents:

@@ -1,7 +1,7 @@
 [project]
 name = "kromapost"
 version = "0.1.0"
-description = "Kroma Post website (Django on Cloudflare Python Workers)"
+description = "Zen Edits website (Django on Cloudflare Python Workers)"
 readme = "README.md"
 requires-python = ">=3.13"
 # Packages bundled into the Cloudflare Worker.

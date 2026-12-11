@@ -7,8 +7,8 @@ from studio.sitemaps import ServiceSitemap, StaticSitemap
 from hq.views import unsubscribe
 from studio.views import media, setup_admin
 
-admin.site.site_header = "Kroma Post admin"
-admin.site.site_title = "Kroma Post"
+admin.site.site_header = "Zen Edits admin"
+admin.site.site_title = "Zen Edits"
 admin.site.index_title = "Website content and requests"
 
 urlpatterns = [

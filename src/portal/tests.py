@@ -26,7 +26,7 @@ def make_client(email="anna@studio.com", password="Very-long-pass-123"):
 
 
 @override_settings(MEDIA_ROOT=MEDIA, R2_ACCESS_KEY_ID="", R2_SECRET_ACCESS_KEY="", STUDIO={
-    "name": "Kroma Post", "email": "studio@example.com", "whatsapp": "", "location": "Savar", "legal_entity": "Edumi", "site_url": "",
+    "name": "Zen Edits", "email": "studio@example.com", "whatsapp": "", "location": "Savar", "legal_entity": "Edumi", "site_url": "",
 })
 class PortalTests(TestCase):
     @classmethod
@@ -272,7 +272,7 @@ class QuoteAndPaymentTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=MEDIA, R2_ACCESS_KEY_ID="", R2_SECRET_ACCESS_KEY="", STUDIO={
-    "name": "Kroma Post", "email": "studio@example.com", "whatsapp": "", "location": "Savar", "legal_entity": "Edumi", "site_url": "",
+    "name": "Zen Edits", "email": "studio@example.com", "whatsapp": "", "location": "Savar", "legal_entity": "Edumi", "site_url": "",
 })
 class AdvancePaymentTests(TestCase):
     def setUp(self):
@@ -495,8 +495,8 @@ class ChatSpeedTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=MEDIA, R2_ACCESS_KEY_ID="", R2_SECRET_ACCESS_KEY="", STUDIO={
-    "name": "Kroma Post", "email": "studio@example.com", "whatsapp": "", "location": "Savar, Dhaka, Bangladesh",
-    "legal_entity": "Edumi", "site_url": "https://kromapost.com",
+    "name": "Zen Edits", "email": "studio@example.com", "whatsapp": "", "location": "Savar, Dhaka, Bangladesh",
+    "legal_entity": "Edumi", "site_url": "https://zenedits.com",
 })
 class InvoicePdfTests(TestCase):
     def setUp(self):
@@ -533,7 +533,7 @@ class InvoicePdfTests(TestCase):
         # The payment request email carries the invoice.
         request_mail = [m for m in mail.outbox if m.subject.startswith("Payment request")][0]
         name, content, kind = request_mail.attachments[0]
-        self.assertEqual((name, kind), (f"Kroma-Post-invoice-{pay.number}.pdf", "application/pdf"))
+        self.assertEqual((name, kind), (f"Zen-Edits-invoice-{pay.number}.pdf", "application/pdf"))
         self.assertTrue(content.startswith(b"%PDF-1.4"))
 
         url = reverse("portal:payment_pdf", args=[pay.pk])
@@ -558,7 +558,7 @@ class InvoicePdfTests(TestCase):
         self.client.post(reverse("portal:payment_confirm", args=[pay.pk]))
         receipt_mail = mail.outbox[-1]
         self.assertEqual(receipt_mail.to, [self.client_user.email])
-        self.assertEqual(receipt_mail.attachments[0][0], f"Kroma-Post-receipt-{pay.number}.pdf")
+        self.assertEqual(receipt_mail.attachments[0][0], f"Zen-Edits-receipt-{pay.number}.pdf")
         self.client.force_login(self.client_user)
         text = self.text_of(self.client.get(url).content)
         self.assertIn("RECEIPT", text)

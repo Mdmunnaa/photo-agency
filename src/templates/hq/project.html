@@ -20,6 +20,17 @@
   </div>
   <aside class="inbox__details side-panel" id="details" data-details>
     <div class="side-block">
+      <h2 class="side-block__title">Delivery deadline</h2>
+      {% if project.deadline %}
+      <p class="dl-when"><b>{{ project.deadline|date:"D j M, g:i a" }}</b><span class="left {{ project.deadline|deadline_state }}" data-deadline="{{ project.deadline|date:'c' }}">{{ project.deadline|time_left }}</span></p>
+      {% else %}
+      <p class="side-empty">No deadline yet. It's set when the client approves a quote with a delivery date, or set one here.</p>
+      {% endif %}
+      <form method="post" action="{% url 'hq:set_deadline' project.pk %}" class="status-form">{% csrf_token %}
+        <label class="visually-hidden" for="id_deadline">Deadline (Dhaka time)</label>{{ deadline_form.deadline }}<button type="submit" class="mini-btn">Save</button>
+      </form>
+    </div>
+    <div class="side-block">
       <h2 class="side-block__title">Project status</h2>
       <form method="post" action="{% url 'hq:project_status' project.pk %}" class="status-form">{% csrf_token %}
         <label class="visually-hidden" for="id_status">Status</label>{{ status_form.status }}<button type="submit" class="mini-btn">Save</button>

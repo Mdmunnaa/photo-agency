@@ -1,5 +1,5 @@
 /* =====================================================================
-   Kroma Post: accounts, client portal and HQ.
+   Zen Edits: accounts, client portal and HQ.
    Loaded after site.css, which holds the colors, type and grid.
    ===================================================================== */
 
@@ -611,3 +611,26 @@ a.file-row:hover .file-row__dl { background: var(--ink); color: #fff; }
 .pay-card__pdf svg { width: 15px; height: 15px; color: var(--slate); }
 .pay-card__pdf:hover { color: var(--blue-text); text-decoration: underline; text-underline-offset: 3px; }
 .pay-table__pdf { display: inline-block; margin-top: 4px; font-size: .75rem; font-weight: 650; color: var(--blue-text) !important; }
+
+/* Deliveries and deadlines */
+.left { display: inline-block; font-size: .8125rem; font-weight: 700; white-space: nowrap; color: var(--ink); background: var(--alabaster); border: 1px solid var(--hairline); border-radius: 999px; padding: 3px 10px; }
+.left.is-today { background: #FFF3CF; border-color: #FFE08A; color: #6B4E00; }
+.left.is-soon { background: #FFE7DC; border-color: #FFC2A8; color: #9A3412; }
+.left.is-overdue { background: #FFE4E2; border-color: #FFB4AE; color: #B42318; }
+.dl-table td { vertical-align: middle; }
+.dl-table tr.is-overdue td:first-child { box-shadow: inset 3px 0 0 #E5484D; }
+.dl-table__title { color: var(--ink); font-weight: 650; }
+.dl-table__open { text-align: right; }
+.dl-form { display: flex; gap: 6px; align-items: center; margin: 0; }
+.dl-form input, .status-form input[type=datetime-local] { font: inherit; font-size: .8125rem; color: var(--ink); border: 1px solid var(--hairline); border-radius: 3px; padding: 6px 8px; background: var(--paper); min-width: 0; }
+.dl-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; font-size: .875rem; }
+@media (max-width: 767.98px) {
+  .dl-table thead { display: none; }
+  .dl-table, .dl-table tbody, .dl-table tr, .dl-table td { display: block; width: 100%; }
+  .dl-table tr { padding: 14px 16px; border-bottom: 1px solid var(--hairline); }
+  .dl-table td { padding: 3px 0; border: 0; }
+  .dl-table tr.is-overdue td:first-child { box-shadow: none; }
+  .dl-table tr.is-overdue { box-shadow: inset 3px 0 0 #E5484D; }
+  .dl-table__open { text-align: left; }
+  .dl-form { margin-top: 6px; }
+}
