@@ -15,12 +15,16 @@ SRC_DIR = Path(__file__).resolve().parent.parent  # .../src
 BASE_DIR = SRC_DIR.parent  # repository root
 
 try:  # Only importable inside the Cloudflare Workers runtime.
-    from workers import env as cf_env  # type: ignore
+    import workers  # type: ignore  # noqa: F401
 
     ON_CLOUDFLARE = True
 except ImportError:
-    cf_env = None
     ON_CLOUDFLARE = False
+
+# On Cloudflare, Django is started once at deploy time and kept in a memory snapshot (see
+# config/boot.py). While that happens this flag is set: settings take their defaults instead of
+# reading the Worker's variables and secrets, which are read again on the first real request.
+SNAPSHOT = os.environ.get("ZEN_EDITS_SNAPSHOT") == "1"
 
 
 def load_env_file(path):
@@ -41,8 +45,12 @@ if not ON_CLOUDFLARE:
 
 def setting(name, default=""):
     """Read a setting from Cloudflare vars/secrets, or from the environment."""
+    if SNAPSHOT:
+        return default
     if ON_CLOUDFLARE:
-        value = getattr(cf_env, name, None)
+        from workers import env  # fetched each time, so no reference to it is kept in memory
+
+        value = getattr(env, name, None)
         return default if value is None else str(value)
     return os.environ.get(name, default)
 
@@ -58,7 +66,7 @@ def setting_list(name, default=""):
 DEBUG = setting_bool("DEBUG", not ON_CLOUDFLARE)
 SECRET_KEY = setting("DJANGO_SECRET_KEY") or setting("SECRET_KEY")
 if not SECRET_KEY:
-    if ON_CLOUDFLARE and not DEBUG:
+    if ON_CLOUDFLARE and not DEBUG and not SNAPSHOT:
         from django.core.exceptions import ImproperlyConfigured
 
         raise ImproperlyConfigured("Set the DJANGO_SECRET_KEY secret on the Worker.")
@@ -82,6 +90,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "studio.middleware.ServerTiming",
     "django.middleware.security.SecurityMiddleware",
     "studio.middleware.AnonymousPageCache",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -93,7 +102,7 @@ MIDDLEWARE = [
 ]
 if not ON_CLOUDFLARE:
     # On Cloudflare, static files are served by Workers Static Assets instead.
-    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    MIDDLEWARE.insert(2, "whitenoise.middleware.WhiteNoiseMiddleware")  # right after SecurityMiddleware
     if setting_bool("GZIP_PAGES", False):
         # Cloudflare compresses pages at the edge; this does the same for local speed tests.
         MIDDLEWARE.insert(0, "django.middleware.gzip.GZipMiddleware")
