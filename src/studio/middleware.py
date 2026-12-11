@@ -7,8 +7,10 @@ and pages that set a cookie (every page with a form does, for its CSRF token) ar
 """
 import time
 
+from urllib.parse import urlsplit
+
 from django.conf import settings
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponsePermanentRedirect
 from django.utils.cache import patch_vary_headers
 
 _PAGES = {}
@@ -23,6 +25,27 @@ BROWSER_CACHE = "private, max-age=60, stale-while-revalidate=600"
 
 def clear():
     _PAGES.clear()
+
+
+class CanonicalHost:
+    """Sends www.zenedits.com to zenedits.com (the host in SITE_URL), keeping the path.
+
+    One address means one set of login cookies, a Google sign-in that returns to the address
+    registered with Google, and one site in search results.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        canonical = urlsplit(settings.STUDIO.get("site_url", "")).hostname
+        host = request.META.get("HTTP_HOST", "").split(":")[0].lower()
+        if canonical and host == f"www.{canonical}":
+            response = HttpResponsePermanentRedirect(f"https://{canonical}{request.get_full_path()}")
+            if request.method not in ("GET", "HEAD"):
+                response.status_code = 308  # keeps the method and form data
+            return response
+        return self.get_response(request)
 
 
 _served = 0  # requests answered by this copy of the Worker
