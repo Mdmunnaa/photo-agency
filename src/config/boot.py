@@ -40,31 +40,15 @@ def prepare():
     os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "1")  # as django_cf sets for each request
     os.environ[SNAPSHOT_FLAG] = "1"
     try:
-        _import_multiprocessing()
+        # Django's SQLite code (under the D1 backend) imports multiprocessing, which draws random
+        # bytes at import. Random numbers are normally refused while the snapshot is made, but
+        # Cloudflare's runtime allows that one draw (its multiprocessing_process_context).
         from config.wsgi import application
 
         _app = application
         warm()
     finally:
         os.environ.pop(SNAPSHOT_FLAG, None)
-
-
-def _import_multiprocessing():
-    """Django's SQLite code (which the D1 backend builds on) imports multiprocessing, and that
-    draws 32 random bytes at import, as a key for talking to child processes. Random numbers
-    can't be drawn while Cloudflare makes the snapshot (the deploy would stop), and a Worker never
-    starts child processes, so it's imported here with a key of zeros instead."""
-    import sys
-
-    if "multiprocessing.process" in sys.modules:
-        return
-    real = os.urandom
-    os.urandom = lambda n: bytes(n)
-    try:
-        import multiprocessing  # noqa: F401
-        import multiprocessing.process  # noqa: F401
-    finally:
-        os.urandom = real
 
 
 def warm():
