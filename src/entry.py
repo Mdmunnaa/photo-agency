@@ -2,21 +2,22 @@
 import os
 import traceback
 
-from django_cf import DjangoCF, handle_wsgi
+from django_cf import handle_wsgi
 from workers import Response, WorkerEntrypoint
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
+# Start Django here, at the top level: Cloudflare runs this once when the Worker is deployed and
+# keeps a memory snapshot of the result, so new copies of the Worker start ready (config/boot.py).
+from config import boot  # noqa: E402
 
-class Default(DjangoCF, WorkerEntrypoint):
-    def get_app(self):
-        from config.wsgi import application
+boot.prepare()
 
-        return application
 
+class Default(WorkerEntrypoint):
     async def fetch(self, request):
         try:
-            app = self.get_app()
+            app = boot.application()
         except Exception as exc:  # e.g. a missing secret: say so instead of a bare Error 1101
             print(traceback.format_exc())
             return Response(

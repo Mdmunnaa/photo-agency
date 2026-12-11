@@ -5,7 +5,8 @@
   data-last-id="{{ last_id }}" data-first-id="{% if thread %}{{ thread.0.pk }}{% else %}0{% endif %}" data-stamp="{{ stamp }}"
   data-max-mb="{{ max_mb }}" data-seen-at="{{ seen_at }}"
   {% if free_test_for_client %}data-free-test="1" data-client-files="{{ client_file_count }}"{% endif %}
-  {% if upload_locked %}data-upload-locked="1"{% endif %}>
+  {% if upload_locked %}data-upload-locked="1"{% endif %}
+  {% if read_on_open %}data-read-on-open="1"{% endif %}>
 
   <header class="chat__head">
     {% if user.is_staff %}

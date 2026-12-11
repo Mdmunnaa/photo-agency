@@ -139,11 +139,25 @@ def new_project(request):
     return render(request, "portal/new_project.html", {"form": form})
 
 
+def is_prefetch(request):
+    """Chrome fetches a page while the pointer rests on its link (see app_base.html). Such a
+    request may never be shown, so it mustn't change anything, like marking messages read."""
+    return "prefetch" in request.headers.get("Sec-Purpose", "") or request.headers.get("Purpose") == "prefetch"
+
+
+def open_project(request, project):
+    """Mark the conversation read, or leave that to the page when it was fetched ahead of a click."""
+    if is_prefetch(request):
+        return {"read_on_open": True}
+    project.mark_read(request.user)
+    return {}
+
+
 @_client_only
 def project(request, pk):
     project = get_object_or_404(Project.objects.select_related("service"), pk=pk, client=request.user)
-    project.mark_read(request.user)
-    return render(request, "portal/project.html", thread_context(request, project))
+    extra = open_project(request, project)
+    return render(request, "portal/project.html", {**thread_context(request, project), **extra})
 
 
 PAGE = 50  # messages loaded at a time; older ones load when the reader scrolls up
@@ -408,6 +422,8 @@ def thread(request, pk):
             project.status = Project.Status.DELIVERED
         notify(request, msg)
         return chat_reply(request, project, _after(request))
+    if request.GET.get("read") == "1":  # first check from a page that was fetched ahead of the click
+        project.mark_read(request.user)
     before = request.GET.get("before", "")
     if before.isdigit():
         msgs, more = load_messages(project, before=int(before))

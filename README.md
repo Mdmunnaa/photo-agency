@@ -6,8 +6,11 @@ Look and speed, in short:
 
 - Colors and type live at the top of `src/static/css/site.css`: a six-color wheel (one color per service, set in the admin as each service's color), the pen-path blue for buttons and links, and Mona Sans (self-hosted in `src/static/fonts`, wide for headings).
 - The portal and HQ load `app.css` on top of `site.css`.
-- CSS, JS and the font are linked with `?v=<hash of their contents>`; `cloudflare/_headers` (copied into the published assets by `collectstatic`) lets browsers keep them for 30 days.
-- Pages for signed-out visitors are kept in memory for 5 minutes (`PAGE_CACHE_SECONDS`, see `studio/middleware.py`). Saving a service, photo pair, FAQ or team member in the admin clears them.
+- CSS, JS and the font are linked with `?v=<hash of their contents>`; `cloudflare/_headers` (copied into the published assets by `collectstatic`) lets browsers keep them for 30 days. `collectstatic` also writes the hash to `src/studio/asset_version.txt`, because the Worker can't read those files itself.
+- Pages for signed-out visitors are kept in memory for 5 minutes (`PAGE_CACHE_SECONDS`, see `studio/middleware.py`), and browsers may reuse them for a minute. Saving a service, photo pair, FAQ or team member in the admin clears them.
+- Django starts at deploy time, inside the memory snapshot Cloudflare keeps of the Worker (`src/config/boot.py`), so a new copy of the Worker doesn't spend seconds starting up before it answers. The Worker's variables and secrets are read on each copy's first request instead.
+- Every response has a `Server-Timing` header (how long Django took, which request this was on that copy of the Worker), visible in the browser's developer tools.
+- Chrome loads a page while the pointer rests on its link (speculation rules in `base.html` and `app_base.html`).
 - Demo photos from Unsplash are requested at the size they're shown (`img_w` and `img_srcset` in `studio/templatetags/studio_tags.py`).
 
 It runs on **Cloudflare Workers** (Python), with the database in **D1** and uploaded photos in **R2**. The same code also runs on a normal server or your computer with SQLite or PostgreSQL.

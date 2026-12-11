@@ -588,3 +588,29 @@ class InvoicePdfTests(TestCase):
         payload = resend_payload(msg)
         self.assertEqual(payload["attachments"][0]["filename"], "invoice.pdf")
         self.assertEqual(base64.b64decode(payload["attachments"][0]["content"]), b"%PDF-1.4 test")
+
+
+class PrefetchTests(TestCase):
+    """Chrome loads app pages while the pointer rests on a link (speculation rules in app_base.html)."""
+
+    def setUp(self):
+        self.client_user = make_client()
+        self.project = Project.objects.create(client=self.client_user, title="Spring catalog")
+        self.client.force_login(self.client_user)
+        self.url = reverse("portal:project", args=[self.project.pk])
+
+    def test_page_fetched_ahead_is_marked_read_only_once_it_is_shown(self):
+        res = self.client.get(self.url, headers={"Sec-Purpose": "prefetch"})
+        self.assertContains(res, 'data-read-on-open="1"')
+        self.assertContains(res, 'type="speculationrules"')
+        self.project.refresh_from_db()
+        self.assertIsNone(self.project.client_read_at)
+        self.client.get(reverse("portal:thread", args=[self.project.pk]) + "?after=0&read=1")
+        self.project.refresh_from_db()
+        self.assertIsNotNone(self.project.client_read_at)
+
+    def test_opening_a_page_normally_marks_it_read_at_once(self):
+        res = self.client.get(self.url)
+        self.assertNotContains(res, "data-read-on-open")
+        self.project.refresh_from_db()
+        self.assertIsNotNone(self.project.client_read_at)

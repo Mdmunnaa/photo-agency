@@ -211,16 +211,21 @@
       var idle = Date.now() - lastActivity;
       timer = setTimeout(poll, idle < 60000 ? 3000 : idle < 300000 ? 7000 : 15000);
     }
+    /* A page Chrome fetched ahead of the click (see app_base.html) wasn't marked as read then:
+       the first check after it's shown does that, and runs at once. */
+    var readOnOpen = chat.dataset.readOnOpen === "1";
     function poll() {
       clearTimeout(timer);
       if (busy || document.visibilityState !== "visible") { schedule(); return; }
-      fetch(url + "?after=" + lastId + "&stamp=" + encodeURIComponent(stamp), { credentials: "same-origin" })
+      var read = readOnOpen ? "&read=1" : "";
+      readOnOpen = false;
+      fetch(url + "?after=" + lastId + "&stamp=" + encodeURIComponent(stamp) + read, { credentials: "same-origin" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) { if (d) apply(d); })
         .catch(function () {})
         .then(schedule);
     }
-    schedule();
+    if (readOnOpen) poll(); else schedule();
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "visible") {
         unseen = 0; document.title = baseTitle; lastActivity = Date.now(); poll();

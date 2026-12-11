@@ -9,14 +9,46 @@ import time
 
 from django.conf import settings
 from django.http import HttpResponse
+from django.utils.cache import patch_vary_headers
 
 _PAGES = {}
 _MAX_PAGES = 200
 _SKIP_PREFIXES = ("/admin", "/portal", "/hq", "/account", "/media", "/setup", "/static")
 
+# Browsers may show a public page they loaded in the last minute again without asking, and for
+# ten minutes show their copy at once while fetching a fresh one in the background. Only for
+# visitors who aren't signed in ("Vary: Cookie": signing in makes it a different page).
+BROWSER_CACHE = "private, max-age=60, stale-while-revalidate=600"
+
 
 def clear():
     _PAGES.clear()
+
+
+_served = 0  # requests answered by this copy of the Worker
+
+
+class ServerTiming:
+    """Adds a Server-Timing header: how long Django took, and whether this copy of the Worker had
+    just started (shown in the browser's developer tools, and used to check the site's speed)."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        global _served
+        start = time.perf_counter()
+        response = self.get_response(request)
+        _served += 1
+        parts = [f"app;dur={(time.perf_counter() - start) * 1000:.1f}", f'copy;desc="request {_served}"']
+        if _served == 1:
+            from config import boot
+
+            if boot.refresh_ms is not None:
+                state = "fresh" if boot.settings_fresh() else "stale"
+                parts.append(f'boot;dur={boot.refresh_ms:.1f};desc="settings {state}"')
+        response["Server-Timing"] = ", ".join(parts)
+        return response
 
 
 class AnonymousPageCache:
@@ -41,6 +73,9 @@ class AnonymousPageCache:
 
         response = self.get_response(request)
         if self._storable(response):
+            if "Cache-Control" not in response:
+                response["Cache-Control"] = BROWSER_CACHE
+            patch_vary_headers(response, ["Cookie"])
             if len(_PAGES) >= _MAX_PAGES:
                 _PAGES.clear()
             headers = [(k, v) for k, v in response.items() if k.lower() not in ("set-cookie", "content-length")]

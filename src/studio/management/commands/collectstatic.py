@@ -1,7 +1,9 @@
-"""collectstatic, plus two files for the published assets:
+"""collectstatic, plus three more files:
 
 - Cloudflare's cache rules (cloudflare/_headers -> public/_headers)
 - robots.txt (public/robots.txt), so crawlers get it straight from the edge
+- src/studio/asset_version.txt: the hash of the CSS, JS and font files, which the pages add to
+  their links (?v=...). The Worker can't read those files itself, so it reads this.
 
 Workers Builds runs `manage.py collectstatic` before deploying, so this is where they
 get into the published assets.
@@ -16,6 +18,9 @@ from django.contrib.staticfiles.management.commands.collectstatic import Command
 class Command(BaseCommand):
     def handle(self, **options):
         result = super().handle(**options)
+        from studio.context_processors import VERSION_FILE, compute_asset_version
+
+        VERSION_FILE.write_text(compute_asset_version() + "\n")
         source = settings.BASE_DIR / "cloudflare" / "_headers"
         target = settings.BASE_DIR / "public" / "_headers"
         if source.exists() and target.parent.exists():

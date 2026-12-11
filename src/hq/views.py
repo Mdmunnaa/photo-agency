@@ -15,7 +15,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from portal.models import Payment, PaymentSettings, Project, Quote
-from portal.views import thread_context
+from portal.views import open_project, thread_context
 from studio.email import send_batch
 from studio.http import HttpError
 from studio.models import ContactMessage, TrialRequest
@@ -128,8 +128,8 @@ def inbox(request):
 @staff_required
 def project(request, pk):
     project = get_object_or_404(Project.objects.select_related("client", "service", "client__client_profile"), pk=pk)
-    project.mark_read(request.user)
     ctx = thread_context(request, project)
+    ctx.update(open_project(request, project))
     ctx.update(conversations(request))
     ctx.update({"status_form": StatusForm(instance=project), "deadline_form": DeadlineForm(instance=project),
                 "nav": "inbox", "project": project, "now": timezone.now()})

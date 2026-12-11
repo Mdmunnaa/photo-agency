@@ -290,3 +290,105 @@ class TemplateHelperTests(unittest.TestCase):
         self.assertEqual(img_crop("/media/work/a.jpg", "480x600"), "/media/work/a.jpg")
         self.assertEqual(on_hue("#3A5BFF"), "")
         self.assertEqual(on_hue("#FFC531"), "is-light")
+
+
+@override_settings(PAGE_CACHE_SECONDS=60)
+class SpeedTests(TestCase):
+    """Things that keep the site fast on Cloudflare (see config/boot.py and studio/middleware.py)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_studio", stdout=open("/dev/null", "w"))
+
+    def setUp(self):
+        from . import middleware
+        middleware.clear()
+
+    def test_signed_out_public_pages_can_be_kept_by_the_browser(self):
+        from . import middleware
+        res = self.client.get(reverse("studio:faq"))
+        self.assertEqual(res["Cache-Control"], middleware.BROWSER_CACHE)
+        self.assertIn("Cookie", res["Vary"])
+        self.assertEqual(self.client.get(reverse("studio:faq"))["Cache-Control"], middleware.BROWSER_CACHE)
+        # Pages with a form, and every page for a signed-in visitor, are always asked for again.
+        self.assertNotIn("max-age", self.client.get(reverse("studio:contact")).get("Cache-Control", ""))
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_user("c@example.com", "c@example.com", "Very-long-pass-123")
+        self.client.force_login(user)
+        self.assertNotIn("max-age", self.client.get(reverse("studio:faq")).get("Cache-Control", ""))
+
+    def test_every_page_says_how_long_it_took(self):
+        res = self.client.get(reverse("studio:home"))
+        self.assertRegex(res["Server-Timing"], r'^app;dur=[\d.]+, copy;desc="request \d+"')
+
+    def test_quick_read_check_gives_the_same_answer_as_django_cf(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from studio.d1.sql import is_read_only_query as quick
+        from studio.d1.sql import parsed_is_read_only as slow
+        from .models import FAQ
+
+        with CaptureQueriesContext(connection) as ctx:
+            for name in ("studio:home", "studio:services", "studio:work", "studio:faq", "studio:about"):
+                self.client.get(reverse(name))
+            faq = FAQ.objects.create(question="Q?", answer="A.")
+            FAQ.objects.filter(pk=faq.pk).update(question="Q2?")
+            FAQ.objects.filter(pk=faq.pk).delete()
+        sqls = [q["sql"] for q in ctx.captured_queries] + [
+            'INSERT INTO "x" ("a") VALUES (?)', 'UPDATE "x" SET "a" = 1', 'DELETE FROM "x"',
+            'CREATE TABLE "x" ("id" integer)', 'ALTER TABLE "x" ADD "c" int', 'DROP TABLE "x"',
+            'REPLACE INTO "x" VALUES (1)', "PRAGMA table_info(x)", "(SELECT 1) UNION (SELECT 2)",
+            "  \n SELECT 1", "WITH a AS (SELECT 1) SELECT * FROM a", "SAVEPOINT x", "select 1",
+        ]
+        self.assertGreater(len(sqls), 20)
+        for sql in sqls:
+            self.assertEqual(quick(sql), slow(sql), sql)
+
+    def test_asset_version_comes_from_the_file_written_at_build_time(self):
+        from pathlib import Path
+        from unittest import mock
+        from . import context_processors as cp
+
+        with tempfile.TemporaryDirectory() as tmp:
+            saved = Path(tmp) / "asset_version.txt"
+            saved.write_text("abc123\n")
+            with mock.patch.object(cp, "VERSION_FILE", saved):
+                self.assertEqual(cp._asset_version(), "abc123")
+            with mock.patch.object(cp, "VERSION_FILE", Path(tmp) / "missing.txt"):
+                self.assertRegex(cp._asset_version(), r"^[0-9a-f]{10}$")
+
+
+class BootTests(TestCase):
+    def test_workers_variables_replace_the_defaults_used_in_the_snapshot(self):
+        import os
+        from unittest import mock
+        from django.conf import settings
+        from config import boot
+
+        studio, email_backend = settings.STUDIO, settings.EMAIL_BACKEND
+        try:
+            with mock.patch.dict(os.environ, {"STUDIO_NAME": "Snapshot Test Studio"}):
+                changed = boot.refresh_settings()
+            self.assertIn("STUDIO", changed)
+            self.assertEqual(settings.STUDIO["name"], "Snapshot Test Studio")
+            self.assertNotIn("DATABASES", changed)
+            self.assertEqual(settings.EMAIL_BACKEND, email_backend)  # unchanged values are left alone
+        finally:
+            boot.refresh_settings()
+        self.assertEqual(settings.STUDIO, studio)
+
+    def test_snapshot_uses_defaults_without_reading_variables(self):
+        import os
+        from unittest import mock
+        from config import boot
+        from config import settings as module
+        import importlib
+
+        try:
+            with mock.patch.dict(os.environ, {boot.SNAPSHOT_FLAG: "1", "STUDIO_NAME": "Not read"}):
+                importlib.reload(module)
+                self.assertTrue(module.SNAPSHOT)
+                self.assertEqual(module.STUDIO["name"], "Zen Edits")
+        finally:
+            importlib.reload(module)
+        self.assertFalse(module.SNAPSHOT)

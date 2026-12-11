@@ -1,5 +1,6 @@
 import hashlib
 import time
+from pathlib import Path
 
 from django.conf import settings
 
@@ -14,7 +15,10 @@ COLOR_CHART = [
 ]
 
 
-def _asset_version():
+VERSION_FILE = Path(__file__).with_name("asset_version.txt")
+
+
+def compute_asset_version():
     """A short hash of the CSS, JS and font files, added to their links (?v=...) so browsers
     can keep them cached for a long time and still pick up every change."""
     digest = hashlib.sha1()
@@ -30,6 +34,18 @@ def _asset_version():
     if not found:  # the files aren't readable on this server: never let a browser keep an old copy
         return str(int(time.time()))
     return digest.hexdigest()[:10]
+
+
+def _asset_version():
+    # The Worker can't read the CSS and JS files (they're published separately, as static
+    # assets), so `manage.py collectstatic` writes their hash to asset_version.txt at build time.
+    # Without that file every new copy of the Worker made up a new number, and browsers
+    # downloaded the CSS and JS again.
+    try:
+        saved = "" if settings.DEBUG else VERSION_FILE.read_text().strip()
+    except OSError:
+        saved = ""
+    return saved or compute_asset_version()
 
 
 ASSET_V = _asset_version()
