@@ -91,6 +91,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "studio.middleware.ServerTiming",
+    "studio.middleware.CanonicalHost",
     "django.middleware.security.SecurityMiddleware",
     "studio.middleware.AnonymousPageCache",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -102,7 +103,7 @@ MIDDLEWARE = [
 ]
 if not ON_CLOUDFLARE:
     # On Cloudflare, static files are served by Workers Static Assets instead.
-    MIDDLEWARE.insert(2, "whitenoise.middleware.WhiteNoiseMiddleware")  # right after SecurityMiddleware
+    MIDDLEWARE.insert(3, "whitenoise.middleware.WhiteNoiseMiddleware")  # right after SecurityMiddleware
     if setting_bool("GZIP_PAGES", False):
         # Cloudflare compresses pages at the edge; this does the same for local speed tests.
         MIDDLEWARE.insert(0, "django.middleware.gzip.GZipMiddleware")

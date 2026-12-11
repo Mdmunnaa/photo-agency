@@ -392,3 +392,15 @@ class BootTests(TestCase):
         finally:
             importlib.reload(module)
         self.assertFalse(module.SNAPSHOT)
+
+
+class CanonicalHostTests(TestCase):
+    def test_www_goes_to_the_main_address_with_the_same_path(self):
+        res = self.client.get("/pricing/?ref=ig", HTTP_HOST="www.zenedits.com")
+        self.assertEqual(res.status_code, 301)
+        self.assertEqual(res["Location"], "https://zenedits.com/pricing/?ref=ig")
+        res = self.client.post("/contact/", {}, HTTP_HOST="www.zenedits.com")
+        self.assertEqual(res.status_code, 308)
+
+    def test_other_hosts_are_left_alone(self):
+        self.assertEqual(self.client.get("/pricing/").status_code, 200)
