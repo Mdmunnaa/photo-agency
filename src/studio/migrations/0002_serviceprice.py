@@ -7,7 +7,7 @@ from django.db import migrations, models
 # Munna's starting prices (December 2026). Rows are added for services that already exist.
 STARTING_PRICES = [
     # service slug, label, note, simple, medium, complex
-    ("clipping-path", "Background removal", "Product cut out and placed on white or a transparent background.", "0.30", "0.80", "2.00"),
+    ("clipping-path", "Background removal", "Product, person or object cut out and placed on white or a transparent background.", "0.30", "0.80", "2.00"),
     ("clipping-path", "Clipping path", "The same, plus a hand-drawn Photoshop path saved in the file.", "0.50", "1.50", "2.00"),
     ("ghost-mannequin", "", "", "0.80", "2.20", "3.00"),
     ("jewelry-retouching", "", "", "1.50", "3.00", "4.00"),

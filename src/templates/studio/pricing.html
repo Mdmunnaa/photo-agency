@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load studio_tags %}
 {% block title %}Pricing | {{ STUDIO.name }}{% endblock %}
-{% block description %}Product photo retouching from {% if from_price is not None %}{{ from_price|usd }}{% else %}a few cents{% endif %} per photo. Starting prices for clipping paths, background removal, ghost mannequin, jewelry, color and shadows.{% endblock %}
+{% block description %}Photo editing and retouching from {% if from_price is not None %}{{ from_price|usd }}{% else %}a few cents{% endif %} per photo. Starting prices for clipping paths, background removal, ghost mannequin, jewelry, color and shadows.{% endblock %}
 
 {% block content %}
 {% if from_price is not None %}{% with lead_price=from_price|usd %}{% with lead="You pay per photo, from "|add:lead_price|add:". A plain box on white costs much less than a diamond necklace, so the price depends on how much work a photo needs." %}
@@ -50,13 +50,13 @@
         <div class="level__meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></div>
         <h3>Medium</h3>
         <p>More curves and a few gaps you can see through.</p>
-        <p class="level__eg">Shoes, mugs, bags with handles</p>
+        <p class="level__eg">Shoes, mugs, bags with handles, people with short hair</p>
       </article>
       <article class="level">
         <div class="level__meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></div>
         <h3>Complex</h3>
-        <p>Lots of curves, holes and thin parts, fine detail like hair or lace, or several products in one shot.</p>
-        <p class="level__eg">Jewelry, chairs, bicycles, lace, fur, plants</p>
+        <p>Lots of curves, holes and thin parts, fine detail like hair or lace, or several items or people in one shot.</p>
+        <p class="level__eg">Jewelry, chairs, bicycles, long or curly hair, lace, fur</p>
       </article>
     </div>
     <p class="note">Extras like shadows, color variants or retouching on top of a cutout are priced per photo too. Everything is in your quote before we start.</p>
@@ -95,7 +95,7 @@
         <p class="plan__for">For large, steady volume, usually 2,000+ photos a month.</p>
         <ul class="tick-list">
           <li>A retoucher who works only on your photos</li>
-          <li>Trained on your brand and products</li>
+          <li>Trained on your brand and style</li>
           <li>Fixed monthly price</li>
         </ul>
         <a class="btn-main" href="{% url 'studio:contact' %}">Ask about it</a>
