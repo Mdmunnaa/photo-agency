@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#FFFFFF">
-  <title>{% block title %}{{ STUDIO.name }}: product photo retouching, done by hand{% endblock %}</title>
-  <meta name="description" content="{% block description %}A retouching studio near Dhaka, Bangladesh. Clipping paths, ghost mannequin, jewelry and product photo retouching, done by hand in Photoshop and back in 24 hours.{% endblock %}">
-  <meta property="og:title" content="{% block og_title %}{{ STUDIO.name }}: product photo retouching{% endblock %}">
-  <meta property="og:description" content="{% block og_description %}Product photos retouched by hand in Photoshop. Send 1 photo free and get it back edited, free.{% endblock %}">
+  <title>{% block title %}{{ STUDIO.name }}: photo editing and retouching, done by hand{% endblock %}</title>
+  <meta name="description" content="{% block description %}A photo editing studio near Dhaka, Bangladesh. Clipping paths, background removal, ghost mannequin, jewelry, color and beauty retouching, done by hand in Photoshop and back in 24 hours.{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}{{ STUDIO.name }}: photo editing and retouching{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}Photos edited by hand in Photoshop: products, fashion, jewelry, models and portraits. Send 1 photo and get it back edited, free.{% endblock %}">
   <meta property="og:type" content="website">
   <link rel="canonical" href="{{ STUDIO.site_url }}{{ request.path }}">
   <link rel="icon" href="{% static 'img/favicon.svg' %}?v={{ ASSET_V }}" type="image/svg+xml">
@@ -78,7 +78,7 @@
             <span class="brand__mark" aria-hidden="true">{% include "partials/logo_mark.html" %}</span>
             <span class="brand__name">{{ STUDIO.name }}</span>
           </a>
-          <p class="footer-blurb">Product photos retouched by hand in Photoshop, by a small team in {{ STUDIO.location }}.</p>
+          <p class="footer-blurb">Photos edited by hand in Photoshop, by a small team in {{ STUDIO.location }}: products, fashion, jewelry, models and portraits.</p>
           <p class="mb-1"><a href="mailto:{{ STUDIO.email }}">{{ STUDIO.email }}</a></p>
           {% if STUDIO.whatsapp %}<p><a href="https://wa.me/{{ STUDIO.whatsapp }}" rel="noopener">WhatsApp</a></p>{% endif %}
         </div>
