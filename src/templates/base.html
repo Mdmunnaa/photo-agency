@@ -108,7 +108,7 @@
           </ul>
         </div>
       </div>
-      <p class="footer-legal">&copy; {% now "Y" %} {{ STUDIO.name }}. {{ STUDIO.name }} is run by {{ STUDIO.legal_entity }}, a registered business in {{ STUDIO.location }}.</p>
+      <p class="footer-legal">&copy; {% now "Y" %} {{ STUDIO.name }}. {{ STUDIO.name }} is run by {{ STUDIO.legal_entity }}{% if STUDIO.owner %} (owner: {{ STUDIO.owner }}){% endif %}, a registered business in {{ STUDIO.location }}.{% if STUDIO.phone %} Phone <a href="tel:{{ STUDIO.phone_link }}">{{ STUDIO.phone }}</a>.{% endif %}</p>
     </div>
   </footer>
 

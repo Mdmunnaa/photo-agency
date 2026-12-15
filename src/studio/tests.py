@@ -404,3 +404,16 @@ class CanonicalHostTests(TestCase):
 
     def test_other_hosts_are_left_alone(self):
         self.assertEqual(self.client.get("/pricing/").status_code, 200)
+
+
+class OwnerDetailsTests(TestCase):
+    """Payoneer checks that the website shows the account holder's name and phone."""
+
+    def test_owner_name_and_phone_are_on_the_site(self):
+        from django.conf import settings
+        for name in ("studio:home", "studio:contact", "studio:about", "studio:terms"):
+            res = self.client.get(reverse(name))
+            self.assertContains(res, settings.STUDIO["owner"])
+        res = self.client.get(reverse("studio:contact"))
+        self.assertContains(res, 'href="tel:+8801923513404"')
+        self.assertContains(res, "+880 1923-513404")

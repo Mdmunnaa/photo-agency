@@ -12,8 +12,10 @@
       <div class="col-lg-4">
         <div class="contact-list">
           <div><p class="contact-list__k">Email</p><p class="contact-list__v"><a href="mailto:{{ STUDIO.email }}">{{ STUDIO.email }}</a></p></div>
+          {% if STUDIO.phone %}<div><p class="contact-list__k">Phone</p><p class="contact-list__v"><a href="tel:{{ STUDIO.phone_link }}">{{ STUDIO.phone }}</a></p></div>{% endif %}
           {% if STUDIO.whatsapp %}<div><p class="contact-list__k">WhatsApp</p><p class="contact-list__v"><a href="https://wa.me/{{ STUDIO.whatsapp }}" rel="noopener">Message us</a></p></div>{% endif %}
           <div><p class="contact-list__k">Studio</p><p class="contact-list__v">{{ STUDIO.location }}</p></div>
+          <div><p class="contact-list__k">Run by</p><p class="contact-list__v">{{ STUDIO.legal_entity }}{% if STUDIO.owner %}, owned by {{ STUDIO.owner }}{% endif %}</p></div>
           <div><p class="contact-list__k">Hours</p><p class="contact-list__v">Sunday to Thursday, 9 am to 6 pm GMT+6</p></div>
           <div><p class="contact-list__k">Want to try us first?</p><p class="contact-list__v"><a href="{% url 'studio:free_test' %}">Try 1 photo free</a></p></div>
         </div>
