@@ -270,6 +270,27 @@ class QuoteAndPaymentTests(TestCase):
         self.assertContains(page, "Free test: shoes")
         self.assertEqual(self.client.get(reverse("hq:inbox") + "?show=free&q=shoes").status_code, 200)
 
+    def test_phone_chat_parts(self):
+        """One "+" menu for HQ tools, a details drawer with a close button, and the short progress line."""
+        self.client.force_login(self.staff)
+        page = self.client.get(reverse("hq:project", args=[self.project.pk])).content.decode()
+        for text in ("data-tools-btn", "data-pick-files", "data-pick-finals", "data-open-quote", "data-open-pay", "data-lock-chip", "data-details-close", "is-chat-open"):
+            self.assertIn(text, page)
+        self.assertNotIn("Lock attached files", page)
+        self.assertIn("Next: Free photo (step 1 of", page)
+        self.client.force_login(self.client_user)
+        page = self.client.get(self.project.get_absolute_url()).content.decode()
+        self.assertIn("project-head__back", page)
+        self.assertIn('data-details-toggle aria-controls="details"', page)
+        self.assertIn("Choose your photo", page)
+        self.assertNotIn("data-tools-btn", page)
+
+    def test_step_now(self):
+        from portal.templatetags.portal_tags import step_now
+        self.assertEqual(step_now([("Request", "done"), ("Quote approved", "current"), ("Paid", "todo")]), "Next: Quote approved (step 2 of 3)")
+        self.assertEqual(step_now([("Request", "done"), ("Paid", "done")]), "All done")
+        self.assertEqual(step_now([]), "")
+
 
 @override_settings(MEDIA_ROOT=MEDIA, R2_ACCESS_KEY_ID="", R2_SECRET_ACCESS_KEY="", STUDIO={
     "name": "Zen Edits", "email": "studio@example.com", "whatsapp": "", "location": "Savar", "legal_entity": "Edumi", "site_url": "",
