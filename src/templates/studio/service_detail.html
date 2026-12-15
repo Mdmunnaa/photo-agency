@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% load studio_tags %}
-{% block title %}{{ service.title }} | {{ STUDIO.name }}{% endblock %}
-{% block description %}{{ service.summary }}{% endblock %}
+{% block title %}{{ service.seo_title|default:service.title }} | {{ STUDIO.name }}{% endblock %}
+{% block schema %}{% service_schema service %}{% endblock %}
+{% block description %}{{ service.meta_description|default:service.summary }}{% if service.from_price is not None %} From {{ service.from_price|usd }} per photo.{% endif %}{% endblock %}
 {% block og_title %}{{ service.title }} | {{ STUDIO.name }}{% endblock %}
 {% block og_description %}{{ service.summary }}{% endblock %}
 
@@ -41,7 +42,7 @@
           <div><dt>Turnaround</dt><dd>{{ service.turnaround }}</dd></div>
           <div><dt>Good for</dt><dd>{{ service.ideal_for }}</dd></div>
           <div><dt>Price</dt><dd>
-            {% for p in service.prices.all %}<span class="price-line">{% if service.prices.all|length > 1 %}<b>{{ p.name }}:</b> {% endif %}Simple from {{ p.simple|usd }}, medium from {{ p.medium|usd }}, complex from {{ p.complex|usd }}</span>{% empty %}Per photo, based on complexity. {% endfor %}
+            {% for p in service.prices.all %}<span class="price-line">{% if service.prices.all|length > 1 %}{{ p.name }} from{% else %}From{% endif %} {{ p.simple|usd }} per photo</span>{% empty %}Per photo, based on complexity. {% endfor %}
             <a href="{% url 'studio:pricing' %}">How pricing works</a></dd></div>
         </dl>
       </div>

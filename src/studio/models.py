@@ -25,6 +25,16 @@ class Service(models.Model):
     deliverables = models.CharField(max_length=200, help_text="File types you send back.")
     turnaround = models.CharField(max_length=80, default="Usually back in 24 hours")
     ideal_for = models.CharField(max_length=200)
+    seo_title = models.CharField(
+        "Title in Google", max_length=70, blank=True,
+        help_text="Shown as the page title in search results and browser tabs. About 60 characters. "
+        "Leave empty to use the service name.",
+    )
+    meta_description = models.CharField(
+        "Description in Google", max_length=160, blank=True,
+        help_text="One or two sentences shown under the title in search results. The starting price is added "
+        "after it. Leave empty to use the summary.",
+    )
     image = models.FileField(upload_to="services/", blank=True, validators=[IMAGE_TYPES])
     image_url = models.URLField(blank=True, help_text="Used when no image is uploaded.")
     order = models.PositiveIntegerField(default=0)
@@ -66,9 +76,10 @@ class ServicePrice(models.Model):
         "e.g. Background removal and Clipping path.",
     )
     note = models.CharField(max_length=160, blank=True, help_text="Optional line under the name, e.g. what this row includes.")
-    simple = models.DecimalField("Simple, from ($)", max_digits=6, decimal_places=2)
-    medium = models.DecimalField("Medium, from ($)", max_digits=6, decimal_places=2)
-    complex = models.DecimalField("Complex, from ($)", max_digits=6, decimal_places=2)
+    simple = models.DecimalField("From ($)", max_digits=6, decimal_places=2, help_text="Starting price per photo, shown on the site.")
+    # Kept for quotes and later use; the site shows only the starting price.
+    medium = models.DecimalField("Medium ($)", max_digits=6, decimal_places=2, default=0)
+    complex = models.DecimalField("Complex ($)", max_digits=6, decimal_places=2, default=0)
     order = models.PositiveIntegerField(default=0)
 
     class Meta:

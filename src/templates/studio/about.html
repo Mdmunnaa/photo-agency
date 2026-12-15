@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% block title %}About us | {{ STUDIO.name }}{% endblock %}
-{% block description %}{{ STUDIO.name }} is a small retouching studio in {{ STUDIO.location }}. Who we are and how we like to work.{% endblock %}
+{% block description %}{{ STUDIO.name }} is a photo editing studio in {{ STUDIO.location }} with its own team of trained retouchers. Who we are and how we work.{% endblock %}
 
 {% block content %}
-{% include "partials/page_hero.html" with title="A small studio, on purpose" lead="We started Zen Edits in 2026 in Savar, just outside Dhaka. One of us worked as a retoucher at a Dhaka photo-editing agency. The other builds software. We wanted to run the kind of studio we'd hire ourselves." %}
+{% include "partials/page_hero.html" with title="Trained retouchers, one studio" lead="Zen Edits is based in Savar, just outside Dhaka. Your photos are edited by our own employees, trained in our studio, not by freelancers picked from a marketplace." %}
 
 <section class="sec sec--paper">
   <div class="container-xl">
     <div class="row g-5 align-items-center">
       <div class="col-lg-6">
         <h2 class="sec-title">Why we work this way</h2>
-        <p class="prose">Big editing companies are good at volume, but your photos often go to whoever is free, and you talk to an account manager who has never opened your files. We keep things small so the person answering your email knows your brand, and the person editing your photos has seen your last batch.</p>
-        <p class="prose">We'll grow, and we'll hire. When we do, every new retoucher will be trained in our studio and work to the same checklist.</p>
+        <p class="prose">Each retoucher works on the kind of photo they know best: cutouts, ghost mannequin, jewelry or beauty. The person editing your photos does that job every day, and has seen your last batch.</p>
+        <p class="prose">Every new retoucher is trained in our studio and works to the same checklist, and every file is checked by a second person before it goes back to you. You always talk to someone who knows your brand, not a ticket system.</p>
       </div>
       <div class="col-lg-6">
         <div class="values">
@@ -29,7 +29,7 @@
   <div class="container-xl">
     <div class="sec-head">
       <h2 class="sec-title">Who you'll be working with</h2>
-      <p class="sec-lead">When you email us, one of us writes back. No ticket system, no one in between.</p>
+      <p class="sec-lead">When you email us, a person who knows your project writes back. No ticket system, no one in between.</p>
     </div>
     <div class="team">
       {% for m in team %}

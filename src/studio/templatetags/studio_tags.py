@@ -81,3 +81,111 @@ def usd(amount):
     if value == value.to_integral_value():
         return f"${int(value)}"
     return f"${value:.2f}"
+
+
+# ---------- Structured data for search engines (schema.org JSON-LD) ----------
+
+AREA_SERVED = [
+    {"@type": "Country", "name": "United States"},
+    {"@type": "Country", "name": "United Kingdom"},
+    {"@type": "Place", "name": "European Union"},
+]
+
+
+def _json_ld(data):
+    import json
+
+    from django.utils.safestring import mark_safe
+
+    text = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    return mark_safe(f'<script type="application/ld+json">{text}</script>')
+
+
+def _site():
+    from django.conf import settings
+
+    return settings.STUDIO, settings.STUDIO.get("site_url", "").rstrip("/")
+
+
+@register.simple_tag
+def org_schema():
+    """The studio as a business: name, contact details, where it is and who it serves."""
+    studio, site = _site()
+    parts = [p.strip() for p in studio.get("location", "").split(",") if p.strip()]
+    address = {"@type": "PostalAddress", "addressCountry": "BD" if parts and parts[-1] == "Bangladesh" else (parts[-1] if parts else "")}
+    if len(parts) >= 2:
+        address["addressLocality"] = parts[0]
+    if len(parts) >= 3:
+        address["addressRegion"] = parts[1]
+    data = {
+        "@context": "https://schema.org",
+        "@type": "ProfessionalService",
+        "@id": f"{site}/#studio",
+        "name": studio.get("name"),
+        "url": f"{site}/",
+        "logo": f"{site}/static/img/logo-512.png",
+        "image": f"{site}/static/img/og-image.png",
+        "email": studio.get("email"),
+        "address": address,
+        "areaServed": AREA_SERVED,
+        "knowsAbout": [
+            "Photo editing", "Clipping path", "Background removal", "Image masking", "Ghost mannequin",
+            "Jewelry retouching", "Color correction", "Drop shadow", "Beauty retouching",
+        ],
+    }
+    if studio.get("phone_link"):
+        data["telephone"] = studio["phone_link"]
+    if studio.get("owner"):
+        data["founder"] = {"@type": "Person", "name": studio["owner"]}
+    return _json_ld(data)
+
+
+@register.simple_tag
+def service_schema(service):
+    """One service with its starting prices per photo."""
+    studio, site = _site()
+    offers = [
+        {
+            "@type": "Offer",
+            "name": price.name,
+            "priceCurrency": "USD",
+            "price": f"{price.simple:.2f}",
+            "priceSpecification": {
+                "@type": "UnitPriceSpecification",
+                "price": f"{price.simple:.2f}",
+                "priceCurrency": "USD",
+                "unitText": "photo",
+                "description": "Starting price per photo",
+            },
+        }
+        for price in service.prices.all()
+    ]
+    data = {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        "name": service.title,
+        "serviceType": service.title,
+        "description": service.summary,
+        "url": f"{site}{service.get_absolute_url()}",
+        "provider": {"@id": f"{site}/#studio", "@type": "ProfessionalService", "name": studio.get("name")},
+        "areaServed": AREA_SERVED,
+    }
+    if offers:
+        data["offers"] = offers
+    return _json_ld(data)
+
+
+@register.simple_tag
+def faq_schema(groups):
+    """The FAQ page's questions, so Google can show them as rich results."""
+    questions = [q for g in groups for q in g["questions"]]
+    if not questions:
+        return ""
+    return _json_ld({
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {"@type": "Question", "name": q.question, "acceptedAnswer": {"@type": "Answer", "text": q.answer}}
+            for q in questions
+        ],
+    })

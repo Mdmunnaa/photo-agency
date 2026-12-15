@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load studio_tags %}
-{% block title %}Pricing | {{ STUDIO.name }}{% endblock %}
+{% block title %}Photo Editing Prices{% if from_price is not None %} from {{ from_price|usd }} per Photo{% endif %} | {{ STUDIO.name }}{% endblock %}
 {% block description %}Photo editing and retouching from {% if from_price is not None %}{{ from_price|usd }}{% else %}a few cents{% endif %} per photo. Starting prices for clipping paths, background removal, ghost mannequin, jewelry, color and shadows.{% endblock %}
 
 {% block content %}
@@ -15,21 +15,13 @@
     {% if price_rows %}
     <div class="sec-head">
       <h2 class="sec-title">Starting prices</h2>
-      <p class="sec-lead">Per photo, in US dollars. These are where prices start: your exact price comes with your free test, and bigger batches pay less.</p>
+      <p class="sec-lead">Per photo, in US dollars. Every job is priced on its own: the exact price depends on how much work your photos need, comes with your free test, and is lower for bigger batches.</p>
     </div>
     <div class="price-table" role="table" aria-label="Starting prices per photo">
-      <div class="price-table__head" role="row">
-        <span role="columnheader">Service</span>
-        <span role="columnheader">Simple</span>
-        <span role="columnheader">Medium</span>
-        <span role="columnheader">Complex</span>
-      </div>
       {% for p in price_rows %}
       <div class="price-table__row" role="row" style="--hue: {{ p.service.color }}">
         <span class="price-table__name" role="rowheader"><a href="{{ p.service.get_absolute_url }}">{{ p.name }}</a>{% if p.note %}<small>{{ p.note }}</small>{% endif %}</span>
-        <span role="cell" data-level="Simple">{{ p.simple|usd }}</span>
-        <span role="cell" data-level="Medium">{{ p.medium|usd }}</span>
-        <span role="cell" data-level="Complex">{{ p.complex|usd }}+</span>
+        <span class="price-table__price" role="cell"><small>from</small> {{ p.simple|usd }}</span>
       </div>
       {% endfor %}
     </div>

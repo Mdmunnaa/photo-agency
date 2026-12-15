@@ -13,7 +13,7 @@ def thumb(src, size=64):
 class ServicePriceInline(admin.TabularInline):
     model = ServicePrice
     extra = 0
-    fields = ("label", "note", "simple", "medium", "complex", "order")
+    fields = ("label", "note", "simple", "order")
     verbose_name_plural = "Starting prices per photo (shown on the site as \"from\" prices)"
 
 
