@@ -722,26 +722,18 @@ dd { margin-left: 0; }
 @media (max-width: 767.98px) { .levels--3 { grid-template-columns: 1fr; } }
 .sec-head--next { margin-top: 72px; }
 
-/* Starting prices: a table on wide screens, one card per row on phones */
-.price-table { background: #fff; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
-.price-table__head, .price-table__row { display: grid; grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)); gap: 16px; align-items: center; padding: 16px 24px; }
-.price-table__head { background: var(--mist); font-size: .8125rem; font-weight: 650; color: var(--slate); }
-.price-table__head span:not(:first-child), .price-table__row span[role="cell"] { text-align: right; }
-.price-table__row { border-top: 1px solid var(--line); }
-.price-table__row span[role="cell"] { font-size: 1.125rem; font-weight: 700; }
+/* Starting prices: service on the left, "from $X" on the right */
+.price-table { background: #fff; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; max-width: 860px; }
+.price-table__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 18px 24px; }
+.price-table__row + .price-table__row { border-top: 1px solid var(--line); }
 .price-table__name { display: grid; gap: 2px; padding-left: 16px; position: relative; }
 .price-table__name::before { content: ""; position: absolute; left: 0; top: .45em; width: 8px; height: 8px; border-radius: 2px; background: var(--hue, var(--blue)); }
 .price-table__name a { color: var(--ink); font-weight: 650; text-decoration: none; }
 .price-table__name a:hover { color: var(--blue-text); text-decoration: underline; }
 .price-table__name small { color: var(--slate); font-size: .8125rem; }
-@media (max-width: 575.98px) {
-  .price-table__head { display: none; }
-  .price-table__row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; padding: 16px 18px; }
-  .price-table__name { grid-column: 1 / -1; margin-bottom: 4px; }
-  .price-table__row span[role="cell"] { text-align: left; }
-  .price-table__row span[role="cell"]::before { content: attr(data-level); display: block; font-size: .75rem; font-weight: 600; color: var(--slate); }
-  .price-table__head + .price-table__row { border-top: 0; }
-}
+.price-table__price { font-size: 1.25rem; font-weight: 700; white-space: nowrap; text-align: right; }
+.price-table__price small { font-size: .8125rem; font-weight: 600; color: var(--slate); }
+@media (max-width: 575.98px) { .price-table__row { padding: 16px 18px; } }
 .price-line { display: block; }
 .price-line + .price-line { margin-top: 4px; }
 

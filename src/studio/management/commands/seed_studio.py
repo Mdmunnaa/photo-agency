@@ -19,11 +19,13 @@ def unsplash(photo_id, width=1600):
 SERVICES = [
     {
         "slug": "clipping-path",
+        "seo_title": "Clipping Path & Background Removal Service",
+        "meta_description": "Hand-drawn clipping paths, background removal and image masking for hair and fur, on white or transparent. Back in 24 hours.",
         "title": "Clipping path and background removal",
         "tab_label": "Cutouts",
         "color": "#3A5BFF",
         "summary": "Products, people and anything else cut out by hand with the pen tool, on pure white or transparent, with clean edges that hold up when zoomed in.",
-        "intro": "Automatic background removers are fast, but they leave soft halos, chew through laces and straps, and guess wrong on anything see-through. We trace every product, person or object by hand with Photoshop's pen tool, so the edge sits exactly where it should.",
+        "intro": "Automatic background removers are fast, but they leave soft halos, chew through laces and straps, and guess wrong on anything see-through. We trace every product, person or object by hand with Photoshop's pen tool, so the edge sits exactly where it should. For hair, fur and see-through fabric we use image masking instead of a path, so fine edges stay soft and real.",
         "included": "Hand-drawn path around the product, person or object\nSeparate paths for parts you may want to recolor, like soles or straps\nPure white (#FFFFFF) or transparent background\nCrop, straighten and resize to your marketplace's rules\nPath kept inside the file so your team can reuse it",
         "deliverables": "JPG on white, transparent PNG, PSD or TIFF with the path saved",
         "turnaround": "Usually back in 24 hours",
@@ -33,11 +35,13 @@ SERVICES = [
     },
     {
         "slug": "ghost-mannequin",
+        "seo_title": "Ghost Mannequin & Neck Joint Service",
+        "meta_description": "Invisible mannequin editing for clothing: mannequin removed, inner neck joined, creases and lint cleaned. Back in 24 hours.",
         "title": "Ghost mannequin",
         "tab_label": "Ghost mannequin",
         "color": "#13A9E0",
         "summary": "Clothing that keeps its 3D shape with no mannequin in sight, made by joining the outside shot with the inside of the collar.",
-        "intro": "Shoot the garment on a mannequin, then shoot the inside of the neck and back. We remove the mannequin, place the inner collar where it belongs, and shape the result so it looks worn by someone who isn't there.",
+        "intro": "Shoot the garment on a mannequin, then shoot the inside of the neck and back. We remove the mannequin, place the inner collar where it belongs, and shape the result so it looks worn by someone who isn't there. This is also called invisible mannequin or neck joint editing.",
         "included": "Mannequin removed and inner neck added\nSleeves, shoulders and hem evened out\nLint, dust, loose threads and creases cleaned\nSoft shadow inside the collar for depth\nColor matched to the real fabric",
         "deliverables": "Layered PSD, JPG on white or grey, transparent PNG",
         "turnaround": "Usually back in 24 hours",
@@ -47,6 +51,8 @@ SERVICES = [
     },
     {
         "slug": "jewelry-retouching",
+        "seo_title": "Jewelry Retouching Service",
+        "meta_description": "Jewelry and jewellery retouching for rings, chains, watches and gems: dust and scratches removed, metal and stones cleaned up.",
         "title": "Jewelry and watch retouching",
         "tab_label": "Jewelry",
         "color": "#FFC531",
@@ -61,6 +67,8 @@ SERVICES = [
     },
     {
         "slug": "color-correction",
+        "seo_title": "Photo Color Correction & Color Variants",
+        "meta_description": "Photo color (colour) correction matched to your sample, plus new colorways made from one shot so you don't have to reshoot.",
         "title": "Color correction and color variants",
         "tab_label": "Color",
         "color": "#EE3C8F",
@@ -75,6 +83,8 @@ SERVICES = [
     },
     {
         "slug": "shadows-and-reflections",
+        "seo_title": "Drop Shadow & Reflection Service",
+        "meta_description": "Natural drop shadows, cleaned-up original shadows and mirror reflections for product photos on white or transparent.",
         "title": "Shadows and reflections",
         "tab_label": "Shadows",
         "color": "#1DB97A",
@@ -89,6 +99,8 @@ SERVICES = [
     },
     {
         "slug": "beauty-retouching",
+        "seo_title": "Beauty & Portrait Retouching Service",
+        "meta_description": "Skin, beauty and portrait retouching for model shots and photographers: even skin, real texture, tidy hair.",
         "title": "Skin and beauty retouching",
         "tab_label": "Beauty",
         "color": "#FF5A4E",

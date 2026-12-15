@@ -1,20 +1,27 @@
-{% load static %}<!DOCTYPE html>
+{% load static studio_tags %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#FFFFFF">
-  <title>{% block title %}{{ STUDIO.name }}: photo editing and retouching, done by hand{% endblock %}</title>
-  <meta name="description" content="{% block description %}A photo editing studio near Dhaka, Bangladesh. Clipping paths, background removal, ghost mannequin, jewelry, color and beauty retouching, done by hand in Photoshop and back in 24 hours.{% endblock %}">
+  <title>{% block title %}Photo Editing Service &amp; Clipping Path Service | {{ STUDIO.name }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}Photo editing service from Dhaka, Bangladesh: clipping path, background removal, ghost mannequin, jewelry and beauty retouching, done by hand. Back in 24 hours.{% endblock %}">
   <meta property="og:title" content="{% block og_title %}{{ STUDIO.name }}: photo editing and retouching{% endblock %}">
   <meta property="og:description" content="{% block og_description %}Photos edited by hand in Photoshop: products, fashion, jewelry, models and portraits. Send 1 photo and get it back edited, free.{% endblock %}">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ STUDIO.name }}">
+  <meta property="og:url" content="{{ STUDIO.site_url }}{{ request.path }}">
+  <meta property="og:image" content="{{ STUDIO.site_url }}{% static 'img/og-image.png' %}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="{{ STUDIO.site_url }}{{ request.path }}">
   <link rel="icon" href="{% static 'img/favicon.svg' %}?v={{ ASSET_V }}" type="image/svg+xml">
   <link rel="preload" href="{% static 'fonts/mona-sans.woff2' %}" as="font" type="font/woff2" crossorigin>
   {% block preconnect %}<link rel="preconnect" href="https://images.unsplash.com">{% endblock %}
   <link rel="stylesheet" href="{% static 'css/site.css' %}?v={{ ASSET_V }}">
   {% block head %}{% endblock %}
+  {% org_schema %}{% block schema %}{% endblock %}
   {# Chrome starts loading a public page while the pointer rests on its link, so the click opens it at once. #}
   <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/account/*","/portal/*","/hq/*","/admin/*","/setup/*","/media/*"]}}]},"eagerness":"moderate"}]}</script>
 </head>
@@ -78,7 +85,7 @@
             <span class="brand__mark" aria-hidden="true">{% include "partials/logo_mark.html" %}</span>
             <span class="brand__name">{{ STUDIO.name }}</span>
           </a>
-          <p class="footer-blurb">Photos edited by hand in Photoshop, by a small team in {{ STUDIO.location }}: products, fashion, jewelry, models and portraits.</p>
+          <p class="footer-blurb">Photos edited by hand in Photoshop by our team of trained retouchers in {{ STUDIO.location }}: products, fashion, jewelry, models and portraits.</p>
           <p class="mb-1"><a href="mailto:{{ STUDIO.email }}">{{ STUDIO.email }}</a></p>
           {% if STUDIO.whatsapp %}<p><a href="https://wa.me/{{ STUDIO.whatsapp }}" rel="noopener">WhatsApp</a></p>{% endif %}
         </div>

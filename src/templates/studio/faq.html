@@ -1,5 +1,7 @@
 {% extends "base.html" %}
-{% block title %}FAQ | {{ STUDIO.name }}{% endblock %}
+{% load studio_tags %}
+{% block title %}Photo Editing Service FAQ | {{ STUDIO.name }}{% endblock %}
+{% block schema %}{% faq_schema groups %}{% endblock %}
 {% block description %}Answers about sending files, turnaround, revisions, pricing, payment and privacy.{% endblock %}
 
 {% block content %}

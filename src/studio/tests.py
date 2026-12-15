@@ -441,10 +441,11 @@ class StartingPriceTests(TestCase):
         self.assertContains(res, "<b>From $0.30</b> per photo", html=False)
         self.assertContains(res, "From $1.50 per photo")  # jewelry card
 
-    def test_pricing_page_lists_every_row(self):
+    def test_pricing_page_lists_every_row_with_only_its_starting_price(self):
         res = self.client.get(reverse("studio:pricing"))
-        for text in ("Background removal", "Clipping path", "Ghost mannequin", "$0.30", "$2.50+", "You pay per photo, from $0.30"):
+        for text in ("Background removal", "Clipping path", "Ghost mannequin", "<small>from</small> $0.30", "You pay per photo, from $0.30"):
             self.assertContains(res, text)
+        self.assertNotContains(res, "$2.50+")  # no medium or complex prices on the site
 
     def test_prices_follow_the_admin(self):
         from .models import ServicePrice
@@ -458,3 +459,32 @@ class StartingPriceTests(TestCase):
         self.assertEqual(usd(Decimal("0.30")), "$0.30")
         self.assertEqual(usd(Decimal("2.00")), "$2")
         self.assertEqual(usd(None), "")
+
+
+class SearchTests(TestCase):
+    """Titles, descriptions and structured data Google reads."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_studio", stdout=open("/dev/null", "w"))
+
+    def setUp(self):
+        from . import middleware
+        middleware.clear()
+
+    def test_service_page_has_its_search_title_description_and_schema(self):
+        res = self.client.get(reverse("studio:service_detail", args=["clipping-path"]))
+        self.assertContains(res, "<title>Clipping Path &amp; Background Removal Service | Zen Edits</title>", html=False)
+        self.assertContains(res, "image masking for hair and fur")
+        self.assertContains(res, "From $0.30 per photo.")
+        self.assertContains(res, '"@type": "Service"')
+        self.assertContains(res, '"price": "0.30"')
+
+    def test_every_page_describes_the_studio(self):
+        res = self.client.get(reverse("studio:home"))
+        self.assertContains(res, '"@type": "ProfessionalService"')
+        self.assertContains(res, 'og:image')
+        self.assertContains(res, "<h1 class=\"hero__title\">Photo editing services", html=False)
+
+    def test_faq_page_has_faq_schema(self):
+        self.assertContains(self.client.get(reverse("studio:faq")), '"@type": "FAQPage"')
