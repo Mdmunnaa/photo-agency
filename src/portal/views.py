@@ -205,6 +205,7 @@ def thread_context(request, project):
         and not project.quotes.filter(status=Quote.Status.APPROVED).exists(),
         "client_file_count": project.client_files().count() if project.is_free_test else 0,
         "upload_locked": project.is_free_test and not request.user.is_staff and project.free_test_full(),
+        "auto_lock": request.user.is_staff and project.locks_studio_files(),
         "seen_at": _other_read_at(request, project),
         **side_context(request, project),
     }
@@ -370,6 +371,8 @@ def chat_reply(request, project, after, stamp=""):
         data["from_other"] = sum(1 for m in msgs if m.from_staff != request.user.is_staff and m.kind != Message.Kind.EVENT)
         data["cards"] = render_cards(request, project)
         data.update(panels(request, project))
+        if request.user.is_staff:
+            data["auto_lock"] = project.locks_studio_files()
     return JsonResponse(data)
 
 
@@ -414,7 +417,10 @@ def thread(request, pk):
         if not body and not pending:
             return JsonResponse({"error": "Write a message or add a file."}, status=400)
         msg = Message.objects.create(project=project, sender=request.user, from_staff=request.user.is_staff, body=body)
-        lock = request.user.is_staff and request.POST.get("lock") == "1"
+        lock = False
+        if request.user.is_staff and pending:
+            choice = request.POST.get("lock")
+            lock = choice == "1" if choice in ("0", "1") else project.locks_studio_files()
         project.files.filter(pk__in=[a.pk for a in pending]).update(message=msg, is_final=lock)
         record_message(project, msg)
         if lock and pending and project.status in (Project.Status.NEW, Project.Status.IN_PROGRESS):

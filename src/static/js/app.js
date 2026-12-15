@@ -54,6 +54,21 @@
     var hint = form.querySelector("[data-hint]");
     var lockBox = form.querySelector("[data-lock]");
     var lockChip = form.querySelector("[data-lock-chip]");
+    var lockChoice = null; // null: follow the project (locked once a quote is approved and it isn't paid)
+    function lockOn() { return lockChoice === null ? chat.dataset.autoLock === "1" : lockChoice; }
+    function renderLock() {
+      if (!lockChip) return;
+      var on = lockOn();
+      lockChip.hidden = !pendingList.querySelector("li:not(.is-failed)") && lockChoice === null;
+      lockChip.classList.toggle("is-free", !on);
+      lockChip.querySelector("[data-lock-text]").textContent = on ? "Final files: locked until the client pays" : "Not locked: the client can open and download these";
+      lockChip.querySelector("[data-lock-toggle]").textContent = on ? "Send unlocked" : "Lock until paid";
+      if (lockBox) lockBox.checked = on;
+    }
+    if (lockChip) {
+      lockChip.querySelector("[data-lock-toggle]").addEventListener("click", function () { lockChoice = !lockOn(); renderLock(); });
+      if (window.MutationObserver) new MutationObserver(renderLock).observe(pendingList, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    }
     var jump = chat.querySelector("[data-jump]");
     var jumpText = chat.querySelector("[data-jump-text]");
     var freeTest = chat.dataset.freeTest === "1";
@@ -160,6 +175,7 @@
       if (data.side_html) document.querySelectorAll("[data-side]").forEach(function (el) { el.innerHTML = data.side_html; });
       if (data.tracker_html) document.querySelectorAll("[data-tracker]").forEach(function (el) { el.innerHTML = data.tracker_html; });
       if (typeof data.upload_locked === "boolean") setLocked(data.upload_locked);
+      if (typeof data.auto_lock === "boolean") { chat.dataset.autoLock = data.auto_lock ? "1" : "0"; renderLock(); }
       decorate();
       if (added) {
         lastActivity = Date.now();
@@ -353,7 +369,7 @@
       if (!text && !ids.length) { showError("Write a message or add a file."); return; }
       var data = new FormData();
       data.append("body", body.value);
-      if (lockBox && lockBox.checked) data.append("lock", "1");
+      if (lockChip) data.append("lock", lockOn() ? "1" : "0");
       ids.forEach(function (id) { data.append("files", id); });
       showError("");
       var temp = placeholder(text, names);
@@ -364,8 +380,8 @@
       body.value = ""; autoGrow();
       try { localStorage.removeItem(draftKey); } catch (err) {}
       ready.forEach(function (li) { li.remove(); });
-      if (lockBox) lockBox.checked = false;
-      if (lockChip) lockChip.hidden = true;
+      lockChoice = null;
+      renderLock();
       if (freeTest && ids.length) {
         chat.dataset.clientFiles = (parseInt(chat.dataset.clientFiles, 10) || 0) + ids.length;
         var note = chat.querySelector("[data-free-notice]");
@@ -640,14 +656,12 @@
         toolsBtn.setAttribute("aria-expanded", open ? "true" : "false");
         toolsBtn.classList.toggle("is-open", open);
       };
-      var setLock = function (on) { lockBox.checked = on; lockChip.hidden = !on; };
       toolsBtn.addEventListener("click", function () { setMenu(menu.hidden); });
       document.addEventListener("click", function (e) { if (!menu.hidden && !tools.contains(e.target)) setMenu(false); });
       tools.addEventListener("keydown", function (e) { if (e.key === "Escape" && !menu.hidden) { setMenu(false); toolsBtn.focus(); } });
       menu.addEventListener("click", function (e) { if (e.target.closest("button")) setMenu(false); });
-      menu.querySelector("[data-pick-files]").addEventListener("click", function () { setLock(false); fileInput.click(); });
-      menu.querySelector("[data-pick-finals]").addEventListener("click", function () { setLock(true); fileInput.click(); });
-      lockChip.querySelector("[data-unlock]").addEventListener("click", function () { setLock(false); });
+      menu.querySelector("[data-pick-files]").addEventListener("click", function () { lockChoice = null; renderLock(); fileInput.click(); });
+      menu.querySelector("[data-pick-finals]").addEventListener("click", function () { lockChoice = true; renderLock(); fileInput.click(); });
     }
     var dragDepth = 0;
     chat.addEventListener("dragenter", function (e) {

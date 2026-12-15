@@ -192,7 +192,7 @@ class QuoteAndPaymentTests(TestCase):
         self.staff = User.objects.create_user("boss", "boss@example.com", "x", is_staff=True)
         self.project = Project.objects.create(client=self.client_user, title="Free test: shoes", is_free_test=True)
 
-    def upload(self, user, name, lock=False):
+    def upload(self, user, name, lock=False, choice=None):
         self.client.force_login(user)
         start = self.client.post(reverse("portal:file_start", args=[self.project.pk]),
                                  json.dumps({"name": name, "size": 4}), content_type="application/json")
@@ -204,7 +204,31 @@ class QuoteAndPaymentTests(TestCase):
         if done.status_code != 200:
             return done
         return self.client.post(reverse("portal:thread", args=[self.project.pk]),
-                                {"files": [data["id"]], **({"lock": "1"} if lock else {})})
+                                {"files": [data["id"]], **({"lock": "1"} if lock else {}), **({"lock": choice} if choice is not None else {})})
+
+    def test_studio_files_lock_by_themselves_once_a_quote_is_approved(self):
+        from .models import Quote
+
+        hq = reverse("hq:project", args=[self.project.pk])
+        # The free sample, before any quote: open for the client.
+        self.upload(self.staff, "sample.jpg")
+        self.assertFalse(Attachment.objects.get(name="sample.jpg").is_final)
+        self.assertContains(self.client.get(hq), 'data-auto-lock="0"')
+        Quote.objects.create(project=self.project, photos=10, price_cents=100, total_cents=1000, status="approved")
+        self.assertContains(self.client.get(hq), 'data-auto-lock="1"')
+        # After approval, unpaid: locked unless the studio says otherwise.
+        self.upload(self.staff, "final.jpg")
+        self.upload(self.staff, "preview.jpg", choice="0")
+        self.assertTrue(Attachment.objects.get(name="final.jpg").is_final)
+        self.assertFalse(Attachment.objects.get(name="preview.jpg").is_final)
+        # A client's own files are never locked.
+        self.upload(self.client_user, "more.jpg", choice="1")
+        self.assertFalse(Attachment.objects.get(name="more.jpg").is_final)
+        # The staff chat shows which pictures are locked; paid in full, nothing new is locked.
+        self.client.force_login(self.staff)
+        self.client.post(reverse("portal:mark_paid", args=[self.project.pk]), {"paid": "1"})
+        self.upload(self.staff, "after.jpg")
+        self.assertFalse(Attachment.objects.get(name="after.jpg").is_final)
 
     def test_quote_approval_lifts_free_test_limit(self):
         self.assertEqual(self.upload(self.client_user, "one.jpg").status_code, 200)

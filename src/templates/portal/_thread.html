@@ -6,7 +6,8 @@
   data-max-mb="{{ max_mb }}" data-seen-at="{{ seen_at }}"
   {% if free_test_for_client %}data-free-test="1" data-client-files="{{ client_file_count }}"{% endif %}
   {% if upload_locked %}data-upload-locked="1"{% endif %}
-  {% if read_on_open %}data-read-on-open="1"{% endif %}>
+  {% if read_on_open %}data-read-on-open="1"{% endif %}
+  {% if user.is_staff %}data-auto-lock="{% if auto_lock %}1{% else %}0{% endif %}"{% endif %}>
 
   <header class="chat__head">
     {% if user.is_staff %}
@@ -94,9 +95,10 @@
     <ul class="compose__files" data-pending></ul>
     {% if user.is_staff %}
     <p class="compose__lockchip" data-lock-chip hidden>
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
-      Final files: locked until the client pays
-      <button type="button" data-unlock>Undo</button>
+      <svg class="is-shut" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
+      <svg class="is-free" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"/></svg>
+      <span data-lock-text>Final files: locked until the client pays</span>
+      <button type="button" data-lock-toggle>Send unlocked</button>
     </p>
     {% endif %}
     <div class="compose__row">
@@ -108,7 +110,7 @@
         <div class="compose__menu" id="compose-menu" data-tools-menu hidden>
           <button type="button" data-pick-files>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.6 8.5a2 2 0 0 1-2.8-2.8L15.5 7"/></svg>
-            <span><b>Photos or files</b><small>Original quality, up to {{ max_mb }} MB each</small></span>
+            <span><b>Photos or files</b><small>Locked until paid once a quote is approved</small></span>
           </button>
           <button type="button" data-pick-finals>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>
