@@ -56,7 +56,7 @@
       <div class="col-lg-6">
         <h2 class="sec-title">Where we are</h2>
         <p class="sec-lead">Our studio is in {{ STUDIO.location }}, on Bangladesh Standard Time (GMT+6). We're a few hours ahead of Europe and half a day ahead of the Americas, which is why your photos can be done before you're back at your desk.</p>
-        <p class="sec-lead">{{ STUDIO.name }} is run by {{ STUDIO.legal_entity }}, a registered business in Bangladesh. Invoices come from {{ STUDIO.legal_entity }}.</p>
+        <p class="sec-lead">{{ STUDIO.name }} is run by {{ STUDIO.legal_entity }}, a registered business in Bangladesh{% if STUDIO.owner %} owned by {{ STUDIO.owner }}{% endif %}. Invoices come from {{ STUDIO.legal_entity }}.</p>
       </div>
       <div class="col-lg-6">
         <div class="facts-board">

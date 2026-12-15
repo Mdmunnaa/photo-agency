@@ -9,6 +9,7 @@ The same code runs in two places:
   settings from environment variables or a .env file next to manage.py.
 """
 import os
+import re
 from pathlib import Path
 
 SRC_DIR = Path(__file__).resolve().parent.parent  # .../src
@@ -263,8 +264,13 @@ STUDIO = {
     "whatsapp": setting("STUDIO_WHATSAPP"),  # digits only, e.g. 8801XXXXXXXXX
     "location": setting("STUDIO_LOCATION", "Savar, Dhaka, Bangladesh"),
     "legal_entity": setting("STUDIO_LEGAL_ENTITY", "Edumi"),
+    # The owner's name and phone, shown in the footer, About and Contact pages. Payment providers
+    # (Payoneer) check that the website shows the same name and phone as the account holder's.
+    "owner": setting("STUDIO_OWNER", "Md. Munna Mia"),
+    "phone": setting("STUDIO_PHONE", "+880 1923-513404"),
     "site_url": setting("SITE_URL", "https://zenedits.com"),
 }
+STUDIO["phone_link"] = "+" + re.sub(r"\D", "", STUDIO["phone"]) if STUDIO["phone"] else ""
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
