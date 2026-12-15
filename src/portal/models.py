@@ -73,6 +73,10 @@ class Project(models.Model):
     def approved_quote(self):
         return self.quotes.filter(status=Quote.Status.APPROVED).order_by("-approved_at").first()
 
+    def locks_studio_files(self):
+        """Files the studio sends now are final files, locked until paid: a quote is approved and the job isn't paid in full."""
+        return not self.paid_at and self.quotes.filter(status="approved").exists()
+
     def open_quote(self):
         return self.quotes.filter(status=Quote.Status.SENT).order_by("-created").first()
 

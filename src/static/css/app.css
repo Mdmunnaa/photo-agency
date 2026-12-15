@@ -661,7 +661,15 @@ a.file-row:hover .file-row__dl { background: var(--ink); color: #fff; }
 }
 .compose__lockchip[hidden] { display: none; }
 .compose__lockchip svg { width: 15px; height: 15px; flex: none; }
-.compose__lockchip button { margin-left: auto; font: inherit; font-size: .8125rem; font-weight: 700; color: var(--ink); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.compose__lockchip .is-free, .compose__lockchip.is-free .is-shut { display: none; }
+.compose__lockchip.is-free .is-free { display: block; }
+.compose__lockchip.is-free { color: #1F35B8; background: var(--blue-soft); border-color: #C9D3FF; }
+.chat-img { position: relative; }
+.chat-img__lock {
+  position: absolute; top: 8px; left: 8px; font-size: .6875rem; font-weight: 700; color: #6B4E00;
+  background: #FFF3CF; border: 1px solid #FFE08A; border-radius: 999px; padding: 2px 9px;
+}
+.compose__lockchip button { margin-left: auto; white-space: nowrap; font: inherit; font-size: .8125rem; font-weight: 700; color: var(--ink); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* Quote and payment forms: the few fields that matter first, the rest folded away */
 .quote-form__more { margin-top: 10px; }

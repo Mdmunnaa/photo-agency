@@ -22,6 +22,7 @@
              data-preview="{{ f.get_preview_url }}"{% if f.is_image %} data-full="{{ f.get_view_url }}"{% endif %}
              data-download="{{ f.get_download_url }}" data-name="{{ f.name }}" data-size="{{ f.human_size }}">
             <img src="{{ f.get_preview_url }}" alt="{{ f.name }}" loading="lazy" decoding="async">
+            {% if f.is_final and not project.paid_at %}<span class="chat-img__lock">Locked until paid</span>{% endif %}
             <span class="chat-img__cap"><span class="chat-img__name">{{ f.name }}</span><span>{{ f.human_size }}</span></span>
           </a>
           {% else %}
