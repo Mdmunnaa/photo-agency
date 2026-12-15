@@ -1,40 +1,62 @@
 {% extends "base.html" %}
+{% load studio_tags %}
 {% block title %}Pricing | {{ STUDIO.name }}{% endblock %}
-{% block description %}How our per-photo pricing works, what makes a photo simple or complex, and how to pay.{% endblock %}
+{% block description %}Product photo retouching from {% if from_price is not None %}{{ from_price|usd }}{% else %}a few cents{% endif %} per photo. Starting prices for clipping paths, background removal, ghost mannequin, jewelry, color and shadows.{% endblock %}
 
 {% block content %}
+{% if from_price is not None %}{% with lead_price=from_price|usd %}{% with lead="You pay per photo, from "|add:lead_price|add:". A plain box on white costs much less than a diamond necklace, so the price depends on how much work a photo needs." %}
+{% include "partials/page_hero.html" with title="How pricing works" lead=lead %}
+{% endwith %}{% endwith %}{% else %}
 {% include "partials/page_hero.html" with title="How pricing works" lead="You pay per photo. A plain box on white costs much less than a diamond necklace, so the price depends on how much work a photo needs." %}
+{% endif %}
 
 <section class="sec sec--paper">
   <div class="container-xl">
+    {% if price_rows %}
     <div class="sec-head">
+      <h2 class="sec-title">Starting prices</h2>
+      <p class="sec-lead">Per photo, in US dollars. These are where prices start: your exact price comes with your free test, and bigger batches pay less.</p>
+    </div>
+    <div class="price-table" role="table" aria-label="Starting prices per photo">
+      <div class="price-table__head" role="row">
+        <span role="columnheader">Service</span>
+        <span role="columnheader">Simple</span>
+        <span role="columnheader">Medium</span>
+        <span role="columnheader">Complex</span>
+      </div>
+      {% for p in price_rows %}
+      <div class="price-table__row" role="row" style="--hue: {{ p.service.color }}">
+        <span class="price-table__name" role="rowheader"><a href="{{ p.service.get_absolute_url }}">{{ p.name }}</a>{% if p.note %}<small>{{ p.note }}</small>{% endif %}</span>
+        <span role="cell" data-level="Simple">{{ p.simple|usd }}</span>
+        <span role="cell" data-level="Medium">{{ p.medium|usd }}</span>
+        <span role="cell" data-level="Complex">{{ p.complex|usd }}+</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="sec-head{% if price_rows %} sec-head--next{% endif %}">
       <h2 class="sec-title">What makes a photo more work</h2>
       <p class="sec-lead">After your free test we'll tell you which level your photos fall into and the exact price per photo.</p>
     </div>
-    <div class="levels">
+    <div class="levels levels--3">
       <article class="level">
-        <div class="level__meter" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+        <div class="level__meter" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
         <h3>Simple</h3>
         <p>Solid shapes with few curves and no holes.</p>
         <p class="level__eg">Boxes, books, phones, bottles</p>
       </article>
       <article class="level">
-        <div class="level__meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+        <div class="level__meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></div>
         <h3>Medium</h3>
         <p>More curves and a few gaps you can see through.</p>
         <p class="level__eg">Shoes, mugs, bags with handles</p>
       </article>
       <article class="level">
-        <div class="level__meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+        <div class="level__meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></div>
         <h3>Complex</h3>
-        <p>Lots of curves, holes and thin parts, or several products in one shot.</p>
-        <p class="level__eg">Jewelry, chairs, bicycles, ghost mannequin</p>
-      </article>
-      <article class="level">
-        <div class="level__meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
-        <h3>Very complex</h3>
-        <p>Fine detail everywhere: hair, lace, chains, plants, see-through fabric.</p>
-        <p class="level__eg">Lace dresses, fur, plants, fine chains</p>
+        <p>Lots of curves, holes and thin parts, fine detail like hair or lace, or several products in one shot.</p>
+        <p class="level__eg">Jewelry, chairs, bicycles, lace, fur, plants</p>
       </article>
     </div>
     <p class="note">Extras like shadows, color variants or retouching on top of a cutout are priced per photo too. Everything is in your quote before we start.</p>

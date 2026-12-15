@@ -19,6 +19,7 @@
           <a class="btn-ghost" href="#lab">See examples</a>
         </div>
         <ul class="hero__facts">
+          {% if from_price is not None %}<li style="--hue: var(--blue)"><b>From {{ from_price|usd }}</b> per photo</li>{% endif %}
           <li style="--hue: var(--cyan)"><b>24 hours</b> for most batches</li>
           <li style="--hue: var(--magenta)"><b>12 hours</b> when urgent</li>
           <li style="--hue: var(--green)"><b>Free fixes</b> until it's right</li>
@@ -142,7 +143,7 @@
         <span class="svc-card__body">
           <h3 class="svc-card__title">{{ s.title }}</h3>
           <span class="svc-card__text">{{ s.summary }}</span>
-          <span class="svc-card__meta"><span>{{ s.turnaround }}</span><span>What's included</span></span>
+          <span class="svc-card__meta"><span>{% if s.from_price is not None %}From {{ s.from_price|usd }} per photo{% else %}{{ s.turnaround }}{% endif %}</span><span>What's included</span></span>
         </span>
       </a>
       {% endfor %}

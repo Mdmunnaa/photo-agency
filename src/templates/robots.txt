@@ -1,5 +1,8 @@
 User-agent: *
 Disallow: /admin/
+Disallow: /hq/
+Disallow: /portal/
+Disallow: /account/
 Disallow: /free-test/thanks/
 Disallow: /contact/thanks/
 

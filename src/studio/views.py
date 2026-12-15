@@ -17,7 +17,7 @@ from django.views.generic import TemplateView
 from hq.models import Contact
 
 from .forms import ContactForm
-from .models import FAQ, PortfolioItem, Service, TeamMember, TrialRequest
+from .models import FAQ, PortfolioItem, Service, ServicePrice, TeamMember, TrialRequest
 
 
 def _portfolio():
@@ -64,18 +64,36 @@ def home(request):
             "more_items": more,
             "reel_items": items[:16],
             "reel_rows": _reel_rows(items[:16]),
-            "services": Service.objects.filter(is_active=True),
+            "services": active_services(),
+            "from_price": lowest_price(),
             "faqs": FAQ.objects.filter(show_on_home=True)[:5],
         },
     )
 
 
+def active_services():
+    """Active services with their starting prices loaded in the same trip to the database."""
+    return Service.objects.filter(is_active=True).prefetch_related("prices")
+
+
+def lowest_price():
+    """The lowest starting price on the site ("From $0.30 per photo"), or None."""
+    prices = [p.simple for p in ServicePrice.objects.filter(service__is_active=True).only("simple")]
+    return min(prices, default=None)
+
+
 def services(request):
-    return render(request, "studio/services.html", {"services": Service.objects.filter(is_active=True)})
+    return render(request, "studio/services.html", {"services": active_services()})
+
+
+def pricing(request):
+    services = list(active_services())
+    rows = [price for s in services for price in s.prices.all()]
+    return render(request, "studio/pricing.html", {"price_rows": rows, "from_price": lowest_price()})
 
 
 def service_detail(request, slug):
-    service = get_object_or_404(Service, slug=slug, is_active=True)
+    service = get_object_or_404(Service.objects.prefetch_related("prices"), slug=slug, is_active=True)
     items = [i for i in _portfolio() if i.service_id == service.id]
     others = Service.objects.filter(is_active=True).exclude(pk=service.pk)
     return render(

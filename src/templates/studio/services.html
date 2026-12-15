@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load studio_tags %}
 {% block title %}Services | {{ STUDIO.name }}{% endblock %}
-{% block description %}Clipping paths, ghost mannequin, jewelry, color correction, shadows and beauty retouching, done by hand.{% endblock %}
+{% block description %}Clipping paths, ghost mannequin, jewelry, color correction, shadows and beauty retouching, done by hand, from a few cents per photo.{% endblock %}
 
 {% block content %}
 {% include "partials/page_hero.html" with title="Services" lead="Everything is done by hand in Photoshop, checked by a second retoucher, and sent back in the file format you need." %}
@@ -22,6 +22,7 @@
             <div><dt>You get</dt><dd>{{ s.deliverables }}</dd></div>
             <div><dt>Turnaround</dt><dd>{{ s.turnaround }}</dd></div>
             <div><dt>Good for</dt><dd>{{ s.ideal_for }}</dd></div>
+            {% if s.from_price is not None %}<div><dt>Price</dt><dd>From {{ s.from_price|usd }} per photo</dd></div>{% endif %}
           </dl>
           <div class="service-row__actions">
             <a class="btn-main" href="{{ s.get_absolute_url }}">About {{ s.tab_label|lower }}</a>

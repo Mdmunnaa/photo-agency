@@ -9,7 +9,7 @@ you upload one real before/after pair in the admin.
 """
 from django.core.management.base import BaseCommand
 
-from studio.models import FAQ, PortfolioItem, Service, TeamMember
+from studio.models import FAQ, PortfolioItem, Service, ServicePrice, TeamMember
 
 
 def unsplash(photo_id, width=1600):
@@ -193,6 +193,16 @@ class Command(BaseCommand):
             slug = data["slug"]
             obj, _ = Service.objects.update_or_create(slug=slug, defaults=data)
             services[slug] = obj
+
+        from importlib import import_module
+
+        prices = import_module("studio.migrations.0002_serviceprice").STARTING_PRICES
+        for order, (slug, label, note, simple, medium, complex_) in enumerate(prices, 1):
+            if slug in services:
+                ServicePrice.objects.update_or_create(
+                    service=services[slug], label=label,
+                    defaults={"note": note, "simple": simple, "medium": medium, "complex": complex_, "order": order},
+                )
 
         for order, (title, service_slug, photo_id, file_name, steps, turnaround, featured) in enumerate(PORTFOLIO, 1):
             url = unsplash(photo_id)

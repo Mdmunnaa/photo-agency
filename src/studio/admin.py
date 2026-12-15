@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 
-from .models import FAQ, ContactMessage, PortfolioItem, Service, TeamMember, TrialFile, TrialRequest
+from .models import FAQ, ContactMessage, PortfolioItem, Service, ServicePrice, TeamMember, TrialFile, TrialRequest
 
 
 def thumb(src, size=64):
@@ -10,11 +10,24 @@ def thumb(src, size=64):
     return format_html('<img src="{}" style="height:{}px;width:auto;border-radius:3px">', src, size)
 
 
+class ServicePriceInline(admin.TabularInline):
+    model = ServicePrice
+    extra = 0
+    fields = ("label", "note", "simple", "medium", "complex", "order")
+    verbose_name_plural = "Starting prices per photo (shown on the site as \"from\" prices)"
+
+
 @admin.register(Service)
 class ServiceAdmin(admin.ModelAdmin):
-    list_display = ("title", "tab_label", "swatch", "order", "is_active")
+    inlines = [ServicePriceInline]
+    list_display = ("title", "tab_label", "swatch", "from_price_display", "order", "is_active")
     list_editable = ("order", "is_active")
     prepopulated_fields = {"slug": ("title",)}
+
+    @admin.display(description="From")
+    def from_price_display(self, obj):
+        price = obj.from_price
+        return f"${price}" if price is not None else "-"
 
     @admin.display(description="Color")
     def swatch(self, obj):
