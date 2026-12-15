@@ -57,3 +57,13 @@ def deadline_state(deadline):
         return ""
     seconds = (deadline - timezone.now()).total_seconds()
     return "is-overdue" if seconds < 0 else "is-soon" if seconds < 6 * 3600 else "is-today" if seconds < 86400 else ""
+
+
+@register.filter
+def step_now(steps):
+    """The short progress line on phones: 'Next: Advance paid (step 3 of 5)', or 'All done'."""
+    steps = list(steps or [])
+    for i, (label, state) in enumerate(steps, 1):
+        if state == "current":
+            return f"Next: {label} (step {i} of {len(steps)})"
+    return "All done" if steps else ""

@@ -53,6 +53,7 @@
     var errorEl = form.querySelector("[data-error]");
     var hint = form.querySelector("[data-hint]");
     var lockBox = form.querySelector("[data-lock]");
+    var lockChip = form.querySelector("[data-lock-chip]");
     var jump = chat.querySelector("[data-jump]");
     var jumpText = chat.querySelector("[data-jump-text]");
     var freeTest = chat.dataset.freeTest === "1";
@@ -192,9 +193,9 @@
       if (!attach) return;
       var was = chat.dataset.uploadLocked === "1";
       attach.hidden = locked;
-      if (locked && hint) hint.textContent = "Your free photo is in. Approve a quote to send the rest.";
+      if (locked && hint) { hint.textContent = "Your free photo is in. Approve a quote to send the rest."; hint.classList.remove("is-keys"); }
       if (!locked && was) {
-        if (hint) hint.textContent = "Quote approved. Send the rest of your photos here, at full quality.";
+        if (hint) { hint.textContent = "Quote approved. Send the rest of your photos here, at full quality."; hint.classList.remove("is-keys"); }
         freeTest = false;
       }
       chat.dataset.uploadLocked = locked ? "1" : "0";
@@ -202,6 +203,12 @@
 
     decorate();
     scrollDown();
+    /* When the visible area shrinks (a phone keyboard opens, a file is queued), keep the newest message in view. */
+    if (window.ResizeObserver) {
+      var wasNear = true;
+      log.addEventListener("scroll", function () { wasNear = nearBottom(); }, { passive: true });
+      new ResizeObserver(function () { if (wasNear) scrollDown(); }).observe(log);
+    }
 
     /* Polling: often while a conversation is active, less when it's quiet, never in a hidden tab.
        When nothing changed the server answers from the project row alone. */
@@ -358,6 +365,7 @@
       try { localStorage.removeItem(draftKey); } catch (err) {}
       ready.forEach(function (li) { li.remove(); });
       if (lockBox) lockBox.checked = false;
+      if (lockChip) lockChip.hidden = true;
       if (freeTest && ids.length) {
         chat.dataset.clientFiles = (parseInt(chat.dataset.clientFiles, 10) || 0) + ids.length;
         var note = chat.querySelector("[data-free-notice]");
@@ -618,6 +626,29 @@
         fileInput.value = "";
       });
     }
+
+    var pickPhoto = chat.querySelector("[data-pick-photo]");
+    if (pickPhoto && fileInput) pickPhoto.addEventListener("click", function () { fileInput.click(); });
+
+    /* HQ: one "+" button for files, final files, a quote or a payment request. */
+    var tools = form.querySelector("[data-tools]");
+    if (tools) {
+      var toolsBtn = tools.querySelector("[data-tools-btn]");
+      var menu = tools.querySelector("[data-tools-menu]");
+      var setMenu = function (open) {
+        menu.hidden = !open;
+        toolsBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        toolsBtn.classList.toggle("is-open", open);
+      };
+      var setLock = function (on) { lockBox.checked = on; lockChip.hidden = !on; };
+      toolsBtn.addEventListener("click", function () { setMenu(menu.hidden); });
+      document.addEventListener("click", function (e) { if (!menu.hidden && !tools.contains(e.target)) setMenu(false); });
+      tools.addEventListener("keydown", function (e) { if (e.key === "Escape" && !menu.hidden) { setMenu(false); toolsBtn.focus(); } });
+      menu.addEventListener("click", function (e) { if (e.target.closest("button")) setMenu(false); });
+      menu.querySelector("[data-pick-files]").addEventListener("click", function () { setLock(false); fileInput.click(); });
+      menu.querySelector("[data-pick-finals]").addEventListener("click", function () { setLock(true); fileInput.click(); });
+      lockChip.querySelector("[data-unlock]").addEventListener("click", function () { setLock(false); });
+    }
     var dragDepth = 0;
     chat.addEventListener("dragenter", function (e) {
       if (!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types, "Files") < 0) return;
@@ -682,7 +713,11 @@
     /* Quote form (HQ) */
     var qForm = chat.querySelector("[data-quote-form]");
     var pForm = chat.querySelector("[data-pay-form]");
-    function closeForms() { if (qForm) qForm.hidden = true; if (pForm) pForm.hidden = true; }
+    var backdrop = chat.querySelector("[data-sheet-backdrop]");
+    function closeForms() { if (qForm) qForm.hidden = true; if (pForm) pForm.hidden = true; if (backdrop) backdrop.hidden = true; }
+    function openForm(f) { closeForms(); f.hidden = false; if (backdrop) backdrop.hidden = false; }
+    if (backdrop) backdrop.addEventListener("click", closeForms);
+    chat.addEventListener("keydown", function (e) { if (e.key === "Escape" && backdrop && !backdrop.hidden) closeForms(); });
     var money = function (cents) { return "$" + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
     if (qForm) {
       var qTotal = qForm.querySelector("[data-q-total]");
@@ -699,15 +734,15 @@
       qForm.addEventListener("input", total);
       qForm.addEventListener("change", total);
       chat.querySelector("[data-open-quote]").addEventListener("click", function () {
-        closeForms(); qForm.hidden = false; qForm.querySelector("[data-q-photos]").focus();
+        openForm(qForm); qForm.querySelector("[data-q-photos]").focus();
       });
-      qForm.querySelector("[data-close-quote]").addEventListener("click", function () { qForm.hidden = true; });
+      qForm.querySelector("[data-close-quote]").addEventListener("click", closeForms);
       qForm.addEventListener("submit", function (e) {
         e.preventDefault();
         var btn = qForm.querySelector("button[type=submit]");
         btn.disabled = true; showError("");
         chatAction(qForm.action, new FormData(qForm))
-          .then(function () { qForm.reset(); total(); qForm.hidden = true; })
+          .then(function () { qForm.reset(); total(); closeForms(); })
           .catch(function (err) { showError(err.message); })
           .then(function () { btn.disabled = false; });
       });
@@ -716,8 +751,7 @@
     /* Payment request form (HQ). Opened from the composer or the side panel. */
     if (pForm) {
       var openPay = function (due) {
-        closeForms();
-        pForm.hidden = false;
+        openForm(pForm);
         var amount = pForm.querySelector("[data-p-amount]");
         if (due && !amount.value) amount.value = (parseInt(due, 10) / 100).toFixed(2);
         document.body.classList.remove("details-open");
@@ -729,13 +763,13 @@
         var sideBtn = document.querySelector("[data-side] [data-open-pay][data-due]");
         openPay(btn.dataset.due || (sideBtn && sideBtn.dataset.due));
       });
-      pForm.querySelector("[data-close-pay]").addEventListener("click", function () { pForm.hidden = true; });
+      pForm.querySelector("[data-close-pay]").addEventListener("click", closeForms);
       pForm.addEventListener("submit", function (e) {
         e.preventDefault();
         var btn = pForm.querySelector("button[type=submit]");
         btn.disabled = true; showError("");
         chatAction(pForm.action, new FormData(pForm))
-          .then(function () { pForm.reset(); pForm.hidden = true; })
+          .then(function () { pForm.reset(); closeForms(); })
           .catch(function (err) { showError(err.message); })
           .then(function () { btn.disabled = false; });
       });
@@ -800,16 +834,31 @@
     });
   }
 
-  /* Details panel toggle (HQ, narrower screens) */
-  document.querySelectorAll("[data-details-toggle]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var open = document.body.classList.toggle("details-open");
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-    });
+  /* Details panel: a drawer on narrower screens. Closed by its x, Escape, or a tap outside it. */
+  var toggles = document.querySelectorAll("[data-details-toggle]");
+  var setDetails = function (open) {
+    document.body.classList.toggle("details-open", open);
+    toggles.forEach(function (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); });
+  };
+  toggles.forEach(function (btn) {
+    btn.addEventListener("click", function () { setDetails(!document.body.classList.contains("details-open")); });
+  });
+  document.querySelectorAll("[data-details-close]").forEach(function (btn) {
+    btn.addEventListener("click", function () { setDetails(false); });
+  });
+  document.addEventListener("click", function (e) {
+    if (document.body.classList.contains("details-open") && !e.target.closest("[data-details], [data-details-toggle]")) setDetails(false);
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") document.body.classList.remove("details-open");
+    if (e.key === "Escape") setDetails(false);
   });
+
+  /* Phones: the chat fills exactly the part of the screen the keyboard leaves free. */
+  if (document.body.classList.contains("is-chat-open") && window.visualViewport) {
+    var fitScreen = function () { document.documentElement.style.setProperty("--app-h", Math.round(window.visualViewport.height) + "px"); };
+    window.visualViewport.addEventListener("resize", fitScreen);
+    fitScreen();
+  }
 
   /* ---------- Campaign sending: one batch at a time until done ---------- */
   var sender = document.querySelector("[data-sender]");

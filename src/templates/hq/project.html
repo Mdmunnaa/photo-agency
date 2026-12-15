@@ -1,13 +1,13 @@
 {% extends "hq/_layout.html" %}
 {% load portal_tags %}
 {% block title %}{{ project.title }} | HQ{% endblock %}
-{% block body_class %}is-chat-page{% endblock %}
+{% block body_class %}is-chat-page is-chat-open{% endblock %}
 {% block content %}
 <div class="inbox inbox--open">
   <div class="inbox__list">{% include "hq/_conversations.html" %}</div>
   <div class="inbox__chat">
     <div class="inbox__chat-head">
-      <a class="inbox__back" href="{% url 'hq:inbox' %}" aria-label="All chats">&larr;</a>
+      <a class="inbox__back" href="{% url 'hq:inbox' %}" aria-label="All chats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></a>
       <span class="chat__avatar">{{ project.client|initials }}</span>
       <div class="inbox__title">
         <h1>{{ project.title }}{% if project.is_free_test %} <span class="tag">Free test</span>{% endif %}</h1>
@@ -19,6 +19,7 @@
     {% include "portal/_thread.html" %}
   </div>
   <aside class="inbox__details side-panel" id="details" data-details>
+    <div class="drawer-head"><b>Project details</b><button type="button" class="drawer-close" data-details-close aria-label="Close">&times;</button></div>
     <div class="side-block">
       <h2 class="side-block__title">Delivery deadline</h2>
       {% if project.deadline %}

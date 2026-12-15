@@ -32,7 +32,8 @@
     {% elif client_file_count %}
       <b>We've got your photo.</b> You'll get it back here, retouched, usually within 24 hours.
     {% else %}
-      <b>Add the 1 photo you'd like us to retouch.</b> Use the paperclip below or drop the file here. Send the original, at full quality.
+      <b>Add the 1 photo you'd like us to retouch.</b> Send the original, at full quality.
+      <button type="button" class="btn-main btn-small chat__notice-btn" data-pick-photo>Choose your photo</button>
     {% endif %}
   </div>
   {% endif %}
@@ -48,57 +49,96 @@
   <div class="chat__drop" aria-hidden="true"><span>Drop files to upload them at full quality</span></div>
 
   {% if user.is_staff %}
+  <div class="sheet-backdrop" data-sheet-backdrop hidden></div>
   <form class="quote-form" data-quote-form action="{% url 'portal:quote_create' project.pk %}" hidden novalidate>
     <div class="quote-form__head"><b>Send a quote</b><button type="button" class="mini-btn" data-close-quote>Cancel</button></div>
     <div class="quote-form__grid">
       <label>Photos<input type="number" name="photos" min="1" step="1" required inputmode="numeric" data-q-photos></label>
-      <label>Price per photo (USD)<input type="number" name="price" min="0" step="0.01" required inputmode="decimal" data-q-price></label>
-      <label>Extras (USD)<input type="number" name="extras" min="0" step="0.01" inputmode="decimal" placeholder="0.00" data-q-extras></label>
-      <label>Extras are for<input type="text" name="extras_note" maxlength="120" placeholder="e.g. 12-hour rush"></label>
+      <label>Price per photo ($)<input type="number" name="price" min="0" step="0.01" required inputmode="decimal" data-q-price></label>
       <label>Delivery by<input type="date" name="delivery_date"></label>
-      <label>Advance before work starts<select name="advance" data-q-advance>{% for value, label in pay.ADVANCE_CHOICES %}<option value="{{ value }}"{% if value == pay.default_advance %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-      <label class="is-wide">Note for the client<textarea name="note" rows="2" placeholder="Optional"></textarea></label>
+      <label>Advance<select name="advance" data-q-advance>{% for value, label in pay.ADVANCE_CHOICES %}<option value="{{ value }}"{% if value == pay.default_advance %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     </div>
+    <details class="quote-form__more">
+      <summary>Add extras or a note</summary>
+      <div class="quote-form__grid">
+        <label>Extras ($)<input type="number" name="extras" min="0" step="0.01" inputmode="decimal" placeholder="0.00" data-q-extras></label>
+        <label>Extras are for<input type="text" name="extras_note" maxlength="120" placeholder="e.g. 12-hour rush"></label>
+        <label class="is-wide">Note for the client<textarea name="note" rows="2"></textarea></label>
+      </div>
+    </details>
     <div class="quote-form__foot"><span>Total <b data-q-total>$0.00</b><small data-q-split></small></span><button type="submit" class="btn-main btn-small">Send quote</button></div>
   </form>
 
   <form class="quote-form pay-form" data-pay-form action="{% url 'portal:payment_create' project.pk %}" hidden novalidate>
     <div class="quote-form__head"><b>Request a payment</b><button type="button" class="mini-btn" data-close-pay>Cancel</button></div>
     <div class="quote-form__grid">
-      <label>Amount (USD)<input type="number" name="amount" min="0.01" step="0.01" required inputmode="decimal" data-p-amount></label>
+      <label>Amount ($)<input type="number" name="amount" min="0.01" step="0.01" required inputmode="decimal" data-p-amount></label>
       <label>For<select name="kind">
         <option value="balance">Balance</option><option value="advance">Advance</option>
         <option value="full">Full payment</option><option value="other">Something else</option>
       </select></label>
-      <label>Note for the client<input type="text" name="note" maxlength="200" placeholder="e.g. Balance for quote Q-0003"></label>
-      <label class="is-wide">Card and PayPal link<input type="url" name="pay_link" maxlength="500" placeholder="https://... from Payoneer (optional)"></label>
     </div>
-    <div class="quote-form__foot"><span class="pay-form__help">{% if pay.card_link %}Leave the link empty to use the one saved in Payments.{% elif pay.bank_details %}No card link saved, so the client will see your bank details.{% else %}No payment details saved yet. <a href="{% url 'hq:payment_settings' %}">Add them in Payments.</a>{% endif %}</span><button type="submit" class="btn-main btn-small">Send request</button></div>
+    <details class="quote-form__more">
+      <summary>Add a note or a different payment link</summary>
+      <div class="quote-form__grid">
+        <label class="is-wide">Note for the client<input type="text" name="note" maxlength="200" placeholder="e.g. Balance for quote Q-0003"></label>
+        <label class="is-wide">Card and PayPal link<input type="url" name="pay_link" maxlength="500" placeholder="Leave empty to use the saved one"></label>
+      </div>
+    </details>
+    <div class="quote-form__foot"><span class="pay-form__help">{% if pay.card_link %}The client sees your saved card and PayPal link.{% elif pay.bank_details %}No card link saved, so the client sees your bank details.{% else %}No payment details saved yet. <a href="{% url 'hq:payment_settings' %}">Add them in Payments.</a>{% endif %}</span><button type="submit" class="btn-main btn-small">Send request</button></div>
   </form>
   {% endif %}
 
   <form class="compose" data-composer novalidate>
     {% csrf_token %}
     <ul class="compose__files" data-pending></ul>
+    {% if user.is_staff %}
+    <p class="compose__lockchip" data-lock-chip hidden>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
+      Final files: locked until the client pays
+      <button type="button" data-unlock>Undo</button>
+    </p>
+    {% endif %}
     <div class="compose__row">
-      <label class="compose__attach" title="Add files"{% if upload_locked %} hidden{% endif %} data-attach>
-        <input type="file" multiple data-file-input aria-label="Add files">
+      {% if user.is_staff %}
+      <div class="compose__tools" data-tools>
+        <button type="button" class="compose__attach compose__plus" data-tools-btn aria-haspopup="true" aria-expanded="false" aria-controls="compose-menu" aria-label="Add files, a quote or a payment request">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <div class="compose__menu" id="compose-menu" data-tools-menu hidden>
+          <button type="button" data-pick-files>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.6 8.5a2 2 0 0 1-2.8-2.8L15.5 7"/></svg>
+            <span><b>Photos or files</b><small>Original quality, up to {{ max_mb }} MB each</small></span>
+          </button>
+          <button type="button" data-pick-finals>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>
+            <span><b>Final files</b><small>Locked until the client pays</small></span>
+          </button>
+          <button type="button" data-open-quote>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+            <span><b>Send a quote</b><small>Price for the whole job</small></span>
+          </button>
+          <button type="button" data-open-pay>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>
+            <span><b>Request payment</b><small>Advance or balance</small></span>
+          </button>
+        </div>
+        <input type="file" multiple data-file-input hidden aria-label="Add files">
+        <input type="checkbox" data-lock hidden>
+      </div>
+      {% else %}
+      <label class="compose__attach" title="Add photos or files"{% if upload_locked %} hidden{% endif %} data-attach>
+        <input type="file" multiple data-file-input aria-label="Add photos or files">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.6 8.5a2 2 0 0 1-2.8-2.8L15.5 7"/></svg>
       </label>
+      {% endif %}
       <label class="visually-hidden" for="compose-body">Message</label>
       <textarea id="compose-body" name="body" rows="1" placeholder="Write a message" data-body></textarea>
       <button type="submit" class="compose__send" data-send aria-label="Send">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
       </button>
     </div>
-    <div class="compose__foot">
-      {% if user.is_staff %}
-      <label class="compose__lock"><input type="checkbox" data-lock> Lock attached files until paid (final files)</label>
-      <button type="button" class="compose__tool" data-open-quote>Send a quote</button>
-      <button type="button" class="compose__tool" data-open-pay>Request payment</button>
-      {% endif %}
-      <span class="compose__hint" data-hint>{% if upload_locked %}Your free photo is in. Approve a quote to send the rest.{% elif free_test_for_client %}1 photo for the free test, original quality, up to {{ max_mb }} MB.{% else %}Enter to send, Shift+Enter for a new line. Paste or drop files; they keep their original quality, up to {{ max_mb }} MB each.{% endif %}</span>
-    </div>
+    <p class="compose__hint{% if not upload_locked and not free_test_for_client %} is-keys{% endif %}" data-hint>{% if upload_locked %}Your free photo is in. Approve a quote to send the rest.{% elif free_test_for_client %}1 photo for the free test, original quality, up to {{ max_mb }} MB.{% else %}Enter sends, Shift+Enter adds a line. Drop or paste files, up to {{ max_mb }} MB each.{% endif %}</p>
     <p class="compose__error" data-error role="alert" hidden></p>
   </form>
 </section>

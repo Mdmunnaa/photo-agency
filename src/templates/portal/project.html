@@ -1,17 +1,22 @@
 {% extends "app_base.html" %}
 {% block title %}{{ project.title }} | {{ STUDIO.name }}{% endblock %}
-{% block body_class %}is-chat-page{% endblock %}
+{% block body_class %}is-chat-page is-chat-open{% endblock %}
 {% block content %}
 <div class="project-head">
+  <a class="project-head__back" href="{% url 'portal:home' %}" aria-label="My projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></a>
   <div class="project-head__top">
     <p class="crumb m-0"><a href="{% url 'portal:home' %}">My projects</a></p>
     <span class="status status--{{ project.status }}">{{ project.get_status_display }}</span>
   </div>
   <h1 class="project-head__title">{{ project.title }}{% if project.is_free_test %} <span class="tag">Free test</span>{% endif %}</h1>
-  <div data-tracker>{% include "portal/_tracker.html" %}</div>
+  <div class="project-head__progress" data-tracker>{% include "portal/_tracker.html" %}</div>
+  <button type="button" class="project-head__details" data-details-toggle aria-controls="details" aria-expanded="false">Details</button>
 </div>
 <div class="chat-layout">
   <div class="chat-layout__main">{% include "portal/_thread.html" %}</div>
-  <aside class="chat-layout__side side-panel" data-side>{% include "portal/_side.html" %}</aside>
+  <aside class="chat-layout__side side-panel" id="details" data-details>
+    <div class="drawer-head"><b>Quote, payments and files</b><button type="button" class="drawer-close" data-details-close aria-label="Close">&times;</button></div>
+    <div data-side>{% include "portal/_side.html" %}</div>
+  </aside>
 </div>
 {% endblock %}

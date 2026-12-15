@@ -634,3 +634,156 @@ a.file-row:hover .file-row__dl { background: var(--ink); color: #fff; }
   .dl-table__open { text-align: left; }
   .dl-form { margin-top: 6px; }
 }
+
+/* ---------- Composer tools (HQ): one "+" for files, final files, quotes and payment requests ---------- */
+.compose__hint { display: block; margin: 6px 2px 0; text-align: right; }
+.compose__tools { position: relative; flex: none; }
+.compose__plus { font: inherit; }
+.compose__plus svg { transition: transform .15s ease; }
+.compose__plus.is-open { border-color: var(--ink); color: var(--ink); background: var(--alabaster); }
+.compose__plus.is-open svg { transform: rotate(45deg); }
+.compose__menu {
+  position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30; width: 280px; display: grid; gap: 2px; padding: 6px;
+  background: var(--paper); border: 1px solid var(--hairline); border-radius: 8px; box-shadow: 0 18px 40px -16px rgba(20, 21, 58, .35);
+}
+.compose__menu[hidden] { display: none; }
+.compose__menu button {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; text-align: left;
+  font: inherit; color: var(--ink); background: none; border: 0; border-radius: 6px; padding: 8px 10px; cursor: pointer;
+}
+.compose__menu button:hover, .compose__menu button:focus-visible { background: var(--alabaster); outline: none; }
+.compose__menu svg { width: 36px; height: 36px; padding: 8px; border-radius: 6px; background: var(--alabaster); border: 1px solid var(--hairline); }
+.compose__menu b { display: block; font-size: .875rem; font-weight: 650; }
+.compose__menu small { display: block; font-size: .75rem; color: var(--slate); }
+.compose__lockchip {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 7px 10px; font-size: .8125rem; font-weight: 650;
+  color: #6B4E00; background: #FFF3CF; border: 1px solid #FFE08A; border-radius: 6px;
+}
+.compose__lockchip[hidden] { display: none; }
+.compose__lockchip svg { width: 15px; height: 15px; flex: none; }
+.compose__lockchip button { margin-left: auto; font: inherit; font-size: .8125rem; font-weight: 700; color: var(--ink); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Quote and payment forms: the few fields that matter first, the rest folded away */
+.quote-form__more { margin-top: 10px; }
+.quote-form__more summary { cursor: pointer; width: max-content; font-size: .8125rem; font-weight: 650; color: var(--blue-text); }
+.quote-form__more[open] summary { margin-bottom: 10px; }
+.quote-form__grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.quote-form__more .quote-form__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pay-form > .quote-form__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 480px; }
+
+.chat__notice-btn { display: flex; margin-top: 10px; }
+.chat__notice.is-done .chat__notice-btn { display: none; }
+
+/* Parts that only show on phones */
+.project-head__back, .project-head__details, .drawer-head, .tracker-now, .sheet-backdrop { display: none; }
+@media (max-width: 1499.98px) {
+  .inbox__details .drawer-head { display: flex; }
+}
+.drawer-head {
+  position: sticky; top: 0; z-index: 1; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 10px 10px 20px; background: var(--paper); border-bottom: 1px solid var(--hairline); font-size: .875rem;
+}
+.drawer-close { width: 40px; height: 40px; font-size: 1.5rem; line-height: 1; color: var(--ink); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.drawer-close:hover { background: var(--alabaster); }
+.inbox__back svg { width: 20px; height: 20px; display: block; }
+.inbox__details > .drawer-head + .side-block { border-top: 0; }
+
+/* ---------- Phones: the conversation fills the screen, like a messaging app ---------- */
+@media (max-width: 767.98px) {
+  .is-chat-open .app-bar, .is-chat-open .hq-nav { display: none; }
+  .is-chat-open.app { min-height: 0; }
+  .is-chat-open .hq { min-height: 0; }
+
+  /* Header: back, title, next step, details. Progress is a thin bar under it. */
+  .is-chat-open .app-main { padding: 0; height: var(--app-h, 100dvh); display: flex; flex-direction: column; }
+  .is-chat-open .app-main > .container-xl { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; max-width: none; }
+  .is-chat-open .app-main .flash-list { margin: 8px 10px; }
+  .project-head {
+    flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "back title btn" "back now btn" "bar bar bar";
+    align-items: center; column-gap: 6px; margin: 0; padding: 6px 10px 0 4px; background: var(--paper);
+  }
+  .project-head__top { display: none; }
+  .project-head__back, .inbox__back { grid-area: back; display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink); }
+  .project-head__back svg { width: 20px; height: 20px; }
+  .project-head__title {
+    grid-area: title; align-self: end; font-family: var(--sans); font-stretch: 100%; font-weight: 700; letter-spacing: 0;
+    font-size: 1rem; line-height: 1.3; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .project-head__title .tag, .inbox__title h1 .tag { vertical-align: 2px; }
+  .project-head__progress { display: contents; }
+  .project-head .tracker-now { grid-area: now; align-self: start; }
+  .project-head .tracker { grid-area: bar; margin: 6px -10px 0 -4px; }
+  .project-head__details, .is-chat-open .chat__details-btn {
+    grid-area: btn; display: inline-flex; font: inherit; font-size: .8125rem; font-weight: 650; color: var(--ink);
+    background: var(--paper); border: 1px solid var(--hairline); border-radius: 999px; padding: 7px 13px; cursor: pointer;
+  }
+  .is-chat-open .tracker-now { display: block; margin: 0; font-size: .75rem; line-height: 1.3; color: var(--slate); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .is-chat-open .tracker { display: flex; gap: 3px; overflow: visible; }
+  .is-chat-open .tracker__step { flex: 1; height: 3px; gap: 0; background: var(--hairline); }
+  .is-chat-open .tracker__step + .tracker__step::before { display: none; }
+  .is-chat-open .tracker__step.is-done { background: var(--ink); }
+  .is-chat-open .tracker__step.is-current { background: var(--terracotta); }
+  .is-chat-open .tracker__dot { display: none; }
+  .is-chat-open .tracker__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* HQ header */
+  .is-chat-open .inbox, .is-chat-open .inbox--open { height: var(--app-h, 100dvh); }
+  .inbox__chat-head { flex-wrap: nowrap; gap: 6px; padding: 6px 10px 0 4px; border-bottom: 0; }
+  .inbox__chat-head .chat__avatar { display: none; }
+  .inbox__title h1 { font-family: var(--sans); font-stretch: 100%; font-weight: 700; letter-spacing: 0; font-size: 1rem; line-height: 1.3; margin: 0; }
+  .inbox__title p { font-size: .75rem; font-weight: 500; color: var(--slate); }
+  .inbox__title p span { display: none; }
+  .inbox__progress { display: flex; align-items: center; gap: 10px; padding: 6px 12px 8px; background: var(--paper); }
+  .inbox__progress .tracker { flex: 1; }
+  .inbox__progress .tracker-now { flex: none; max-width: 60%; font-size: .6875rem; }
+
+  /* The chat itself */
+  .is-chat-open .chat-layout { flex: 1; min-height: 0; display: block; }
+  .is-chat-open .chat-layout__main { height: 100%; }
+  .is-chat-open .chat-layout .chat { height: 100%; min-height: 0; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; }
+  .is-chat-open .chat__head { display: none; }
+  .is-chat-open .chat__notice { margin: 8px 10px 0; padding: 8px 12px; font-size: .8125rem; }
+  .is-chat-open .chat__log { padding: 10px 10px 8px; }
+  .is-chat-open .chat-msg { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 86%; margin-top: 10px; }
+  .is-chat-open .chat-msg.is-cont { margin-top: 3px; }
+  .is-chat-open .chat-msg.is-card { max-width: 100%; }
+  .is-chat-open .chat-msg__avatar { display: none; }
+  .is-chat-open .chat-msg__name { font-size: .75rem; margin-bottom: 3px; }
+  .is-chat-open .chat-msg__bubble { padding: 8px 12px; }
+  .is-chat-open .chat-msg__text { line-height: 1.45; }
+  .is-chat-open .chat-img { width: 220px; }
+  .is-chat-open .chat-day { margin: 12px 0 6px; }
+
+  /* Composer: one row. 16px text so the phone doesn't zoom in. */
+  .is-chat-open .compose { padding: 8px; }
+  .is-chat-open .compose__row { gap: 6px; }
+  .is-chat-open .compose textarea { font-size: 16px; min-height: 42px; }
+  .is-chat-open .compose__hint.is-keys { display: none; }
+  .is-chat-open .compose__hint { text-align: left; font-family: var(--sans); font-size: .75rem; }
+  .is-chat-open .compose__menu { width: min(300px, calc(100vw - 16px)); }
+  .is-chat-open .compose__menu button { padding: 10px; }
+
+  /* Quote and payment forms slide up from the bottom */
+  .is-chat-open .quote-form {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; max-height: calc(var(--app-h, 100dvh) - 40px); overflow-y: auto;
+    border: 0; border-radius: 14px 14px 0 0; padding: 16px 16px 20px; box-shadow: 0 -24px 48px -24px rgba(14, 15, 38, .45);
+  }
+  .is-chat-open .quote-form__grid, .is-chat-open .pay-form > .quote-form__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .is-chat-open .quote-form__more .quote-form__grid { grid-template-columns: 1fr; }
+  .is-chat-open .quote-form input, .is-chat-open .quote-form select, .is-chat-open .quote-form textarea { font-size: 16px; }
+  .is-chat-open .quote-form__foot { flex-wrap: wrap; }
+  .is-chat-open .sheet-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 44; background: rgba(14, 15, 38, .4); }
+
+  /* Quote, payments and files open as a drawer from the right */
+  .is-chat-open .chat-layout__side {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 92vw); max-height: none; z-index: 40; overflow-y: auto;
+    border: 0; border-left: 1px solid var(--hairline); border-radius: 0;
+    transform: translateX(100%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s;
+  }
+  .details-open .chat-layout__side { transform: none; visibility: visible; transition: transform .25s ease; }
+  .is-chat-open .drawer-head { display: flex; }
+  .is-chat-open.details-open::after { content: ""; position: fixed; inset: 0; z-index: 35; background: rgba(14, 15, 38, .35); }
+}
+@media (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
+  .is-chat-open .chat-layout__side, .inbox__details { transition: none; }
+}
