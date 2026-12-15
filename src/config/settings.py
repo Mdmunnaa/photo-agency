@@ -270,6 +270,9 @@ STUDIO = {
     "phone": setting("STUDIO_PHONE", "+880 1923-513404"),
     "site_url": setting("SITE_URL", "https://zenedits.com"),
 }
+# Other addresses of this site that should send visitors (and Google) to SITE_URL's host, keeping
+# the path. www.<host> always does. The Worker's preview addresses are left alone.
+REDIRECT_HOSTS = [h.strip().lower() for h in setting("REDIRECT_HOSTS", "kromapost.smmahib.workers.dev").split(",") if h.strip()]
 STUDIO["phone_link"] = "+" + re.sub(r"\D", "", STUDIO["phone"]) if STUDIO["phone"] else ""
 
 if not DEBUG:

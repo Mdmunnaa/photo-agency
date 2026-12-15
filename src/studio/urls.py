@@ -9,7 +9,7 @@ urlpatterns = [
     path("services/", views.services, name="services"),
     path("services/<slug:slug>/", views.service_detail, name="service_detail"),
     path("work/", views.work, name="work"),
-    path("pricing/", views.Page.as_view(template_name="studio/pricing.html"), name="pricing"),
+    path("pricing/", views.pricing, name="pricing"),
     path("how-we-work/", views.Page.as_view(template_name="studio/process.html"), name="process"),
     path("about/", views.about, name="about"),
     path("faq/", views.faq, name="faq"),

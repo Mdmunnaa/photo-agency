@@ -68,3 +68,16 @@ def on_hue(color):
     lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
     # White text needs about 4.5:1 contrast; below that, use ink.
     return "is-light" if (1.05 / (lum + 0.05)) < 4.0 else ""
+
+
+@register.filter
+def usd(amount):
+    """A price in dollars: $0.30, $1.50, $2 (whole dollars without cents). Empty for None."""
+    if amount is None or amount == "":
+        return ""
+    from decimal import Decimal
+
+    value = Decimal(str(amount))
+    if value == value.to_integral_value():
+        return f"${int(value)}"
+    return f"${value:.2f}"

@@ -402,6 +402,14 @@ class CanonicalHostTests(TestCase):
         res = self.client.post("/contact/", {}, HTTP_HOST="www.zenedits.com")
         self.assertEqual(res.status_code, 308)
 
+    def test_old_workers_dev_address_goes_to_the_main_address(self):
+        res = self.client.get("/services/", HTTP_HOST="kromapost.smmahib.workers.dev")
+        self.assertEqual(res.status_code, 301)
+        self.assertEqual(res["Location"], "https://zenedits.com/services/")
+        # Version previews keep working.
+        res = self.client.get("/services/", HTTP_HOST="abc123-kromapost.smmahib.workers.dev")
+        self.assertNotEqual(res.status_code, 301)
+
     def test_other_hosts_are_left_alone(self):
         self.assertEqual(self.client.get("/pricing/").status_code, 200)
 
@@ -417,3 +425,36 @@ class OwnerDetailsTests(TestCase):
         res = self.client.get(reverse("studio:contact"))
         self.assertContains(res, 'href="tel:+8801923513404"')
         self.assertContains(res, "+880 1923-513404")
+
+
+class StartingPriceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_studio", stdout=open("/dev/null", "w"))
+
+    def setUp(self):
+        from . import middleware
+        middleware.clear()
+
+    def test_lowest_price_shows_in_the_hero_and_on_cards(self):
+        res = self.client.get(reverse("studio:home"))
+        self.assertContains(res, "<b>From $0.30</b> per photo", html=False)
+        self.assertContains(res, "From $1.50 per photo")  # jewelry card
+
+    def test_pricing_page_lists_every_row(self):
+        res = self.client.get(reverse("studio:pricing"))
+        for text in ("Background removal", "Clipping path", "Ghost mannequin", "$0.30", "$2.50+", "You pay per photo, from $0.30"):
+            self.assertContains(res, text)
+
+    def test_prices_follow_the_admin(self):
+        from .models import ServicePrice
+        ServicePrice.objects.filter(label="Background removal").update(simple="0.40")
+        res = self.client.get(reverse("studio:home"))
+        self.assertContains(res, "<b>From $0.40</b>", html=False)
+
+    def test_usd_filter(self):
+        from decimal import Decimal
+        from .templatetags.studio_tags import usd
+        self.assertEqual(usd(Decimal("0.30")), "$0.30")
+        self.assertEqual(usd(Decimal("2.00")), "$2")
+        self.assertEqual(usd(None), "")

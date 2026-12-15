@@ -44,8 +44,43 @@ class Service(models.Model):
         return self.image.url if self.image else self.image_url
 
     @property
+    def from_price(self):
+        """The lowest starting price of this service, or None when it has no prices yet."""
+        return min((p.simple for p in self.prices.all()), default=None)
+
+    @property
     def included_list(self):
         return [line.strip() for line in self.included.splitlines() if line.strip()]
+
+
+class ServicePrice(models.Model):
+    """Starting prices per photo for one kind of work, at three levels of difficulty.
+
+    Every price is a starting point: the exact price is agreed after the free test.
+    """
+
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="prices")
+    label = models.CharField(
+        max_length=80, blank=True,
+        help_text="Leave empty to use the service name. Fill it in when a service has more than one row, "
+        "e.g. Background removal and Clipping path.",
+    )
+    note = models.CharField(max_length=160, blank=True, help_text="Optional line under the name, e.g. what this row includes.")
+    simple = models.DecimalField("Simple, from ($)", max_digits=6, decimal_places=2)
+    medium = models.DecimalField("Medium, from ($)", max_digits=6, decimal_places=2)
+    complex = models.DecimalField("Complex, from ($)", max_digits=6, decimal_places=2)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "starting price"
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def name(self):
+        return self.label or self.service.title
 
 
 class PortfolioItemQuerySet(models.QuerySet):

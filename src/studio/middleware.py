@@ -28,10 +28,11 @@ def clear():
 
 
 class CanonicalHost:
-    """Sends www.zenedits.com to zenedits.com (the host in SITE_URL), keeping the path.
+    """Sends www.zenedits.com, and the old workers.dev address (REDIRECT_HOSTS), to zenedits.com
+    (the host in SITE_URL), keeping the path.
 
     One address means one set of login cookies, a Google sign-in that returns to the address
-    registered with Google, and one site in search results.
+    registered with Google, and one site in search results instead of two copies.
     """
 
     def __init__(self, get_response):
@@ -40,7 +41,7 @@ class CanonicalHost:
     def __call__(self, request):
         canonical = urlsplit(settings.STUDIO.get("site_url", "")).hostname
         host = request.META.get("HTTP_HOST", "").split(":")[0].lower()
-        if canonical and host == f"www.{canonical}":
+        if canonical and host != canonical and (host == f"www.{canonical}" or host in settings.REDIRECT_HOSTS):
             response = HttpResponsePermanentRedirect(f"https://{canonical}{request.get_full_path()}")
             if request.method not in ("GET", "HEAD"):
                 response.status_code = 308  # keeps the method and form data
