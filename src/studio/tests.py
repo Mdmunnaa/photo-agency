@@ -488,3 +488,38 @@ class SearchTests(TestCase):
 
     def test_faq_page_has_faq_schema(self):
         self.assertContains(self.client.get(reverse("studio:faq")), '"@type": "FAQPage"')
+
+
+class OutsourcingAndReviewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_studio", stdout=open("/dev/null", "w"))
+
+    def test_outsourcing_page(self):
+        r = self.client.get(reverse("studio:outsourcing"))
+        self.assertContains(r, "<title>Photo Editing Outsourcing for Studios &amp; Agencies | Zen Edits</title>", html=False)
+        self.assertContains(r, "<h1 class=\"page-hero__title\">Photo editing outsourcing for studios and agencies</h1>", html=False)
+        self.assertContains(r, "White label as standard")
+        self.assertContains(r, "from $0.30")
+        self.assertContains(self.client.get("/"), reverse("studio:outsourcing"))
+        self.assertContains(self.client.get("/sitemap.xml"), "/photo-editing-outsourcing/")
+
+    def test_reviews_only_when_real_and_allowed(self):
+        from django.core.exceptions import ValidationError
+
+        from .models import Testimonial
+
+        t = Testimonial.objects.create(quote="Fast and careful with our sneakers.", name="Sarah M.", role="Founder, Miller Goods", country="USA")
+        self.assertNotContains(self.client.get("/"), "What clients say")
+        t.is_published = True
+        with self.assertRaises(ValidationError):
+            t.full_clean()
+        t.save()
+        self.assertNotContains(self.client.get("/"), "Fast and careful")  # no permission yet
+        t.permission = True
+        t.save()
+        home = self.client.get("/")
+        self.assertContains(home, "What clients say")
+        self.assertContains(home, "Fast and careful with our sneakers.")
+        self.assertContains(home, "Founder, Miller Goods, USA")
+        self.assertContains(self.client.get(reverse("studio:outsourcing")), "What studios and agencies say")

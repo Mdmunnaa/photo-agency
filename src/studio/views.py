@@ -17,7 +17,7 @@ from django.views.generic import TemplateView
 from hq.models import Contact
 
 from .forms import ContactForm
-from .models import FAQ, PortfolioItem, Service, ServicePrice, TeamMember, TrialRequest
+from .models import FAQ, PortfolioItem, Service, ServicePrice, TeamMember, Testimonial, TrialRequest
 
 
 def _portfolio():
@@ -67,8 +67,18 @@ def home(request):
             "services": active_services(),
             "from_price": lowest_price(),
             "faqs": FAQ.objects.filter(show_on_home=True)[:5],
+            "testimonials": list(Testimonial.for_site()[:6]),
         },
     )
+
+
+def outsourcing(request):
+    """For studios, agencies and big catalogs: outsourcing, white label, volume."""
+    return render(request, "studio/outsourcing.html", {
+        "services": active_services(),
+        "from_price": lowest_price(),
+        "testimonials": list(Testimonial.for_site()[:6]),
+    })
 
 
 def active_services():

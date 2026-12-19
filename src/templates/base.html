@@ -51,6 +51,7 @@
               <li class="is-all"><a href="{% url 'studio:services' %}">All services</a></li>
             </ul>
           </li>
+          <li><a class="nav__link {% if here == 'outsourcing' %}is-current{% endif %}" href="{% url 'studio:outsourcing' %}">For agencies</a></li>
           <li><a class="nav__link {% if here == 'work' %}is-current{% endif %}" href="{% url 'studio:work' %}">Our work</a></li>
           <li><a class="nav__link {% if here == 'process' %}is-current{% endif %}" href="{% url 'studio:process' %}">How we work</a></li>
           <li><a class="nav__link {% if here == 'pricing' %}is-current{% endif %}" href="{% url 'studio:pricing' %}">Pricing</a></li>
@@ -98,6 +99,7 @@
         <div class="col-6 col-md-4 col-lg-2">
           <h2 class="footer-title">Studio</h2>
           <ul class="footer-list">
+            <li><a href="{% url 'studio:outsourcing' %}">Outsourcing for agencies</a></li>
             <li><a href="{% url 'studio:work' %}">Our work</a></li>
             <li><a href="{% url 'studio:process' %}">How we work</a></li>
             <li><a href="{% url 'studio:pricing' %}">Pricing</a></li>
