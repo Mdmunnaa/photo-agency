@@ -1,0 +1,26 @@
+{
+ "cert": "-----BEGIN CERTIFICATE-----\nMIIDNzCCAh+gAwIBAgIUBi1S+6nEeZuiTWr29uKEdFn2ItAwDQYJKoZIhvcNAQEL\nBQAwKzEpMCcGA1UEAwwgc25zLnVzLWVhc3QtMS5hbWF6b25hd3MuY29tIHRlc3Qw\nHhcNMjYxMjE5MTAyMjA2WhcNMzYxMjE2MTAyMjA2WjArMSkwJwYDVQQDDCBzbnMu\ndXMtZWFzdC0xLmFtYXpvbmF3cy5jb20gdGVzdDCCASIwDQYJKoZIhvcNAQEBBQAD\nggEPADCCAQoCggEBANOvCLFhfAyTGeQH8MlKg9SykAgs1LGrlzjMLeVV+EvSNEay\ncxesvOHJG94kSyhKDfhcz35c0LHdwUgXc2e+Aa4Wx7cizAOBv1KiW8HMOEZTQm9Z\n+mAIOlJpmDz+BrG7Bk7QOngsCNJ1GS8cJagqFOMSq3vT7sE7Nc6wDXDPaXf3ObyU\nBA7f/yjflcrA5iBagpx6XOFcHA6y6TutNXa2bxVTLSMX40+HpArhm7+6Ei56MBk1\nfjQmZ13ThRkP2YJkd0y9RGBXjcXcbpnHR19XgScva2kXxWBbIkzkc+UC2LYqzXtA\nAOL8k6uN+K9UgVJ3Pf1yKTJqxPIDHgDQ7Mx0rY0CAwEAAaNTMFEwHQYDVR0OBBYE\nFCyG2DeH9KvG69sDJfi3RvV6uAgrMB8GA1UdIwQYMBaAFCyG2DeH9KvG69sDJfi3\nRvV6uAgrMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAKN7KY8X\nBs+B76wy16cSQo6Cv69fBcRWIShbgsqY+vTmbV3OV5kqlYMvzoXuS5n7TAqolypH\nFKfzYYNZWKEyAgJYELhLnK2bTz+FLRvPoQGMDKbDhTMEKXvofCsGcRzQI+cIb/K9\nFMpccqke1eyzR3oVQy4RAcr2e3DXNaDKTMhwoeBKTohcws+GrfGymMfnVOS86hYv\nlq6QHLVuhe8omygfZUNwv2Bxgvlt3deQPA1g6JFehNYU4KzVmdRXXQtcHWq3K2Bm\n62iV1zFEs1ARdJs8WrvRgNy8CrwTDJBDwh1p84UXwfY3EulNn8g+Cxpynv3wBt05\nyc3DwxTnrwrA4+o=\n-----END CERTIFICATE-----\n",
+ "notification": {
+  "Type": "Notification",
+  "MessageId": "m-1",
+  "TopicArn": "arn:aws:sns:us-east-1:827304067458:zenedits-ses-events",
+  "Subject": "Amazon SES Email Event Notification",
+  "Message": "{\"notificationType\":\"Bounce\",\"bounce\":{\"bounceType\":\"Permanent\",\"bounceSubType\":\"General\",\"bouncedRecipients\":[{\"emailAddress\":\"Nobody@Example.com\",\"diagnosticCode\":\"smtp; 550 5.1.1 user unknown\"}]},\"mail\":{\"commonHeaders\":{\"messageId\":\"<sent1@zenedits.com>\",\"subject\":\"Hello\"}}}",
+  "Timestamp": "2026-12-19T10:00:00.000Z",
+  "SignatureVersion": "1",
+  "SigningCertURL": "https://sns.us-east-1.amazonaws.com/SimpleNotificationService-test.pem",
+  "Signature": "dGLtSZTY3kUHM+OXPD129CxCORe373CbyphDeSyXDhbqbYpilKEaCuKxWmfwPVs8hXrgZfffH+N1e4Hydc8nrwq8dHcc9fqzpL9CPSLKwDCzsxI5EHcgDr+g3SQqp0w5V1J0lNXAInkOnxkV8p+WCmcZf+WzVwjo9cb/ABSan3E7Iv9M2Yd/zspObwHc7alvfjpc+6NU2Ydx1j4DUmKJ3TI3UWaudQVlLDTb+MBGUnqGBYuafocZ6WOOPDAKiL4B3bNM/DORoqoR8IwxC6ZKIt62oT71SX3B5fskSYZRyQWHnW8IBrPYXyx+lXbaR6QUlUnr1QryJQ1Nkw9Tf2PG/Q=="
+ },
+ "subscription": {
+  "Type": "SubscriptionConfirmation",
+  "MessageId": "m-2",
+  "Token": "tok",
+  "TopicArn": "arn:aws:sns:us-east-1:827304067458:zenedits-ses-events",
+  "Message": "You have chosen to subscribe",
+  "SubscribeURL": "https://sns.us-east-1.amazonaws.com/?Action=ConfirmSubscription&TopicArn=x&Token=tok",
+  "Timestamp": "2026-12-19T10:00:00.000Z",
+  "SignatureVersion": "2",
+  "SigningCertURL": "https://sns.us-east-1.amazonaws.com/SimpleNotificationService-test.pem",
+  "Signature": "tfcF/83SQwtgmQ+3IAMmW33P4nWEhK/4qF7nRMLR1dtWJRwCWp5xLLavMYbNzvQhiRqBZVSrQq7lsV4BEXqAyPgLG7VYHNR2524Tz7iIu4tfGqa9DgADYejJlwfqAj7d3ATeiQMntIWq/AQ+HPKHCgHJYSrKfRZXQwbTGNTMRFgBCJQHZp3iKosOn0b2db1kVURvlXj/NUX9/MAh63WGTvXWsZ2s3nxmqmffIzG8oHJJhfZnHg1KWQjFQNQDyyDOrDQWxKeWqoefzHhXlfCdIdT47GZzOrCHUBVxCGCgWalO+4CWZo9E8fI/jX04AyuoPMDjedZpU3+Gt2mn3rplHg=="
+ }
+}

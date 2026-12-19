@@ -28,7 +28,7 @@
             <td>{{ c.email }}</td>
             <td>{{ c.name }}{% if c.company %}<small class="d-block">{{ c.company }}</small>{% endif %}</td>
             <td>{{ c.get_source_display }}</td>
-            <td><form method="post">{% csrf_token %}<input type="hidden" name="toggle" value="{{ c.pk }}"><button class="pill-toggle {% if c.subscribed %}is-on{% endif %}" title="{% if c.subscribed %}Click to stop sending campaigns{% else %}Click to send campaigns again{% endif %}">{% if c.subscribed %}Subscribed{% else %}Not subscribed{% endif %}</button></form></td>
+            <td>{% if c.mail_problem %}<span class="status status--lost" title="{{ c.mail_problem_note }}{% if c.mail_problem_at %} ({{ c.mail_problem_at|date:'j M Y' }}){% endif %}">{{ c.get_mail_problem_display }}</span>{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="toggle" value="{{ c.pk }}"><button class="pill-toggle {% if c.subscribed %}is-on{% endif %}" title="{% if c.subscribed %}Click to stop sending campaigns{% else %}Click to send campaigns again{% endif %}">{% if c.subscribed %}Subscribed{% else %}Not subscribed{% endif %}</button></form>{% endif %}</td>
           </tr>
         {% empty %}
           <tr><td colspan="4" class="table-empty">No contacts here yet.</td></tr>

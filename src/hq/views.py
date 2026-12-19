@@ -365,6 +365,8 @@ def contacts(request):
             c = get_object_or_404(Contact, pk=request.POST["toggle"])
             if c.subscribed:
                 c.unsubscribe()
+            elif c.mail_problem:
+                messages.error(request, f"{c.email}: {c.get_mail_problem_display().lower()}, so campaigns stay off for this address.")
             else:
                 c.subscribed, c.unsubscribed_at = True, None
                 c.save(update_fields=["subscribed", "unsubscribed_at"])
@@ -862,3 +864,29 @@ def mail_html(request, pk):
     response["Cache-Control"] = "private, no-store"
     response["Referrer-Policy"] = "no-referrer"
     return response
+
+
+@csrf_exempt
+@require_POST
+def ses_events(request):
+    """Bounces and spam complaints from Amazon SES, through SNS. Only signed messages from our topic count."""
+    import json
+
+    from . import bounces, sns
+
+    try:
+        msg = json.loads(request.body or b"{}")
+    except ValueError:
+        return HttpResponse(status=400)
+    if not isinstance(msg, dict) or not sns.verify(msg):
+        log.warning("SES event refused: not signed by our SNS topic (%s)", msg.get("TopicArn") if isinstance(msg, dict) else "?")
+        return HttpResponse(status=403)
+    if msg.get("Type") == "SubscriptionConfirmation":
+        return HttpResponse("confirmed" if sns.confirm(msg) else "not confirmed")
+    if msg.get("Type") == "Notification":
+        try:
+            event = json.loads(msg.get("Message") or "{}")
+        except ValueError:
+            return HttpResponse(status=400)
+        bounces.record(event)
+    return HttpResponse("ok")
