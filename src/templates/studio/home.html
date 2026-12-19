@@ -139,7 +139,7 @@
     <div class="svc-grid">
       {% for s in services %}
       <a class="svc-card {{ s.color|on_hue }}" href="{{ s.get_absolute_url }}" style="--hue: {{ s.color }}">
-        <span class="svc-card__img"><img src="{{ s.image_src|img_w:640 }}" {% with ss=s.image_src|img_srcset:"360,540,720" %}{% if ss %}srcset="{{ ss }}" sizes="(min-width: 992px) 400px, (min-width: 576px) 46vw, 92vw" {% endif %}{% endwith %}alt="" loading="lazy" decoding="async" width="640" height="440"></span>
+        <span class="svc-card__img"><img src="{{ s.image_src|img_w:640 }}" {% with ss=s.image_src|img_srcset:"360,540,720" %}{% if ss %}srcset="{{ ss }}" sizes="(min-width: 992px) 400px, (min-width: 576px) 46vw, 92vw" {% endif %}{% endwith %}alt="{{ s.title }}" loading="lazy" decoding="async" width="640" height="440"></span>
         <span class="svc-card__body">
           <h3 class="svc-card__title">{{ s.title }}</h3>
           <span class="svc-card__text">{{ s.summary }}</span>

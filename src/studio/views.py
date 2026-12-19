@@ -313,6 +313,13 @@ def media(request, name):
     return response
 
 
+def indexnow_key(request, key):
+    """IndexNow's proof that we own the site: the key, at /<key>.txt."""
+    if key != settings.INDEXNOW_KEY:
+        raise Http404
+    return HttpResponse(key, content_type="text/plain; charset=utf-8")
+
+
 class Page(TemplateView):
     """Simple pages that only need a template."""
 
