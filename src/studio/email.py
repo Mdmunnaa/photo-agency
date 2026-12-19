@@ -1,4 +1,7 @@
-"""Send email through Resend's HTTP API (works on Cloudflare Workers, where SMTP doesn't)."""
+"""
+Sending email over HTTP APIs (Cloudflare Workers can't use SMTP): Amazon SES or Resend.
+SES is used when its keys are set, otherwise Resend.
+"""
 import base64
 
 from django.conf import settings
@@ -52,6 +55,21 @@ class ResendEmailBackend(BaseEmailBackend):
         return sent
 
 
+class SESEmailBackend(BaseEmailBackend):
+    def send_messages(self, email_messages):
+        from . import ses
+
+        sent = 0
+        for message in email_messages:
+            try:
+                ses.send(message)
+                sent += 1
+            except Exception:
+                if not self.fail_silently:
+                    raise
+        return sent
+
+
 def send_batch(messages):
     """
     Send up to 100 messages in one Resend API call (used for campaigns).
@@ -60,7 +78,7 @@ def send_batch(messages):
     """
     if not messages:
         return 0
-    if settings.RESEND_API_KEY:
+    if settings.RESEND_API_KEY and not settings.EMAIL_BACKEND.endswith("SESEmailBackend"):
         headers = {"Authorization": f"Bearer {settings.RESEND_API_KEY}"}
         reply = post_json(BATCH_URL, [resend_payload(m) for m in messages[:100]], headers)
         return len(reply.get("data") or []) or len(messages[:100])

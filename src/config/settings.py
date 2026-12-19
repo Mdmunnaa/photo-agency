@@ -212,10 +212,16 @@ LOGGING = {
 }
 
 # Email. Free-test requests and contact messages are always saved in the admin.
-# To also get them by email, set RESEND_API_KEY (works everywhere, including
-# Cloudflare) or the SMTP EMAIL_* settings (normal servers only).
+# To send email, set the Amazon SES keys (an IAM user allowed only ses:SendEmail and
+# ses:SendRawEmail), or RESEND_API_KEY, or the SMTP EMAIL_* settings (normal servers only).
+AWS_SES_ACCESS_KEY_ID = setting("AWS_SES_ACCESS_KEY_ID")
+AWS_SES_SECRET_ACCESS_KEY = setting("AWS_SES_SECRET_ACCESS_KEY")
+AWS_SES_REGION = setting("AWS_SES_REGION", "us-east-1")
+AWS_SES_CONFIGURATION_SET = setting("AWS_SES_CONFIGURATION_SET")
 RESEND_API_KEY = setting("RESEND_API_KEY")
-if RESEND_API_KEY:
+if AWS_SES_ACCESS_KEY_ID and AWS_SES_SECRET_ACCESS_KEY:
+    EMAIL_BACKEND = "studio.email.SESEmailBackend"
+elif RESEND_API_KEY:
     EMAIL_BACKEND = "studio.email.ResendEmailBackend"
 elif ON_CLOUDFLARE or DEBUG:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
@@ -249,9 +255,10 @@ R2_KEY_PREFIX = "media/" if ON_CLOUDFLARE else ""
 PORTAL_MAX_FILE_MB = int(setting("PORTAL_MAX_FILE_MB", "4096"))
 PORTAL_DIRECT_MAX_MB = int(setting("PORTAL_DIRECT_MAX_MB", "8" if ON_CLOUDFLARE else "100"))
 
-# Email marketing (HQ > Campaigns). Sending needs RESEND_API_KEY and a domain
-# verified in Resend.
-MARKETING_FROM_EMAIL = setting("MARKETING_FROM_EMAIL") or setting("DEFAULT_FROM_EMAIL", "Zen Edits <hello@zenedits.com>")
+# Email marketing (HQ > Campaigns). Sent from a subdomain, so complaints about newsletters never
+# touch the reputation of zenedits.com itself (password resets, invoices, chat notices).
+# Replies go to STUDIO["email"].
+MARKETING_FROM_EMAIL = setting("MARKETING_FROM_EMAIL", "Zen Edits <hello@news.zenedits.com>")
 
 # One-time admin setup: open /setup/<ADMIN_SETUP_TOKEN>/ to create the first
 # admin user. The page switches itself off once an admin exists.

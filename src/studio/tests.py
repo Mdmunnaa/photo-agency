@@ -567,3 +567,52 @@ class SocialLinkTests(TestCase):
         block = home.split('<script type="application/ld+json">')[1].split("</script>")[0]
         self.assertEqual(len(json.loads(block)["sameAs"]), 3)
         self.assertContains(self.client.get(reverse("studio:contact")), "Follow our work")
+
+
+class SESTests(TestCase):
+    def test_sends_raw_mime_with_attachments_and_bcc(self):
+        import base64
+        import json
+        from unittest import mock
+
+        from django.core.mail import EmailMessage
+        from django.test import override_settings
+
+        from . import ses
+
+        with override_settings(EMAIL_BACKEND="studio.email.SESEmailBackend", AWS_SES_ACCESS_KEY_ID="AKIDTEST",
+                               AWS_SES_SECRET_ACCESS_KEY="secret", AWS_SES_REGION="us-east-1", AWS_SES_CONFIGURATION_SET=""):
+            with mock.patch.object(ses, "request", return_value=(200, '{"MessageId": "m-1"}')) as req:
+                msg = EmailMessage("Invoice P-0001", "Thanks!", "Zen Edits <hello@zenedits.com>", ["client@example.com"],
+                                   bcc=["studio@example.com"], headers={"List-Unsubscribe": "<https://zenedits.com/u/x/>"})
+                msg.attach("P-0001.pdf", b"%PDF-1.4 test", "application/pdf")
+                self.assertEqual(msg.send(), 1)
+        method, url, headers, body = req.call_args.args
+        self.assertEqual((method, url), ("POST", "https://email.us-east-1.amazonaws.com/v2/email/outbound-emails"))
+        self.assertTrue(headers["Authorization"].startswith("AWS4-HMAC-SHA256 Credential=AKIDTEST/"))
+        data = json.loads(body)
+        self.assertEqual(data["Destination"], {"ToAddresses": ["client@example.com"], "BccAddresses": ["studio@example.com"]})
+        raw = base64.b64decode(data["Content"]["Raw"]["Data"]).decode()
+        self.assertIn("Subject: Invoice P-0001", raw)
+        self.assertIn('filename="P-0001.pdf"', raw)
+        self.assertIn("List-Unsubscribe: <https://zenedits.com/u/x/>", raw)
+        self.assertNotIn("studio@example.com", raw)  # Bcc stays out of the headers
+
+    def test_refusal_is_raised(self):
+        from unittest import mock
+
+        from django.core.mail import EmailMessage
+        from django.test import override_settings
+
+        from . import ses
+        from .http import HttpError
+
+        with override_settings(EMAIL_BACKEND="studio.email.SESEmailBackend", AWS_SES_ACCESS_KEY_ID="AKIDTEST", AWS_SES_SECRET_ACCESS_KEY="secret"):
+            with mock.patch.object(ses, "request", return_value=(400, '{"message": "Email address is not verified."}')):
+                with self.assertRaises(HttpError):
+                    EmailMessage("Hi", "Body", "hello@zenedits.com", ["a@example.com"]).send()
+
+    def test_marketing_comes_from_the_news_subdomain(self):
+        from django.conf import settings
+
+        self.assertEqual(settings.MARKETING_FROM_EMAIL, "Zen Edits <hello@news.zenedits.com>")
