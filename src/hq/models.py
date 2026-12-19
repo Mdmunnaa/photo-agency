@@ -27,12 +27,33 @@ class Contact(models.Model):
     token = models.CharField(max_length=40, unique=True, default=new_token, editable=False)
     created = models.DateTimeField(auto_now_add=True)
     unsubscribed_at = models.DateTimeField(null=True, blank=True)
+    # Set by Amazon SES: the address doesn't exist (bounced) or they marked our mail as spam.
+    BOUNCED, COMPLAINED = "bounced", "complained"
+    MAIL_PROBLEMS = [(BOUNCED, "Address bounced"), (COMPLAINED, "Marked as spam")]
+    mail_problem = models.CharField(max_length=12, choices=MAIL_PROBLEMS, blank=True)
+    mail_problem_at = models.DateTimeField(null=True, blank=True)
+    mail_problem_note = models.CharField(max_length=255, blank=True)
 
     class Meta:
         ordering = ["-created"]
 
     def __str__(self):
         return self.email
+
+    @classmethod
+    def stop(cls, email, problem, note=""):
+        """Never send campaigns to this address again (Amazon reported a hard bounce or a spam complaint)."""
+        email = (email or "").strip().lower()
+        if not email:
+            return None
+        now = timezone.now()
+        contact, _ = cls.objects.get_or_create(email=email, defaults={"source": cls.Source.MANUAL})
+        if contact.subscribed:
+            contact.unsubscribed_at = now
+        contact.subscribed = False
+        contact.mail_problem, contact.mail_problem_at, contact.mail_problem_note = problem, now, (note or "")[:255]
+        contact.save(update_fields=["subscribed", "unsubscribed_at", "mail_problem", "mail_problem_at", "mail_problem_note"])
+        return contact
 
     @property
     def first_name(self):
@@ -60,7 +81,7 @@ class Contact(models.Model):
             if company and not contact.company:
                 contact.company = company[:120]
                 changed.append("company")
-            if opted_in and not contact.subscribed:
+            if opted_in and not contact.subscribed and not contact.mail_problem:
                 contact.subscribed = True
                 contact.unsubscribed_at = None
                 changed += ["subscribed", "unsubscribed_at"]
@@ -108,7 +129,7 @@ class Campaign(models.Model):
         return self.subject
 
     def recipients(self):
-        qs = Contact.objects.filter(subscribed=True)
+        qs = Contact.objects.filter(subscribed=True, mail_problem="")
         S = Contact.Source
         if self.audience == self.Audience.CLIENTS:
             qs = qs.filter(source=S.SIGNUP)

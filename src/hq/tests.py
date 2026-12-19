@@ -390,3 +390,73 @@ class MailTests(TestCase):
         self.assertEqual(self.staff.first_name, "Abdullah")
         self.client.logout()
         self.assertEqual(self.client.get(reverse("hq:mail_templates")).status_code, 302)
+
+
+class SesEventsTests(TestCase):
+    """Bounces and spam complaints from Amazon SES (through SNS) stop campaigns to that address."""
+
+    def setUp(self):
+        import json
+        from pathlib import Path
+
+        from hq import sns
+
+        self.data = json.loads((Path(__file__).parent / "testdata" / "sns_signed.json").read_text())
+        sns._certs.clear()
+        self.fetched = []
+
+        def fake_request(method, url, *args, **kwargs):
+            self.fetched.append(url)
+            return (200, self.data["cert"]) if url.endswith(".pem") else (200, "<ConfirmSubscriptionResponse/>")
+
+        from unittest import mock
+
+        patcher = mock.patch("hq.sns.request", side_effect=fake_request)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def post(self, msg):
+        import json
+
+        return self.client.post(reverse("hq:ses_events"), json.dumps(msg), content_type="text/plain; charset=UTF-8")
+
+    def test_bounce_stops_campaigns_and_notes_the_conversation(self):
+        from hq.models import MailMessage, MailThread
+
+        Contact.objects.create(email="nobody@example.com", subscribed=True)
+        thread = MailThread.objects.create(subject="Hello", contact_email="nobody@example.com", unread=False)
+        MailMessage.objects.create(thread=thread, direction="out", from_email="hello@zenedits.com", subject="Hello", message_id="<sent1@zenedits.com>")
+
+        r = self.post(self.data["notification"])
+        self.assertEqual(r.status_code, 200)
+        c = Contact.objects.get(email="nobody@example.com")
+        self.assertEqual((c.subscribed, c.mail_problem), (False, Contact.BOUNCED))
+        self.assertIn("550 5.1.1", c.mail_problem_note)
+        thread.refresh_from_db()
+        self.assertTrue(thread.unread)
+        self.assertIn("couldn't be delivered", thread.messages.last().body)
+        # Signing up again doesn't put a dead address back on the list.
+        Contact.remember("nobody@example.com", opted_in=True)
+        self.assertFalse(Contact.objects.get(email="nobody@example.com").subscribed)
+
+    def test_forged_or_foreign_messages_are_refused(self):
+        msg = dict(self.data["notification"], Message='{"notificationType":"Complaint"}')
+        self.assertEqual(self.post(msg).status_code, 403)  # signature no longer matches
+        other = dict(self.data["notification"], TopicArn="arn:aws:sns:us-east-1:111111111111:zenedits-ses-events")
+        self.assertEqual(self.post(other).status_code, 403)
+        evil = dict(self.data["notification"], SigningCertURL="https://evil.example/sns.pem")
+        self.assertEqual(self.post(evil).status_code, 403)
+        self.assertFalse(Contact.objects.exists())
+
+    def test_subscription_is_confirmed(self):
+        r = self.post(self.data["subscription"])
+        self.assertContains(r, "confirmed")
+        self.assertTrue(self.fetched[-1].startswith("https://sns.us-east-1.amazonaws.com/?Action=ConfirmSubscription"))
+
+    def test_complaint(self):
+        from hq import bounces
+
+        Contact.objects.create(email="angry@example.com", subscribed=True)
+        bounces.record({"notificationType": "Complaint", "complaint": {"complainedRecipients": [{"emailAddress": "angry@example.com"}], "complaintFeedbackType": "abuse"}})
+        c = Contact.objects.get(email="angry@example.com")
+        self.assertEqual((c.subscribed, c.mail_problem), (False, Contact.COMPLAINED))

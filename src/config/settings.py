@@ -218,6 +218,8 @@ AWS_SES_ACCESS_KEY_ID = setting("AWS_SES_ACCESS_KEY_ID")
 AWS_SES_SECRET_ACCESS_KEY = setting("AWS_SES_SECRET_ACCESS_KEY")
 AWS_SES_REGION = setting("AWS_SES_REGION", "us-east-1")
 AWS_SES_CONFIGURATION_SET = setting("AWS_SES_CONFIGURATION_SET")
+# The SNS topic SES reports bounces and spam complaints to; it posts to /hq/ses-events/.
+AWS_SES_EVENTS_TOPIC = setting("AWS_SES_EVENTS_TOPIC", "arn:aws:sns:us-east-1:827304067458:zenedits-ses-events")
 RESEND_API_KEY = setting("RESEND_API_KEY")
 if AWS_SES_ACCESS_KEY_ID and AWS_SES_SECRET_ACCESS_KEY:
     EMAIL_BACKEND = "studio.email.SESEmailBackend"
@@ -271,6 +273,8 @@ STUDIO = {
     "whatsapp": setting("STUDIO_WHATSAPP"),  # digits only, e.g. 8801XXXXXXXXX
     "location": setting("STUDIO_LOCATION", "Savar, Dhaka, Bangladesh"),
     "legal_entity": setting("STUDIO_LEGAL_ENTITY", "Edumi"),
+    # The business address on Edumi's trade licence: the postal address every email's footer must carry.
+    "postal_address": setting("STUDIO_POSTAL_ADDRESS", "Meghna, Bahadurpur, Pangsha, Rajbari 7721, Bangladesh"),
     # The owner's name and phone, shown in the footer, About and Contact pages. Payment providers
     # (Payoneer) check that the website shows the same name and phone as the account holder's.
     "owner": setting("STUDIO_OWNER", "Md. Munna Mia"),
