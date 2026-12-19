@@ -2,43 +2,57 @@
 {% block title %}Email | HQ{% endblock %}
 {% block content %}
 <div class="app-head">
-  <div><h1 class="app-title">Email</h1><p class="app-lead">Mail to {{ studio_email }}, and your replies. Everyone in HQ sees the same conversations.</p></div>
+  <div><h1 class="app-title">Email</h1><p class="app-lead">Everything sent to {{ studio_email }}, and your replies. You both see the same conversations.</p></div>
   <span class="mail-head-actions"><a class="mini-btn" href="{% url 'hq:mail_templates' %}">Templates</a><a class="btn-main btn-small" href="{% url 'hq:mail_new' %}">New email</a></span>
 </div>
 {% if not sending_ready %}{% include "hq/_sending_setup.html" %}{% endif %}
-<div class="toolbar">
-  <div class="cat-tabs cat-tabs--tight">
-    <a class="cat-tab" href="?" {% if show != "archived" %}aria-current="page"{% endif %}>Inbox</a>
-    <a class="cat-tab" href="?show=archived" {% if show == "archived" %}aria-current="page"{% endif %}>Archived</a>
-  </div>
-  <form class="search" method="get">{% if show == "archived" %}<input type="hidden" name="show" value="archived">{% endif %}<input type="search" name="q" value="{{ q }}" placeholder="Name, email or subject" aria-label="Search email"><button class="mini-btn">Search</button></form>
-</div>
-<div class="row g-4">
-  <div class="col-xl-8">
-    <div class="list-card mail-list">
+<div class="mail-layout">
+  <section class="mail-box" aria-label="Conversations">
+    <div class="mail-box__bar">
+      <nav class="mail-tabs" aria-label="Show">
+        <a href="?" {% if show == "inbox" %}aria-current="page"{% endif %}>Inbox <span>{{ counts.all }}</span></a>
+        <a href="?show=unread" {% if show == "unread" %}aria-current="page"{% endif %}>Unread{% if counts.unread %} <span class="is-new">{{ counts.unread }}</span>{% endif %}</a>
+        <a href="?show=archived" {% if show == "archived" %}aria-current="page"{% endif %}>Archived</a>
+      </nav>
+      <form class="mail-search" method="get" role="search">
+        {% if show != "inbox" %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input type="search" name="q" value="{{ q }}" placeholder="Search name, email, subject or text" aria-label="Search email">
+        {% if q %}<a class="mail-search__clear" href="?{% if show != 'inbox' %}show={{ show }}{% endif %}">Clear</a>{% endif %}
+      </form>
+    </div>
+    <div class="mail-rows">
       {% for t in threads %}
-      <a class="list-row mail-row{% if t.unread %} is-unread{% endif %}" href="{% url 'hq:mail_thread' t.pk %}">
-        <span class="list-row__main">
-          <span class="list-row__title">{% if t.unread %}<i class="dot" title="Unread"></i>{% endif %}{{ t.who }}{% if t.count > 1 %} <small class="mail-row__count">{{ t.count }}</small>{% endif %}</span>
-          <span class="list-row__sub"><b>{{ t.subject|default:"(no subject)" }}</b> {% if t.last_direction == "out" %}You: {% endif %}{{ t.snippet|default:""|truncatechars:110 }}</span>
+      <a class="mail-row{% if t.unread %} is-unread{% endif %}" href="{% url 'hq:mail_thread' t.pk %}">
+        <span class="avatar" style="--h: {{ t.hue }}" aria-hidden="true">{{ t.initials }}</span>
+        <span class="mail-row__main">
+          <span class="mail-row__top">
+            <span class="mail-row__who">{{ t.who }}</span>{% if t.count > 1 %}<span class="mail-row__count">{{ t.count }}</span>{% endif %}
+            <time datetime="{{ t.when|date:'c' }}">{% if t.is_today %}{{ t.when|time:"g:i a" }}{% else %}{{ t.when|date:"j M" }}{% endif %}</time>
+          </span>
+          <span class="mail-row__subject">{% if t.unread %}<i class="mail-dot" title="Unread"></i>{% endif %}{{ t.subject|default:"(no subject)" }}{% if t.files %}<svg class="mail-clip" viewBox="0 0 16 16" aria-label="Has attachments"><path d="M10.5 4.5 5.8 9.2a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5.2 5.2a4.2 4.2 0 0 0 6 6l4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>{% endif %}</span>
+          <span class="mail-row__preview">{% if t.last_direction == "out" %}<b>You:</b> {% endif %}{{ t.preview|default:"(no text)" }}</span>
         </span>
-        <span></span>
-        <span class="list-row__time">{{ t.last_at|date:"j M, g:i a" }}</span>
       </a>
       {% empty %}
-      <p class="side-empty mail-empty">{% if q %}Nothing matches "{{ q }}".{% elif show == "archived" %}Nothing archived.{% else %}No email yet. Mail sent to {{ studio_email }} shows up here.{% endif %}</p>
+      <div class="mail-empty">
+        {% if q %}<p><b>Nothing matches “{{ q }}”.</b></p><p>Try a name, an email address or a word from the message.</p>
+        {% elif show == "archived" %}<p><b>Nothing archived.</b></p><p>Archive a conversation to move it out of the inbox.</p>
+        {% elif show == "unread" %}<p><b>All read.</b></p><p>New mail to {{ studio_email }} shows up here first.</p>
+        {% else %}<p><b>No email yet.</b></p><p>Mail sent to {{ studio_email }} shows up here, newest first.</p>{% endif %}
+      </div>
       {% endfor %}
     </div>
-  </div>
-  <div class="col-xl-4">
+  </section>
+  <aside class="mail-side">
     <form class="panel" method="post" action="{% url 'hq:mail_settings' %}">
       {% csrf_token %}
-      <div class="panel__head"><h2>Copies to your own inbox</h2></div>
-      <p class="side-empty">Every mail to {{ studio_email }} also goes to these addresses. Each one has to be a verified destination address in Cloudflare Email Routing.</p>
+      <div class="panel__head"><h2>Copies to your Gmail</h2></div>
+      <p class="side-empty">Each new mail to {{ studio_email }} is also sent to these inboxes. Reply from HQ, so the answer comes from {{ studio_email }}.</p>
       <label class="visually-hidden" for="forward-to">Addresses, one per line</label>
       <textarea id="forward-to" class="mail-forward" name="forward_to" rows="3" placeholder="one@gmail.com">{{ settings_obj.forward_to }}</textarea>
-      <button class="btn-main btn-small mt-2" type="submit">Save</button>
+      <button class="mini-btn mt-2" type="submit">Save</button>
     </form>
-  </div>
+  </aside>
 </div>
 {% endblock %}
