@@ -35,6 +35,11 @@
       </div>
       {% else %}<p class="side-empty">No free test requests yet.</p>{% endif %}
     </div>
+    <div class="panel mt-4">
+      <div class="panel__head"><h2>Search engines</h2></div>
+      <p class="side-empty">Edits to services, prices, work, reviews and FAQs are sent to Bing by themselves. After other changes, or to nudge Bing about every page, use this.</p>
+      <form class="mt-3" method="post" action="{% url 'hq:search_ping' %}">{% csrf_token %}<button class="btn-main btn-small" type="submit">Send all pages to Bing</button></form>
+    </div>
   </div>
 </div>
 {% endblock %}

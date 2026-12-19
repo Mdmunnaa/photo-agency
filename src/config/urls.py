@@ -1,11 +1,11 @@
 from django.contrib import admin
 from django.contrib.sitemaps.views import sitemap
-from django.urls import include, path
+from django.urls import include, path, re_path
 from django.views.generic import TemplateView
 
 from studio.sitemaps import ServiceSitemap, StaticSitemap
 from hq.views import unsubscribe
-from studio.views import media, setup_admin
+from studio.views import indexnow_key, media, setup_admin
 
 admin.site.site_header = "Zen Edits admin"
 admin.site.site_title = "Zen Edits"
@@ -13,6 +13,7 @@ admin.site.index_title = "Website content and requests"
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    re_path(r"^(?P<key>[0-9a-f]{32})\.txt$", indexnow_key, name="indexnow_key"),
     path("sitemap.xml", sitemap, {"sitemaps": {"pages": StaticSitemap, "services": ServiceSitemap}}, name="sitemap"),
     path("robots.txt", TemplateView.as_view(template_name="robots.txt", content_type="text/plain")),
     path("media/<path:name>", media, name="media"),
