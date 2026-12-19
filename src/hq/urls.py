@@ -6,7 +6,6 @@ app_name = "hq"
 
 urlpatterns = [
     path("", views.home, name="home"),
-    path("search-engines/", views.search_ping, name="search_ping"),
     path("inbox/", views.inbox, name="inbox"),
     path("inbox/list/", views.convos, name="convos"),
     path("deliveries/", views.deliveries, name="deliveries"),

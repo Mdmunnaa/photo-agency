@@ -538,44 +538,19 @@ class IndexNowTests(TestCase):
         self.assertEqual(r.content.decode(), settings.INDEXNOW_KEY)
         self.assertEqual(self.client.get("/" + "0" * 32 + ".txt").status_code, 404)
 
-    def test_hq_sends_every_page(self):
+    def test_hq_sends_every_page_from_the_browser(self):
         import json
-        from unittest import mock
 
         from django.contrib.auth import get_user_model
 
-        from . import indexnow
-
         staff = get_user_model().objects.create_user("boss", "boss@example.com", "x", is_staff=True)
         self.client.force_login(staff)
-        with mock.patch.object(indexnow.http, "request", return_value=(202, "")) as req:
-            r = self.client.post(reverse("hq:search_ping"), follow=True)
-        payload = json.loads(req.call_args.args[3])
-        self.assertEqual(payload["host"], "zenedits.com")
-        self.assertTrue(payload["keyLocation"].endswith(f"/{payload['key']}.txt"))
-        self.assertIn("https://zenedits.com/photo-editing-outsourcing/", payload["urlList"])
-        self.assertIn("https://zenedits.com/services/clipping-path/", payload["urlList"])
-        self.assertContains(r, "pages to Bing and other search engines")
-
-    def test_admin_edits_ping_only_on_the_live_site(self):
-        from unittest import mock
-
-        from django.test import override_settings
-
-        from . import indexnow
-        from .models import Service
-
-        service = Service.objects.get(slug="ghost-mannequin")
-        self.assertEqual(indexnow.pages_for(service)[0], "https://zenedits.com/services/ghost-mannequin/")
-        with mock.patch.object(indexnow.http, "request", return_value=(200, "")) as req:
-            service.save()
-            req.assert_not_called()
-            with override_settings(ON_CLOUDFLARE=True):
-                service.save()
-            req.assert_called_once()
-        # A failure never breaks the save.
-        with override_settings(ON_CLOUDFLARE=True), mock.patch.object(indexnow.http, "request", side_effect=OSError("down")):
-            service.save()
+        page = self.client.get(reverse("hq:home")).content.decode()
+        self.assertIn("data-indexnow", page)
+        data = json.loads(page.split('<script id="indexnow-data" type="application/json">')[1].split("</script>")[0])
+        self.assertEqual(data["endpoint"], "https://www.bing.com/indexnow")
+        self.assertIn("https://zenedits.com/photo-editing-outsourcing/", data["urls"])
+        self.assertIn("https://zenedits.com/services/clipping-path/", data["urls"])
 
     def test_service_images_have_alt_text(self):
         page = self.client.get(reverse("studio:service_detail", args=["clipping-path"])).content.decode()
