@@ -1,0 +1,4 @@
+-- Beauty retouching: headshots, portraits and chosen wedding photos (Keyword Planner, Dec 2026:
+-- portrait, skin, headshot retouching service and beauty retouching 100-1K a month each in US/UK/EU).
+UPDATE "studio_service" SET "seo_title" = 'Beauty, Portrait & Headshot Retouching Service', "meta_description" = 'Skin, beauty, portrait and headshot retouching by hand in Photoshop, plus chosen wedding photos for the album. Real skin texture kept.', "ideal_for" = 'Model shots, lookbooks, headshots, and beauty, portrait and wedding photographers' WHERE "slug" = 'beauty-retouching';
+UPDATE "studio_service" SET "intro" = "intro" || ' We also retouch headshots for company websites and LinkedIn, and the photos a wedding photographer picks for the album, one at a time in Photoshop.' WHERE "slug" = 'beauty-retouching' AND "intro" NOT LIKE '%We also retouch headshots%';
