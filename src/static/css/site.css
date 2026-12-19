@@ -990,3 +990,7 @@ dd { margin-left: 0; }
 @media (max-width: 991.98px) {
   .audiences, .plans--two { grid-template-columns: 1fr; }
 }
+
+.footer-social { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.footer-social a { display: inline-flex; padding: 7px 13px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 999px; font-size: .875rem; font-weight: 600; }
+.footer-social a:hover { border-color: var(--yellow); }

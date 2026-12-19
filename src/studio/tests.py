@@ -555,3 +555,15 @@ class IndexNowTests(TestCase):
     def test_service_images_have_alt_text(self):
         page = self.client.get(reverse("studio:service_detail", args=["clipping-path"])).content.decode()
         self.assertNotIn('alt=""', page)
+
+
+class SocialLinkTests(TestCase):
+    def test_social_profiles_linked_and_in_schema(self):
+        import json
+
+        home = self.client.get("/").content.decode()
+        for url in ("https://www.facebook.com/profile.php?id=61597518784462", "https://www.instagram.com/zeneditsretouch/", "https://www.linkedin.com/company/zen-edits/"):
+            self.assertIn(f'href="{url}"', home)
+        block = home.split('<script type="application/ld+json">')[1].split("</script>")[0]
+        self.assertEqual(len(json.loads(block)["sameAs"]), 3)
+        self.assertContains(self.client.get(reverse("studio:contact")), "Follow our work")
