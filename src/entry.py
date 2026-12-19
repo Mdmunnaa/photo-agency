@@ -27,12 +27,20 @@ class Default(WorkerEntrypoint):
             )
         return await handle_wsgi(request, app, self.env)
 
-    async def email(self, message):
+    async def email(self, message, *_):
         """Mail to the studio address (Cloudflare Email Routing sends it here).
 
-        First a copy to each address in HQ's email settings, read straight from D1 so it works even
-        if Django can't start; then the mail is stored for HQ's Email page.
+        Python Workers call this with (message, env, ctx); env is already self.env.
+        The mail is read first, then a copy goes to each address in HQ's email settings (read
+        straight from D1 so it works even if Django can't start), then it's stored for HQ's Email page.
         """
+        raw = None
+        try:
+            from js import Response as JsResponse
+
+            raw = (await JsResponse.new(message.raw).arrayBuffer()).to_py().tobytes()
+        except Exception:
+            print(f"Couldn't read the mail:\n{traceback.format_exc()}")
         addresses = []
         try:
             row = await self.env.DB.prepare("SELECT forward_to FROM hq_mailsettings ORDER BY id LIMIT 1").first()
@@ -45,10 +53,9 @@ class Default(WorkerEntrypoint):
                 await message.forward(address)
             except Exception:
                 print(f"Couldn't forward to {address}:\n{traceback.format_exc()}")
+        if raw is None:
+            return
         try:
-            from js import Response as JsResponse
-
-            raw = (await JsResponse.new(message.raw).arrayBuffer()).to_py().tobytes()
             boot.application()
             from hq import mail
 
