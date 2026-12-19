@@ -48,7 +48,8 @@ def submit(urls):
     urls = list(dict.fromkeys(urls))[:10000]
     key = settings.INDEXNOW_KEY
     payload = {"host": urlparse(base_url()).hostname, "key": key, "keyLocation": f"{base_url()}/{key}.txt", "urlList": urls}
-    status, _ = http.request("POST", ENDPOINT, {"Content-Type": "application/json; charset=utf-8"}, json.dumps(payload))
+    headers = {"Content-Type": "application/json; charset=utf-8", "User-Agent": f"ZenEditsIndexNow/1.0 (+{base_url()})"}
+    status, _ = http.request("POST", ENDPOINT, headers, json.dumps(payload))
     return status, ANSWERS.get(status, f"unexpected answer {status}")
 
 
