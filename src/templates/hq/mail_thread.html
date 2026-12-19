@@ -1,0 +1,45 @@
+{% extends "hq/_layout.html" %}
+{% block title %}{{ thread.subject|default:"Email" }} | HQ{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{% url 'hq:mail' %}">Email</a></p>
+<div class="app-head">
+  <div>
+    <h1 class="app-title mail-title">{{ thread.subject|default:"(no subject)" }}</h1>
+    <p class="app-lead">{{ thread.contact_name|default:"" }}{% if thread.contact_name %} {% endif %}<a href="mailto:{{ thread.contact_email }}">{{ thread.contact_email }}</a>{% if client_project %}, a client: <a href="{{ client_project.get_hq_url }}">open their project chat</a>{% endif %}</p>
+  </div>
+  <div class="mail-actions">
+    <form method="post">{% csrf_token %}<button class="mini-btn" name="action" value="unread">Mark unread</button></form>
+    <form method="post">{% csrf_token %}<button class="mini-btn" name="action" value="archive">{% if thread.archived %}Move to inbox{% else %}Archive{% endif %}</button></form>
+  </div>
+</div>
+<div class="mail-thread">
+  {% for m in items %}
+  <article class="mail-msg mail-msg--{{ m.direction }}">
+    <header class="mail-msg__head">
+      <b>{% if m.direction == "out" %}{{ m.sent_by.get_full_name|default:m.sent_by.username|default:"Zen Edits" }}, from {{ m.from_email }}{% else %}{{ m.from_name|default:m.from_email }}{% endif %}</b>
+      <span>{% if m.direction == "out" %}to {{ m.to }}{% elif m.from_name %}{{ m.from_email }}{% endif %}</span>
+      <time datetime="{{ m.created|date:'c' }}">{{ m.created|date:"j M Y, g:i a" }}</time>
+    </header>
+    <div class="mail-msg__body">{{ m.body|default:"(empty message)"|urlize|linebreaksbr }}</div>
+    {% if m.attachments.all %}
+    <ul class="mail-files">
+      {% for a in m.attachments.all %}<li><a href="{% url 'hq:mail_file' a.pk %}">{{ a.name }}</a> <small>{{ a.size|filesizeformat }}</small></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+<form class="panel mail-reply" method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <div class="panel__head"><h2>Reply to {{ thread.who }}</h2></div>
+  {% if not sending_ready %}{% include "hq/_sending_setup.html" %}{% endif %}
+  <label class="visually-hidden" for="reply-body">Your reply</label>
+  <textarea id="reply-body" name="body" rows="7" required placeholder="Write your reply"></textarea>
+  <div class="mail-reply__foot">
+    <label class="mini-btn mail-attach">Attach files <input type="file" name="files" multiple hidden data-mail-files></label>
+    <span class="mail-reply__files" data-mail-files-list>Up to {{ max_mb }} MB in all</span>
+    <button class="btn-main btn-small" type="submit">Send reply</button>
+  </div>
+  <p class="side-empty mt-2">Sent from {{ STUDIO.email }}. Your colleague sees it here too.</p>
+</form>
+{% endblock %}
