@@ -44,7 +44,9 @@ class Default(WorkerEntrypoint):
         addresses = []
         try:
             row = await self.env.DB.prepare("SELECT forward_to FROM hq_mailsettings ORDER BY id LIMIT 1").first()
-            text = (row.to_py() if row else {}).get("forward_to") or ""
+            # The Workers SDK hands back the row as a plain dict (JsDict); older versions as a JS object.
+            data = row if isinstance(row, dict) or row is None else row.to_py()
+            text = (data or {}).get("forward_to") or ""
             addresses = [a.strip() for a in text.replace(",", "\n").splitlines() if "@" in a.strip()]
         except Exception:
             print(traceback.format_exc())
