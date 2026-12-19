@@ -14,7 +14,9 @@ from django.urls import reverse
 from . import http
 
 log = logging.getLogger(__name__)
-ENDPOINT = "https://api.indexnow.org/indexnow"
+# Bing's own IndexNow address. The shared api.indexnow.org answered 429 to the Worker's requests;
+# Bing passes what it receives on to the other IndexNow search engines.
+ENDPOINT = "https://www.bing.com/indexnow"
 
 # What each answer from IndexNow means, for the message in HQ.
 ANSWERS = {
