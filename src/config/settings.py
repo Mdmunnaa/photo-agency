@@ -269,6 +269,11 @@ STUDIO = {
     "owner": setting("STUDIO_OWNER", "Md. Munna Mia"),
     "phone": setting("STUDIO_PHONE", "+880 1923-513404"),
     "site_url": setting("SITE_URL", "https://zenedits.com"),
+    # The studio's own social profiles: linked in the footer and Contact page, and listed for search
+    # engines (schema.org sameAs) so they connect the brand name to this site.
+    "facebook": setting("STUDIO_FACEBOOK", "https://www.facebook.com/profile.php?id=61597518784462"),
+    "instagram": setting("STUDIO_INSTAGRAM", "https://www.instagram.com/zeneditsretouch/"),
+    "linkedin": setting("STUDIO_LINKEDIN", "https://www.linkedin.com/company/zen-edits/"),
 }
 
 # IndexNow (Bing, Yandex and others). Public by design: served at /<key>.txt for search engines to check.
@@ -277,6 +282,7 @@ INDEXNOW_KEY = setting("INDEXNOW_KEY", "36578dc23f726355f26f2d9f0a7e8fa4")
 # Other addresses of this site that should send visitors (and Google) to SITE_URL's host, keeping
 # the path. www.<host> always does. The Worker's preview addresses are left alone.
 REDIRECT_HOSTS = [h.strip().lower() for h in setting("REDIRECT_HOSTS", "kromapost.smmahib.workers.dev").split(",") if h.strip()]
+STUDIO["social"] = [(label, STUDIO[key]) for key, label in (("facebook", "Facebook"), ("instagram", "Instagram"), ("linkedin", "LinkedIn")) if STUDIO[key]]
 STUDIO["phone_link"] = "+" + re.sub(r"\D", "", STUDIO["phone"]) if STUDIO["phone"] else ""
 
 if not DEBUG:

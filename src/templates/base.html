@@ -89,6 +89,7 @@
           <p class="footer-blurb">Photos edited by hand in Photoshop by our team of trained retouchers in {{ STUDIO.location }}: products, fashion, jewelry, models and portraits.</p>
           <p class="mb-1"><a href="mailto:{{ STUDIO.email }}">{{ STUDIO.email }}</a></p>
           {% if STUDIO.whatsapp %}<p><a href="https://wa.me/{{ STUDIO.whatsapp }}" rel="noopener">WhatsApp</a></p>{% endif %}
+          {% if STUDIO.social %}<ul class="footer-social" aria-label="{{ STUDIO.name }} on social media">{% for label, url in STUDIO.social %}<li><a href="{{ url }}" rel="noopener me" target="_blank">{{ label }}</a></li>{% endfor %}</ul>{% endif %}
         </div>
         <div class="col-6 col-md-4 col-lg-3">
           <h2 class="footer-title">Services</h2>

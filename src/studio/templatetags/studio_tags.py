@@ -137,6 +137,8 @@ def org_schema():
         data["telephone"] = studio["phone_link"]
     if studio.get("owner"):
         data["founder"] = {"@type": "Person", "name": studio["owner"]}
+    if studio.get("social"):
+        data["sameAs"] = [url for _, url in studio["social"]]
     return _json_ld(data)
 
 
