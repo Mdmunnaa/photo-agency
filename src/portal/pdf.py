@@ -246,7 +246,7 @@ def payment_pdf(payment, pay_settings):
     page.text(col3, top, "DETAILS", 7.5, bold=True, color=SLATE)
     from_lines = [line.strip() for line in (pay_settings.invoice_details or "").splitlines() if line.strip()]
     if not from_lines:
-        from_lines = [f"Run by {studio['legal_entity']}", studio["location"]]
+        from_lines = [f"Run by {studio['legal_entity']}", studio.get("postal_address") or studio.get("location", "")]
     from_lines.append(studio["email"])
     y_from = page.lines(LEFT, top + 17, [studio["name"]], 10, bold=True)
     y_from = page.lines(LEFT, y_from, [w for line in from_lines[:6] for w in wrap(line, 170, 9.5)], 9.5, color=SLATE)
@@ -369,7 +369,7 @@ def payment_pdf(payment, pay_settings):
 
     # Footer
     page.line(LEFT, H - 62, RIGHT, H - 62)
-    page.text(LEFT, H - 44, f"{studio['name']} is run by {studio['legal_entity']}, {studio['location']}.", 8.5, color=SLATE)
+    page.text(LEFT, H - 44, f"{studio['name']} is run by {studio['legal_entity']}, {studio.get('postal_address') or studio.get('location', '')}.", 8.5, color=SLATE)
     site = studio["site_url"].replace("https://", "").replace("http://", "").rstrip("/")
     page.text(RIGHT, H - 44, f"{site}   {studio['email']}", 8.5, color=SLATE, align="right")
     return page.render(f"{kind} {payment.number}, {studio['name']}")
