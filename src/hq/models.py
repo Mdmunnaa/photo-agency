@@ -1,3 +1,4 @@
+import re
 import secrets
 
 from django.db import models
@@ -162,6 +163,28 @@ class MailThread(models.Model):
     def who(self):
         return self.contact_name or self.contact_email
 
+    @property
+    def initials(self):
+        return initials_for(self.contact_name, self.contact_email)
+
+    @property
+    def hue(self):
+        return hue_for(self.contact_email)
+
+
+def initials_for(name, email):
+    words = [w for w in re.split(r"[\s._-]+", (name or "").strip()) if w[:1].isalnum()]
+    if len(words) >= 2:
+        return (words[0][0] + words[-1][0]).upper()
+    if words:
+        return words[0][:2].upper()
+    return (email or "?")[:2].upper()
+
+
+def hue_for(text):
+    """A steady color for a person's avatar, from their address."""
+    return sum(ord(c) * (i + 1) for i, c in enumerate((text or "").lower())) % 360
+
 
 class MailMessage(models.Model):
     IN, OUT = "in", "out"
@@ -175,6 +198,7 @@ class MailMessage(models.Model):
     cc = models.TextField(blank=True)
     subject = models.CharField(max_length=255, blank=True)
     body = models.TextField(blank=True)
+    html = models.TextField(blank=True, help_text="The designed version, shown in HQ as the person sees it.")
     message_id = models.CharField(max_length=255, blank=True, db_index=True)
     in_reply_to = models.CharField(max_length=255, blank=True)
     references = models.TextField(blank=True)
@@ -187,6 +211,22 @@ class MailMessage(models.Model):
     def __str__(self):
         return f"{self.get_direction_display()}: {self.subject}"
 
+    @property
+    def who(self):
+        if self.direction == self.OUT:
+            return (self.sent_by.get_full_name() if self.sent_by else "") or "Zen Edits"
+        return self.from_name or self.from_email
+
+    @property
+    def initials(self):
+        if self.direction == self.OUT:
+            return initials_for(self.sent_by.get_full_name() if self.sent_by else "Zen Edits", "ZE")
+        return initials_for(self.from_name, self.from_email)
+
+    @property
+    def hue(self):
+        return 228 if self.direction == self.OUT else hue_for(self.from_email)
+
 
 class MailAttachment(models.Model):
     message = models.ForeignKey(MailMessage, on_delete=models.CASCADE, related_name="attachments")
@@ -194,6 +234,7 @@ class MailAttachment(models.Model):
     key = models.CharField(max_length=500)
     size = models.PositiveIntegerField(default=0)
     content_type = models.CharField(max_length=120, blank=True)
+    content_id = models.CharField(max_length=255, blank=True, help_text="Set for pictures shown inside the email itself.")
 
     def __str__(self):
         return self.name

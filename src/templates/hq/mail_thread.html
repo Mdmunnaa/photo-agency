@@ -14,19 +14,28 @@
 </div>
 <div class="mail-thread">
   {% for m in items %}
-  <article class="mail-msg mail-msg--{{ m.direction }}">
-    <header class="mail-msg__head">
-      <b>{% if m.direction == "out" %}{{ m.sent_by.get_full_name|default:m.sent_by.username|default:"Zen Edits" }}, from {{ m.from_email }}{% else %}{{ m.from_name|default:m.from_email }}{% endif %}</b>
-      <span>{% if m.direction == "out" %}to {{ m.to }}{% elif m.from_name %}{{ m.from_email }}{% endif %}</span>
-      <time datetime="{{ m.created|date:'c' }}">{{ m.created|date:"j M Y, g:i a" }}</time>
-    </header>
-    <div class="mail-msg__body">{{ m.body|default:"(empty message)"|urlize|linebreaksbr }}</div>
-    {% if m.attachments.all %}
+  <details class="mail-msg mail-msg--{{ m.direction }}" {% if forloop.revcounter <= 2 %}open{% endif %}>
+    <summary class="mail-msg__head">
+      <span class="avatar" style="--h: {{ m.hue }}" aria-hidden="true">{{ m.initials }}</span>
+      <span class="mail-msg__who">
+        <b>{{ m.who }}</b>
+        <span class="mail-msg__addr">{% if m.direction == "out" %}from {{ m.from_email }} to {{ m.to }}{% else %}{{ m.from_email }}{% endif %}</span>
+        <span class="mail-msg__peek">{{ m.main|truncatechars:120 }}</span>
+      </span>
+      <time datetime="{{ m.created|date:'c' }}">{{ m.created|date:"j M, g:i a" }}</time>
+    </summary>
+    {% if m.html %}
+    <iframe class="mail-frame" src="{% url 'hq:mail_html' m.pk %}" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email from {{ m.who }}" data-mail-frame></iframe>
+    {% else %}
+    <div class="mail-msg__body">{{ m.main|default:"(empty message)"|urlizetrunc:60|linebreaksbr }}</div>
+    {% if m.quoted %}<details class="mail-quote"><summary>Show the earlier message</summary><div>{{ m.quoted|urlizetrunc:60|linebreaksbr }}</div></details>{% endif %}
+    {% endif %}
+    {% if m.files %}
     <ul class="mail-files">
-      {% for a in m.attachments.all %}<li><a href="{% url 'hq:mail_file' a.pk %}">{{ a.name }}</a> <small>{{ a.size|filesizeformat }}</small></li>{% endfor %}
+      {% for a in m.files %}<li><a href="{% url 'hq:mail_file' a.pk %}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 4.5 5.8 9.2a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5.2 5.2a4.2 4.2 0 0 0 6 6l4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>{{ a.name }}</a> <small>{{ a.size|filesizeformat }}</small></li>{% endfor %}
     </ul>
     {% endif %}
-  </article>
+  </details>
   {% endfor %}
 </div>
 <form class="panel mail-reply" method="post" enctype="multipart/form-data">

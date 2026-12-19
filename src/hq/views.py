@@ -1,5 +1,6 @@
 import csv
 import logging
+import re
 from datetime import timedelta
 
 from django.conf import settings
@@ -12,6 +13,7 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -586,21 +588,37 @@ def _mail_templates():
 
 @staff_required
 def mail_list(request):
+    from . import mail
     from .models import MailMessage, MailSettings, MailThread
 
     show = request.GET.get("show", "inbox")
+    if show not in ("inbox", "unread", "archived"):
+        show = "inbox"
     threads = MailThread.objects.filter(archived=(show == "archived"))
+    if show == "unread":
+        threads = threads.filter(unread=True)
     q = (request.GET.get("q") or "").strip()
     if q:
-        threads = threads.filter(Q(contact_email__icontains=q) | Q(contact_name__icontains=q) | Q(subject__icontains=q))
+        matches = MailMessage.objects.filter(Q(body__icontains=q) | Q(from_name__icontains=q)).values("thread_id")
+        threads = threads.filter(
+            Q(contact_email__icontains=q) | Q(contact_name__icontains=q) | Q(subject__icontains=q) | Q(pk__in=matches)
+        )
     last = MailMessage.objects.filter(thread=OuterRef("pk")).order_by("-created", "-id")
     threads = threads.annotate(
         snippet=Subquery(last.values("body")[:1]),
         last_direction=Subquery(last.values("direction")[:1]),
         count=Count("messages"),
-    )
+        files=Count("messages__attachments", filter=Q(messages__attachments__content_id="")),
+    ).order_by("-last_at", "-id")  # GROUP BY drops the model's default order, so newest first is set here
+    threads = list(threads[:100])
+    today = timezone.localdate()
+    for t in threads:
+        t.preview = mail.preview_text(t.snippet)
+        t.when = timezone.localtime(t.last_at)
+        t.is_today = t.when.date() == today
+    counts = MailThread.objects.filter(archived=False).aggregate(unread=Count("pk", filter=Q(unread=True)), all=Count("pk"))
     return render(request, "hq/mail_list.html", {
-        "threads": threads[:100], "show": show, "q": q, "nav": "mail",
+        "threads": threads, "show": show, "q": q, "nav": "mail", "counts": counts,
         "sending_ready": sending_ready(), "settings_obj": MailSettings.load(),
         "studio_email": settings.STUDIO["email"],
     })
@@ -644,9 +662,13 @@ def mail_thread(request, pk):
     if thread.unread:
         MailThread.objects.filter(pk=pk).update(unread=False)
     client = User.objects.filter(email__iexact=thread.contact_email, is_staff=False).first()
+    items = list(thread.messages.prefetch_related("attachments").select_related("sent_by"))
+    for m in items:
+        m.main, m.quoted = mail.split_quote(m.body)
+        m.files = [a for a in m.attachments.all() if not (m.html and a.content_id)]
     return render(request, "hq/mail_thread.html", {
         "thread": thread,
-        "items": thread.messages.prefetch_related("attachments").select_related("sent_by"),
+        "items": items,
         "client": client,
         "client_project": Project.objects.filter(client=client).order_by("-last_message_at").first() if client else None,
         "sending_ready": sending_ready(), "nav": "mail", "max_mb": MAIL_MAX_MB,
@@ -793,6 +815,50 @@ def mail_file(request, pk):
     att = get_object_or_404(MailAttachment, pk=pk)
     if not default_storage.exists(att.key):
         raise Http404
-    response = FileResponse(default_storage.open(att.key, "rb"), as_attachment=True, filename=att.name)
+    # Pictures inside an email are shown in place; everything else downloads.
+    inline = request.GET.get("inline") == "1" and att.content_type.startswith("image/") and att.content_type != "image/svg+xml"
+    response = FileResponse(default_storage.open(att.key, "rb"), as_attachment=not inline, filename=att.name)
+    if inline:
+        response["Content-Type"] = att.content_type
+    response["Cache-Control"] = "private, max-age=86400" if inline else "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+# What an email's own HTML may do inside HQ: show text, styles and pictures. No scripts, forms or frames.
+MAIL_HTML_CSP = (
+    "default-src 'none'; img-src 'self' https: http: data:; style-src 'unsafe-inline' https:; "
+    "font-src https: data:; script-src 'none'; form-action 'none'; frame-ancestors 'self'; base-uri 'none'"
+)
+
+
+@staff_required
+@xframe_options_sameorigin
+def mail_html(request, pk):
+    """An email's designed version, shown in a locked-down frame on the conversation page."""
+    from django.urls import reverse
+
+    from .models import MailMessage
+
+    message = get_object_or_404(MailMessage.objects.prefetch_related("attachments"), pk=pk)
+    if not message.html:
+        raise Http404
+    markup = message.html
+    for att in message.attachments.all():
+        if att.content_id:
+            markup = markup.replace(f"cid:{att.content_id}", reverse("hq:mail_file", args=[att.pk]) + "?inline=1")
+    head = (
+        '<meta charset="utf-8"><base target="_blank">'
+        "<style>html,body{margin:0!important;padding:0;background:#fff;overflow-x:auto;}"
+        "body{font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#14153A;}"
+        "img{max-width:100%;height:auto;}a{color:#2F4FE8;}</style>"
+    )
+    if re.search(r"(?i)<head[^>]*>", markup):
+        markup = re.sub(r"(?i)(<head[^>]*>)", lambda m: m.group(1) + head, markup, count=1)
+    else:
+        markup = head + markup
+    response = HttpResponse(markup, content_type="text/html; charset=utf-8")
+    response["Content-Security-Policy"] = MAIL_HTML_CSP
     response["Cache-Control"] = "private, no-store"
+    response["Referrer-Policy"] = "no-referrer"
     return response

@@ -24,6 +24,7 @@ urlpatterns = [
     path("mail/templates/", views.mail_templates, name="mail_templates"),
     path("mail/preview/", views.mail_preview, name="mail_preview"),
     path("mail/file/<int:pk>/", views.mail_file, name="mail_file"),
+    path("mail/message/<int:pk>/html/", views.mail_html, name="mail_html"),
     path("mail/<int:pk>/", views.mail_thread, name="mail_thread"),
     path("contacts/", views.contacts, name="contacts"),
     path("contacts/import/", views.contacts_import, name="contacts_import"),

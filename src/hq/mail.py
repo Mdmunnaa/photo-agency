@@ -26,6 +26,7 @@ from .models import MailAttachment, MailMessage, MailSettings, MailThread
 
 log = logging.getLogger(__name__)
 MAX_BODY = 200_000
+MAX_HTML = 1_000_000
 REPLY_PREFIX = re.compile(r"^\s*((re|fw|fwd|aw|sv|antw)\s*(\[\d+\])?\s*:\s*)+", re.I)
 
 
@@ -47,17 +48,26 @@ def parse(raw):
     from_name, from_email = parseaddr(str(msg.get("From") or ""))
     text_part = msg.get_body(preferencelist=("plain",))
     html_part = msg.get_body(preferencelist=("html",))
+    html_body = html_part.get_content() if html_part is not None else ""
     if text_part is not None:
         body = text_part.get_content()
-    elif html_part is not None:
-        body = _html_to_text(html_part.get_content())
+    elif html_body:
+        body = _html_to_text(html_body)
     else:
         body = ""
+    # Every file in the mail, nested ones too; pictures shown inside the HTML keep their Content-ID.
     attachments = []
-    for part in msg.iter_attachments():
+    bodies = {id(p) for p in (text_part, html_part) if p is not None}
+    for part in msg.walk():
+        if part.is_multipart() or id(part) in bodies:
+            continue
+        filename = part.get_filename()
+        if part.get_content_maintype() == "text" and not filename and part.get_content_disposition() != "attachment":
+            continue  # another version of the message text, not a file
         data = part.get_payload(decode=True) or b""
+        cid = str(part.get("Content-ID") or "").strip().strip("<>")[:255]
         if data:
-            attachments.append((part.get_filename() or "attachment", part.get_content_type(), data))
+            attachments.append((filename or ("picture" if cid else "attachment"), part.get_content_type(), data, cid))
     return {
         "from_email": (address or from_email).lower(),
         "from_name": (name or from_name)[:120],
@@ -65,6 +75,7 @@ def parse(raw):
         "cc": ", ".join(a for _, a in getaddresses([str(msg.get("Cc") or "")]) if a),
         "subject": str(msg.get("Subject") or "")[:255],
         "body": body.strip()[:MAX_BODY],
+        "html": html_body[:MAX_HTML] if len(html_body) <= MAX_HTML else "",
         "message_id": str(msg.get("Message-ID") or "").strip()[:255],
         "in_reply_to": str(msg.get("In-Reply-To") or "").strip()[:255],
         "references": str(msg.get("References") or "").strip(),
@@ -95,12 +106,14 @@ def receive(raw):
     now = timezone.now()
     message = MailMessage.objects.create(
         thread=thread, direction=MailMessage.IN, created=now,
-        **{k: data[k] for k in ("from_email", "from_name", "to", "cc", "subject", "body", "message_id", "in_reply_to", "references")},
+        **{k: data[k] for k in ("from_email", "from_name", "to", "cc", "subject", "body", "html", "message_id", "in_reply_to", "references")},
     )
-    for name, content_type, content in data["attachments"]:
+    for name, content_type, content, cid in data["attachments"]:
         try:
             key = default_storage.save(f"mail/{message.pk}/{get_valid_filename(name) or 'file'}", ContentFile(content))
-            MailAttachment.objects.create(message=message, name=name[:255], key=key, size=len(content), content_type=content_type[:120])
+            MailAttachment.objects.create(
+                message=message, name=name[:255], key=key, size=len(content), content_type=content_type[:120], content_id=cid,
+            )
         except Exception:  # noqa: BLE001 - keep the mail even if a file can't be stored
             log.exception("Couldn't store attachment %s of mail %s", name, message.pk)
     MailThread.objects.filter(pk=thread.pk).update(unread=True, archived=False, last_at=now)
@@ -115,6 +128,29 @@ def studio_from():
 PLACEHOLDER = re.compile(r"\[[a-z][a-z0-9 ,/'-]{0,40}\]", re.IGNORECASE)
 LOGO = "img/email-logo.png"
 SIGN_OFF = re.compile(r"^[^\n]{2,30},$")
+
+
+WROTE = re.compile(r"^(on\b.{4,300}\bwrote:|-{2,} ?(original|forwarded) message ?-{2,})$", re.IGNORECASE)
+
+
+def split_quote(body):
+    """The new part of a plain-text mail, and the earlier mail quoted under it (shown folded in HQ)."""
+    lines = (body or "").splitlines()
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if WROTE.match(stripped) or (stripped.startswith(">") and all(not l.strip() or l.lstrip().startswith(">") for l in lines[i:])):
+            return "\n".join(lines[:i]).strip(), "\n".join(lines[i:]).strip()
+        # "On ..., X <x@y> wrote:" is often wrapped over two lines.
+        if i + 1 < len(lines) and stripped.lower().startswith("on ") and WROTE.match(f"{stripped} {lines[i + 1].strip()}"):
+            return "\n".join(lines[:i]).strip(), "\n".join(lines[i:]).strip()
+    return (body or "").strip(), ""
+
+
+def preview_text(body, limit=160):
+    """One line for the inbox list: the new text only, without signature, quotes or long links."""
+    text = split_quote((body or "").split("\n-- \n")[0])[0]
+    text = re.sub(r"https?://\S+", "", text)
+    return re.sub(r"\s+", " ", text).strip()[:limit]
 
 
 def unfilled(*texts):
@@ -212,7 +248,7 @@ def send(thread, user, body, files=(), subject=None, to=None, button_text="", bu
     now = timezone.now()
     message = MailMessage.objects.create(
         thread=thread, direction=MailMessage.OUT, from_email=parseaddr(studio_from())[1], from_name=settings.STUDIO["name"],
-        to=to, subject=built.subject, body=built.stored, message_id=message_id,
+        to=to, subject=built.subject, body=built.stored, html=built.html, message_id=message_id,
         in_reply_to=headers.get("In-Reply-To", ""), references=headers.get("References", ""), sent_by=user, created=now,
     )
     for name, content_type, content in stored:

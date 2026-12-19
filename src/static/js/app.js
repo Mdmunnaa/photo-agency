@@ -972,3 +972,35 @@ document.querySelectorAll("[data-mail-files]").forEach(function (input) {
     });
   });
 })();
+
+/* HQ email: a designed email is shown in a locked-down frame (no scripts run in it); size the frame to the email. */
+(function () {
+  var frames = document.querySelectorAll("[data-mail-frame]");
+  if (!frames.length) return;
+  function fit(frame) {
+    try {
+      var doc = frame.contentDocument;
+      if (!doc || !doc.documentElement || !frame.offsetParent) return;
+      frame.style.height = "1px";
+      frame.style.height = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0, 40) + "px";
+    } catch (e) { /* not ours to read: keep the default height */ }
+  }
+  frames.forEach(function (frame) {
+    function ready() {
+      fit(frame);
+      setTimeout(function () { fit(frame); }, 500);
+      var doc = frame.contentDocument;
+      if (doc && doc.body && window.ResizeObserver) {
+        var width = 0;
+        new ResizeObserver(function () {
+          if (frame.clientWidth !== width) { width = frame.clientWidth; fit(frame); }
+        }).observe(frame);
+        doc.querySelectorAll("img").forEach(function (img) { img.addEventListener("load", function () { fit(frame); }); });
+      }
+    }
+    frame.addEventListener("load", ready);
+    if (frame.contentDocument && frame.contentDocument.readyState === "complete" && frame.contentDocument.body && frame.contentDocument.body.childNodes.length) ready();
+    var box = frame.closest("details");
+    if (box) box.addEventListener("toggle", function () { if (box.open) fit(frame); });
+  });
+})();

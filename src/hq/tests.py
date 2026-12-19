@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase, override_settings
@@ -299,6 +301,61 @@ class MailTests(TestCase):
         # The starter templates are offered in the reply box.
         self.assertTrue(MailTemplate.objects.filter(name="Free test: ready").exists())
         self.assertContains(self.client.get(reverse("hq:mail_thread", args=[thread.pk])), "Use a template")
+
+    def test_designed_mail_shown_as_designed_and_inbox_order(self):
+        from email.message import EmailMessage as Msg
+
+        from hq import mail
+        from hq.models import MailThread
+
+        m = Msg()
+        m["From"] = "Edumi <info@edumi.bd>"
+        m["To"] = "hello@zenedits.com"
+        m["Subject"] = "School software"
+        m["Message-ID"] = "<news1@edumi.bd>"
+        m.set_content("Fees, attendance and results in one place. https://www.edumi.bd/go/email-promo/")
+        m.add_alternative('<html><head><title>x</title></head><body><h1>Edumi</h1><img src="cid:logo1"><script>alert(1)</script></body></html>', subtype="html")
+        m.get_payload()[1].add_related(b"\x89PNG fake", maintype="image", subtype="png", cid="<logo1>")
+        first = mail.receive(m.as_bytes())
+        self.assertIn("<h1>Edumi</h1>", first.html)
+        pic = first.attachments.get()
+        self.assertEqual(pic.content_id, "logo1")
+
+        # The conversation shows it in a locked-down frame; the picture inside points at HQ.
+        r = self.client.get(reverse("hq:mail_thread", args=[first.thread.pk]))
+        self.assertContains(r, reverse("hq:mail_html", args=[first.pk]))
+        self.assertContains(r, 'sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"')
+        self.assertNotContains(r, "picture</a>")  # shown inside the email, not listed as a file
+        r = self.client.get(reverse("hq:mail_html", args=[first.pk]))
+        self.assertIn("script-src 'none'", r["Content-Security-Policy"])
+        self.assertEqual(r["X-Frame-Options"], "SAMEORIGIN")
+        self.assertContains(r, reverse("hq:mail_file", args=[pic.pk]) + "?inline=1")
+        self.assertContains(r, '<base target="_blank">')
+        r = self.client.get(reverse("hq:mail_file", args=[pic.pk]), {"inline": "1"})
+        self.assertEqual(r["Content-Type"], "image/png")
+        self.assertNotIn("attachment", r.get("Content-Disposition", ""))
+
+        # Newest conversation first, with a clean one-line preview.
+        later = mail.receive(self.raw(attach=False))
+        later.thread.last_at = first.thread.last_at + timedelta(minutes=5)
+        later.thread.save()
+        r = self.client.get(reverse("hq:mail"))
+        self.assertEqual([t.pk for t in r.context["threads"]], [later.thread.pk, first.thread.pk])
+        self.assertEqual(r.context["threads"][1].preview, "Fees, attendance and results in one place.")
+        # Search looks in the text too; Unread shows only unread.
+        r = self.client.get(reverse("hq:mail"), {"q": "attendance"})
+        self.assertEqual([t.pk for t in r.context["threads"]], [first.thread.pk])
+        MailThread.objects.filter(pk=first.thread.pk).update(unread=False)
+        r = self.client.get(reverse("hq:mail"), {"show": "unread"})
+        self.assertEqual([t.pk for t in r.context["threads"]], [later.thread.pk])
+
+    def test_quote_split_and_preview(self):
+        from hq import mail
+
+        body = "Sounds good, go ahead.\n\nOn Sat, 19 Dec 2026 at 15:15, Zen Edits <hello@zenedits.com>\nwrote:\n> Your quote is ready."
+        self.assertEqual(mail.split_quote(body), ("Sounds good, go ahead.", "On Sat, 19 Dec 2026 at 15:15, Zen Edits <hello@zenedits.com>\nwrote:\n> Your quote is ready."))
+        self.assertEqual(mail.split_quote("Plain\n> quoted\n> more")[0], "Plain")
+        self.assertEqual(mail.preview_text("Hi\nthere https://x.example/a\n-- \nMunna\nZen Edits"), "Hi there")
 
     def test_templates_page_preview_and_signature(self):
         from hq.models import MailTemplate
