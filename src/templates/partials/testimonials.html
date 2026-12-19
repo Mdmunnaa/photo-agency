@@ -1,0 +1,18 @@
+{% comment %}Client reviews. Only real ones, published with permission; the section is left out when there are none.{% endcomment %}
+{% if testimonials %}
+<section class="sec {{ tone|default:'sec--paper' }}" aria-labelledby="reviews-title">
+  <div class="container-xl">
+    <div class="sec-head">
+      <h2 class="sec-title" id="reviews-title">{{ heading|default:"What clients say" }}</h2>
+    </div>
+    <div class="reviews">
+      {% for t in testimonials %}
+      <figure class="review">
+        <blockquote class="review__quote"><p>{{ t.quote|linebreaksbr }}</p></blockquote>
+        <figcaption class="review__who"><b>{{ t.name }}</b>{% if t.role or t.country %}<span>{{ t.role }}{% if t.role and t.country %}, {% endif %}{{ t.country }}</span>{% endif %}</figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}

@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 
-from .models import FAQ, ContactMessage, PortfolioItem, Service, ServicePrice, TeamMember, TrialFile, TrialRequest
+from .models import FAQ, ContactMessage, PortfolioItem, Service, ServicePrice, TeamMember, Testimonial, TrialFile, TrialRequest
 
 
 def thumb(src, size=64):
@@ -69,6 +69,13 @@ class FAQAdmin(admin.ModelAdmin):
     list_display = ("question", "topic", "show_on_home", "order")
     list_filter = ("topic", "show_on_home")
     list_editable = ("show_on_home", "order")
+
+
+@admin.register(Testimonial)
+class TestimonialAdmin(admin.ModelAdmin):
+    list_display = ("name", "role", "country", "permission", "is_published", "order")
+    list_editable = ("is_published", "order")
+    fields = ("quote", "name", "role", "country", "permission", "is_published", "order")
 
 
 @admin.register(TeamMember)

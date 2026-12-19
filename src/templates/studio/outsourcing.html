@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% load studio_tags %}
+{% block title %}Photo Editing Outsourcing for Studios &amp; Agencies | {{ STUDIO.name }}{% endblock %}
+{% block description %}Outsource photo editing to our own team in Bangladesh: white label, NDA, your style guide, bulk batches and one monthly invoice. Try 1 photo free.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container-xl">
+    <h1 class="page-hero__title">Photo editing outsourcing for studios and agencies</h1>
+    <p class="page-hero__lead">Send us the post-production from your shoots. Our own retouchers in Bangladesh edit it overnight, under your name, and a second person checks every file before it comes back.</p>
+    <div class="page-hero__actions">
+      <a class="btn-main" href="{% url 'studio:free_test' %}">Try 1 photo free</a>
+      <a class="btn-ghost" href="{% url 'studio:contact' %}">Tell us your monthly volume</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="sec-head">
+      <h2 class="sec-title">Who sends us work</h2>
+      <p class="sec-lead">Teams that shoot more than they have time to edit.</p>
+    </div>
+    <div class="audiences">
+      <article class="value" style="--hue: var(--blue)">
+        <h3>Photography studios</h3>
+        <p>Product, fashion and model shoots. You shoot during the day, we edit while your studio is closed, and the files are ready for your client in the morning.</p>
+      </article>
+      <article class="value" style="--hue: #E0A100">
+        <h3>Marketing and e-commerce agencies</h3>
+        <p>Product images for many client stores at once. We work to each client's style guide and you deliver the files as your own.</p>
+      </article>
+      <article class="value" style="--hue: #1FAE7A">
+        <h3>Brands with big catalogs</h3>
+        <p>New collections, marketplace listings and seasonal reshoots, hundreds or thousands of photos at a time, edited the same way every time.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--dark">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-5">
+        <h2 class="sec-title">White label as standard</h2>
+        <p class="sec-lead">Your clients deal with you. We stay behind the scenes, for every order, without asking for it.</p>
+      </div>
+      <div class="col-lg-7">
+        <ul class="checklist">
+          <li><b>No trace of us</b> No {{ STUDIO.name }} name, logo or watermark in the files we send back.</li>
+          <li><b>Your clients stay yours</b> We never contact them, and we never mention that you work with us.</li>
+          <li><b>Your file names</b> Named, sized and sorted the way your system or your client's store expects.</li>
+          <li><b>NDA first</b> We sign your NDA before you send a single file.</li>
+          <li><b>Private</b> Only our own employees see your photos. We never post them, and delete them 30 days after delivery.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--mist">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-8">
+        <h2 class="sec-title">How bulk work runs</h2>
+        <ol class="timeline">
+          <li class="timeline__item">
+            <span class="timeline__n">1</span>
+            <div><h3 class="timeline__title">Send a style guide once</h3>
+            <p>Background, crop, margins, shadow, color, file format and naming, one set per client. We turn it into the checklist your files are checked against.</p></div>
+          </li>
+          <li class="timeline__item">
+            <span class="timeline__n">2</span>
+            <div><h3 class="timeline__title">Drop photos in, any time</h3>
+            <p>Upload them in your chat with us, or put them in a shared Google Drive or Dropbox folder. Big batches get a delivery date we agree before we start.</p></div>
+          </li>
+          <li class="timeline__item">
+            <span class="timeline__n">3</span>
+            <div><h3 class="timeline__title">The same retouchers on your work</h3>
+            <p>The people who edited your last batch edit the next one, so the look stays the same across shoots and seasons.</p></div>
+          </li>
+          <li class="timeline__item">
+            <span class="timeline__n">4</span>
+            <div><h3 class="timeline__title">Checked, delivered, invoiced monthly</h3>
+            <p>A second person checks every file at 200%. You get the files back in the same place, ask for changes if anything is off, and pay one invoice at the end of the month.</p></div>
+          </li>
+        </ol>
+      </div>
+      <div class="col-lg-4">
+        <aside class="timing-card">
+          <h2 class="timing-card__title">Typical timing</h2>
+          <dl>
+            <div><dt>Free test</dt><dd>1 working day</dd></div>
+            <div><dt>Standard batch</dt><dd>24 hours</dd></div>
+            <div><dt>Rush</dt><dd>12 hours</dd></div>
+            <div><dt>Large batches</dt><dd>Date agreed first</dd></div>
+            <div><dt>Revisions</dt><dd>Free</dd></div>
+          </dl>
+          <a class="btn-accent" href="{% url 'studio:free_test' %}">Try 1 photo free</a>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="sec-head">
+      <h2 class="sec-title">What we edit for you</h2>
+      <p class="sec-lead">Every service, at volume{% if from_price is not None %}, from {{ from_price|usd }} a photo{% endif %}. The price per photo goes down as your monthly volume goes up.</p>
+    </div>
+    <ul class="service-chips">
+      {% for s in services %}
+      <li><a class="chip" style="--hue: {{ s.color }}" href="{{ s.get_absolute_url }}">{{ s.tab_label }}{% if s.from_price is not None %} <small>from {{ s.from_price|usd }}</small>{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+    <div class="plans plans--two">
+      <article class="plan plan--dark">
+        <h3 class="plan__name">Monthly</h3>
+        <p class="plan__for">For studios and agencies that send work every week.</p>
+        <ul class="tick-list">
+          <li>Lower price per photo for steady volume</li>
+          <li>A style guide saved for each of your clients</li>
+          <li>Shared folder: drop photos in, get them back</li>
+          <li>One invoice in US dollars at the end of the month</li>
+        </ul>
+        <a class="btn-accent" href="{% url 'studio:contact' %}">Talk to us</a>
+      </article>
+      <article class="plan">
+        <h3 class="plan__name">Your own retoucher</h3>
+        <p class="plan__for">For large, steady volume, usually 2,000+ photos a month.</p>
+        <ul class="tick-list">
+          <li>A retoucher who works only on your photos</li>
+          <li>Trained on your clients' styles</li>
+          <li>Fixed monthly price</li>
+        </ul>
+        <a class="btn-main" href="{% url 'studio:contact' %}">Ask about it</a>
+      </article>
+    </div>
+    <p class="note mt-4">Starting prices for each service are on the <a href="{% url 'studio:pricing' %}">pricing page</a>. Every job is quoted before we start.</p>
+  </div>
+</section>
+
+{% include "partials/testimonials.html" with tone="sec--mist" heading="What studios and agencies say" %}
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">Questions agencies ask</h2>
+        <p class="sec-lead">Anything else? <a href="{% url 'studio:contact' %}">Ask us directly.</a></p>
+      </div>
+      <div class="col-lg-8">
+        <div class="qa">
+          <details class="qa__item" open>
+            <summary>How do we start?</summary>
+            <p>Send 1 photo through the free test with your instructions. If you like the result, tell us your usual monthly volume and we send you a price per photo. You only pay once you have the files.</p>
+          </details>
+          <details class="qa__item">
+            <summary>Can you follow a different style guide for each of our clients?</summary>
+            <p>Yes. Each client gets their own checklist, and you tell us which one a batch belongs to when you send it.</p>
+          </details>
+          <details class="qa__item">
+            <summary>What happens to time zones?</summary>
+            <p>We're in Dhaka, 4 to 14 hours ahead of Europe and North America. Photos you send at the end of your day are usually edited by the time you're back at work.</p>
+          </details>
+          <details class="qa__item">
+            <summary>Will you sign our NDA?</summary>
+            <p>Yes, before you send anything. Our <a href="{% url 'studio:privacy' %}">privacy policy</a> explains how we handle files.</p>
+          </details>
+          <details class="qa__item">
+            <summary>How do we pay?</summary>
+            <p>In US dollars, by card or bank transfer, per batch or once a month. Every job is quoted before we start.</p>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

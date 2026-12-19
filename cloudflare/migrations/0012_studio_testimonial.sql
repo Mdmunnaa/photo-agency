@@ -1,0 +1,3 @@
+-- Client reviews (studio.Testimonial), shown on the site only when published with permission.
+CREATE TABLE IF NOT EXISTS "studio_testimonial" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "quote" text NOT NULL, "name" varchar(80) NOT NULL, "role" varchar(120) NOT NULL, "country" varchar(60) NOT NULL, "permission" bool NOT NULL, "is_published" bool NOT NULL, "order" integer unsigned NOT NULL CHECK ("order" >= 0), "created" datetime NOT NULL);
+INSERT INTO django_migrations (app, name, applied) SELECT 'studio', '0004_testimonial', datetime('now') WHERE NOT EXISTS (SELECT 1 FROM django_migrations WHERE app = 'studio' AND name = '0004_testimonial');

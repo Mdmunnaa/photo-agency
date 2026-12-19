@@ -9,7 +9,7 @@ class StaticSitemap(Sitemap):
 
     def items(self):
         return [
-            "studio:home", "studio:services", "studio:work", "studio:pricing", "studio:process",
+            "studio:home", "studio:services", "studio:outsourcing", "studio:work", "studio:pricing", "studio:process",
             "studio:about", "studio:faq", "studio:free_test", "studio:contact",
             "studio:privacy", "studio:terms", "studio:refunds",
         ]
@@ -18,7 +18,7 @@ class StaticSitemap(Sitemap):
         return reverse(item)
 
     def priority(self, item):
-        return 1.0 if item == "studio:home" else 0.6
+        return {"studio:home": 1.0, "studio:outsourcing": 0.8}.get(item, 0.6)
 
 
 class ServiceSitemap(Sitemap):

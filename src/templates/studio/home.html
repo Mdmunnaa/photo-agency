@@ -255,6 +255,27 @@
   </div>
 </section>
 
+<!-- Studios and agencies -->
+<section class="sec sec--mist">
+  <div class="container-xl">
+    <div class="row g-5 align-items-center">
+      <div class="col-lg-6">
+        <h2 class="sec-title">Studios and agencies: hand us your post-production</h2>
+        <p class="sec-lead">We work white label, to a style guide for each of your clients, with the same retouchers on every batch and one invoice a month.</p>
+        <p class="sec-more mt-4"><a class="link-arrow" href="{% url 'studio:outsourcing' %}">Photo editing outsourcing for agencies</a></p>
+      </div>
+      <div class="col-lg-6">
+        <ul class="tick-list tick-list--boxed">
+          <li>No {{ STUDIO.name }} name or watermark in your files, and we never contact your clients</li>
+          <li>NDA signed before you send anything</li>
+          <li>Big batches on a date agreed up front</li>
+          <li>Your own retoucher from about 2,000 photos a month</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- Time zones -->
 <section class="sec sec--paper overnight" data-overnight data-work-start="9" data-work-end="18">
   <div class="container-xl">
@@ -324,6 +345,8 @@
     </div>
   </div>
 </section>
+
+{% include "partials/testimonials.html" with tone="sec--paper" %}
 
 <!-- FAQ teaser -->
 {% if faqs %}

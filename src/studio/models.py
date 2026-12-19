@@ -193,6 +193,39 @@ class TeamMember(models.Model):
         return "".join(part[0] for part in source.split()[:2]).upper()
 
 
+class Testimonial(models.Model):
+    """A real client's own words, shown on the site only once published with their permission."""
+
+    quote = models.TextField("What they said", help_text="Their own words. Fix typos only.")
+    name = models.CharField(max_length=80, help_text="As they want it shown, e.g. Sarah M.")
+    role = models.CharField("Role and company", max_length=120, blank=True, help_text="e.g. Founder, Miller Goods")
+    country = models.CharField(max_length=60, blank=True)
+    permission = models.BooleanField(
+        "They said yes to having this on our site", default=False,
+        help_text="Ask them first, in the chat or by email, and keep their reply.",
+    )
+    is_published = models.BooleanField("Show on the site", default=False)
+    order = models.PositiveIntegerField(default=0)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "-created"]
+        verbose_name = "client review"
+
+    def __str__(self):
+        return f"{self.name}: {self.quote[:50]}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.is_published and not self.permission:
+            raise ValidationError("Only publish a review once the client has said yes to it.")
+
+    @classmethod
+    def for_site(cls):
+        return cls.objects.filter(is_published=True, permission=True)
+
+
 class TrialRequest(models.Model):
     STATUS = [
         ("new", "New"),
