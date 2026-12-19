@@ -6,7 +6,8 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import user_passes_test
-from django.db.models import Count, Exists, F, OuterRef, Q, Subquery, Sum
+from django.core.exceptions import ValidationError
+from django.db.models import Count, Exists, F, Max, OuterRef, Q, Subquery, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -548,6 +549,41 @@ def _mail_files_ok(request, files):
     return True
 
 
+def _mail_extras(request):
+    """The optional button and design choice sent with a mail from HQ."""
+    return {
+        "button_text": (request.POST.get("button_text") or "").strip()[:60],
+        "button_url": (request.POST.get("button_url") or "").strip(),
+        "design": request.POST.get("plain") != "1",
+    }
+
+
+def _mail_ok(request, subject, body, extras):
+    """Say what's wrong before sending: blanks left from a template, or a button link that isn't a web address."""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import URLValidator
+
+    from . import mail
+
+    blanks = mail.unfilled(subject, body, extras["button_text"])
+    if blanks:
+        messages.error(request, "Fill in " + ", ".join(blanks) + " first. Nothing was sent.")
+        return False
+    if extras["button_url"]:
+        try:
+            URLValidator(schemes=["http", "https"])(extras["button_url"])
+        except ValidationError:
+            messages.error(request, "The button link has to be a full web address, starting with https://")
+            return False
+    return True
+
+
+def _mail_templates():
+    from .models import MailTemplate
+
+    return list(MailTemplate.objects.values("id", "name", "subject", "body", "button_text", "button_url"))
+
+
 @staff_required
 def mail_list(request):
     from .models import MailMessage, MailSettings, MailThread
@@ -587,19 +623,24 @@ def mail_thread(request, pk):
             return redirect("hq:mail")
         body = (request.POST.get("body") or "").strip()
         files = request.FILES.getlist("files")
+        extras = _mail_extras(request)
         if not body:
             messages.error(request, "Write a reply first.")
         elif not sending_ready():
             messages.error(request, "Email sending isn't set up yet, so nothing was sent.")
-        elif _mail_files_ok(request, files):
+        elif _mail_ok(request, "", body, extras) and _mail_files_ok(request, files):
             try:
-                mail.send(thread, request.user, body, files)
+                mail.send(thread, request.user, body, files, **extras)
             except Exception as exc:  # noqa: BLE001 - show the email service's answer
                 log.exception("Mail reply failed")
                 messages.error(request, f"Not sent: {getattr(exc, 'text', str(exc))[:200]}")
             else:
                 messages.success(request, f"Sent to {thread.contact_email}.")
+                return redirect("hq:mail_thread", pk=pk)
+        # Not sent: keep what was written so nothing has to be typed again.
+        request.session["mail_draft"] = {"thread": pk, "body": body, **extras}
         return redirect("hq:mail_thread", pk=pk)
+    draft = request.session.pop("mail_draft", None) or {}
     if thread.unread:
         MailThread.objects.filter(pk=pk).update(unread=False)
     client = User.objects.filter(email__iexact=thread.contact_email, is_staff=False).first()
@@ -609,6 +650,7 @@ def mail_thread(request, pk):
         "client": client,
         "client_project": Project.objects.filter(client=client).order_by("-last_message_at").first() if client else None,
         "sending_ready": sending_ready(), "nav": "mail", "max_mb": MAIL_MAX_MB,
+        "templates": _mail_templates(), "draft": draft if draft.get("thread") == pk else {},
     })
 
 
@@ -620,9 +662,10 @@ def mail_new(request):
     from . import mail
     from .models import MailThread
 
-    form = {"to": request.GET.get("to", ""), "subject": "", "body": ""}
+    form = {"to": request.GET.get("to", ""), "subject": "", "body": "", "button_text": "", "button_url": "", "design": True}
     if request.method == "POST":
-        form = {k: (request.POST.get(k) or "").strip() for k in form}
+        extras = _mail_extras(request)
+        form = {**{k: (request.POST.get(k) or "").strip() for k in ("to", "subject", "body")}, **extras}
         files = request.FILES.getlist("files")
         try:
             validate_email(form["to"])
@@ -633,14 +676,14 @@ def mail_new(request):
                 messages.error(request, "Add a subject and a message.")
             elif not sending_ready():
                 messages.error(request, "Email sending isn't set up yet, so nothing was sent.")
-            elif _mail_files_ok(request, files):
+            elif _mail_ok(request, form["subject"], form["body"], extras) and _mail_files_ok(request, files):
                 contact = User.objects.filter(email__iexact=form["to"]).first()
                 thread = MailThread.objects.create(
                     subject=form["subject"], subject_key=mail.subject_key(form["subject"]),
                     contact_email=form["to"].lower(), contact_name=contact.get_full_name() if contact else "", unread=False,
                 )
                 try:
-                    mail.send(thread, request.user, form["body"], files, subject=form["subject"])
+                    mail.send(thread, request.user, form["body"], files, subject=form["subject"], **extras)
                 except Exception as exc:  # noqa: BLE001
                     thread.delete()
                     log.exception("New mail failed")
@@ -650,8 +693,82 @@ def mail_new(request):
                     return redirect("hq:mail_thread", pk=thread.pk)
     return render(request, "hq/mail_new.html", {
         "form": form, "nav": "mail", "sending_ready": sending_ready(), "max_mb": MAIL_MAX_MB,
-        "from_email": settings.DEFAULT_FROM_EMAIL,
+        "from_email": settings.DEFAULT_FROM_EMAIL, "templates": _mail_templates(),
     })
+
+
+@staff_required
+def mail_templates(request):
+    """Saved emails the team starts from, and the name each person signs with."""
+    from .models import MailTemplate
+
+    editing = None
+    if request.GET.get("edit"):
+        editing = get_object_or_404(MailTemplate, pk=request.GET["edit"])
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "signature":
+            request.user.first_name = (request.POST.get("first_name") or "").strip()[:150]
+            request.user.last_name = (request.POST.get("last_name") or "").strip()[:150]
+            request.user.save(update_fields=["first_name", "last_name"])
+            messages.success(request, "Saved. Your emails are signed " + mail_sender(request.user) + ".")
+            return redirect("hq:mail_templates")
+        obj = get_object_or_404(MailTemplate, pk=request.POST["id"]) if request.POST.get("id") else MailTemplate()
+        if action == "delete" and obj.pk:
+            obj.delete()
+            messages.success(request, f"Deleted “{obj.name}”.")
+            return redirect("hq:mail_templates")
+        for field in ("name", "subject", "body", "button_text", "button_url"):
+            setattr(obj, field, (request.POST.get(field) or "").strip())
+        if not obj.pk:
+            obj.order = (MailTemplate.objects.aggregate(m=Max("order"))["m"] or 0) + 1
+        try:
+            obj.full_clean()
+        except ValidationError as exc:
+            messages.error(request, " ".join(f"{k.replace('_', ' ').capitalize()}: {' '.join(v)}" for k, v in exc.message_dict.items()))
+            editing = obj
+        else:
+            obj.save()
+            messages.success(request, f"Saved “{obj.name}”.")
+            return redirect("hq:mail_templates")
+    return render(request, "hq/mail_templates.html", {
+        "items": MailTemplate.objects.all(), "editing": editing, "nav": "mail", "sender": mail_sender(request.user),
+    })
+
+
+def mail_sender(user):
+    from .mail import sender_name
+
+    return sender_name(user)
+
+
+@staff_required
+def mail_preview(request):
+    """Show an email the way it will arrive: a saved template (GET ?template=), or the form being written (POST)."""
+    from . import mail
+    from .models import MailTemplate, MailThread
+
+    thread = None
+    if request.method == "POST":
+        data = {k: request.POST.get(k) or "" for k in ("subject", "body", "button_text", "button_url")}
+        design = request.POST.get("plain") != "1"
+        if request.POST.get("thread"):
+            thread = MailThread.objects.filter(pk=request.POST["thread"]).first()
+        to = thread.contact_email if thread else (request.POST.get("to") or "").strip()
+        name = mail.person_name(to, thread.contact_name if thread else "")
+        if thread:
+            data["subject"] = thread.subject if mail.REPLY_PREFIX.match(thread.subject or "") else f"Re: {thread.subject}"
+    else:
+        tpl = get_object_or_404(MailTemplate, pk=request.GET.get("template"))
+        data = {k: getattr(tpl, k) for k in ("subject", "body", "button_text", "button_url")}
+        design, name = True, "Alex"
+    quote = thread.messages.filter(direction="in").last() if thread else None
+    built = mail.compose(user=request.user, name=name, quote=quote, design=design, **data)
+    if not design:
+        return render(request, "hq/mail_preview_plain.html", {"built": built})
+    response = HttpResponse(built.html)
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @staff_required

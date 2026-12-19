@@ -8,15 +8,20 @@ import email.policy
 import html
 import logging
 import re
+from dataclasses import dataclass
 from email.utils import getaddresses, make_msgid, parseaddr
 
 from django.conf import settings
+from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
+from django.templatetags.static import static
 from django.utils import timezone
 from django.utils.text import get_valid_filename
 
+from .emails import paragraphs_html
 from .models import MailAttachment, MailMessage, MailSettings, MailThread
 
 log = logging.getLogger(__name__)
@@ -106,18 +111,98 @@ def studio_from():
     return settings.DEFAULT_FROM_EMAIL
 
 
-def send(thread, user, body, files=(), subject=None, to=None):
+# Text like [price] in a template is for the sender to fill in; mail isn't sent while any is left.
+PLACEHOLDER = re.compile(r"\[[a-z][a-z0-9 ,/'-]{0,40}\]", re.IGNORECASE)
+LOGO = "img/email-logo.png"
+SIGN_OFF = re.compile(r"^[^\n]{2,30},$")
+
+
+def unfilled(*texts):
+    """Bracketed blanks still left in a template, e.g. ['[price]']."""
+    return sorted({m for t in texts for m in PLACEHOLDER.findall(t or "")})
+
+
+def person_name(email, known=""):
+    """The person's full name if HQ knows it: the thread's name, else their client account's."""
+    if known.strip():
+        return known.strip()
+    user = User.objects.filter(email__iexact=email or "").first() if email else None
+    return user.get_full_name().strip() if user else ""
+
+
+def sender_name(user):
+    name = user.get_full_name().strip() if user else ""
+    return name or f"The {settings.STUDIO['name']} team"
+
+
+@dataclass
+class Composed:
+    subject: str
+    text: str  # what goes out as the plain-text part
+    html: str  # empty for plain mail
+    stored: str  # what HQ keeps and shows: the message and its button, without signature or quote
+
+
+def compose(*, user, body, subject="", button_text="", button_url="", name="", quote=None, design=True):
+    """Build an email from HQ: {name} filled in, button, signature, and the mail being answered quoted under it."""
+    studio = settings.STUDIO
+    first = (name.split() or ["there"])[0]
+    body = (body or "").replace("{name}", first).strip()
+    subject = (subject or "").replace("{name}", first).strip()
+    button = (button_text.strip(), button_url.strip()) if (button_text or "").strip() and (button_url or "").strip() else None
+    site = studio["site_url"].rstrip("/")
+    sender = sender_name(user)
+    # A short last line like "Best regards," stays at the end, after the button, right above the name.
+    parts = [p for p in re.split(r"\n\s*\n", body) if p.strip()]
+    closing = parts.pop() if button and len(parts) > 1 and SIGN_OFF.match(parts[-1].strip()) else ""
+    main = "\n\n".join(parts)
+    stored = main + (f"\n\n{button[0]}: {button[1]}" if button else "") + (f"\n\n{closing}" if closing else "")
+    text = f"{stored}\n\n-- \n{sender}\n{studio['name']}\n{site}/"
+    quote_head = ""
+    if quote is not None:
+        quote_head = f"On {timezone.localtime(quote.created):%a, %d %b %Y at %H:%M}, {quote.from_name or quote.from_email} wrote:"
+        text += f"\n\n{quote_head}\n" + "\n".join(f"> {line}" for line in quote.body[:4000].splitlines())
+    html = ""
+    if design:
+        html = render_to_string("hq/email/direct.html", {
+            "subject": subject,
+            "paragraphs": paragraphs_html(main),
+            "closing": closing,
+            "button_text": button[0] if button else "",
+            "button_url": button[1] if button else "",
+            "sender": sender,
+            "quote_head": quote_head,
+            "quote": paragraphs_html(quote.body[:4000]) if quote is not None else [],
+            **email_context(),
+        })
+    return Composed(subject, text, html, stored)
+
+
+def email_context():
+    """What every branded email layout needs: the studio, its address and the logo's full URL."""
+    site = settings.STUDIO["site_url"].rstrip("/")
+    return {"STUDIO": settings.STUDIO, "site_url": site, "site_host": site.split("//")[-1], "logo": site + static(LOGO)}
+
+
+def send(thread, user, body, files=(), subject=None, to=None, button_text="", button_url="", design=True):
     """Send a reply in a thread (or the first mail of a new one). Raises if the email service refuses."""
-    last_in = thread.messages.filter(direction=MailMessage.IN).exclude(message_id="").last()
+    last_in = thread.messages.filter(direction=MailMessage.IN).last()
     if subject is None:
         subject = thread.subject if REPLY_PREFIX.match(thread.subject or "") else f"Re: {thread.subject}"
+    to = to or thread.contact_email
+    built = compose(
+        user=user, body=body, subject=subject, button_text=button_text, button_url=button_url,
+        name=person_name(to, thread.contact_name), quote=last_in, design=design,
+    )
     domain = settings.STUDIO["site_url"].split("//")[-1].strip("/") or "zenedits.com"
     message_id = make_msgid(domain=domain)
     headers = {"Message-ID": message_id}
-    if last_in:
+    if last_in and last_in.message_id:
         headers["In-Reply-To"] = last_in.message_id
         headers["References"] = f"{last_in.references} {last_in.message_id}".strip()
-    mail = EmailMessage(subject, body, studio_from(), [to or thread.contact_email], headers=headers)
+    mail = EmailMultiAlternatives(built.subject, built.text, studio_from(), [to], headers=headers)
+    if built.html:
+        mail.attach_alternative(built.html, "text/html")
     stored = []
     for upload in files:
         content = upload.read()
@@ -127,7 +212,7 @@ def send(thread, user, body, files=(), subject=None, to=None):
     now = timezone.now()
     message = MailMessage.objects.create(
         thread=thread, direction=MailMessage.OUT, from_email=parseaddr(studio_from())[1], from_name=settings.STUDIO["name"],
-        to=to or thread.contact_email, subject=subject, body=body, message_id=message_id,
+        to=to, subject=built.subject, body=built.stored, message_id=message_id,
         in_reply_to=headers.get("In-Reply-To", ""), references=headers.get("References", ""), sent_by=user, created=now,
     )
     for name, content_type, content in stored:

@@ -1,0 +1,18 @@
+{% extends "hq/email/_base.html" %}
+{% block card_end %}
+    {% if closing %}<tr><td style="padding:0 32px 6px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#14153A;"><p style="margin:0 0 4px;">{{ closing }}</p></td></tr>{% endif %}
+    <tr><td style="padding:{% if closing %}0{% else %}4px{% endif %} 32px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#14153A;">
+      <b>{{ sender }}</b><br>
+      <span style="color:#565C78;">{{ STUDIO.name }}, photo editing for studios and brands</span><br>
+      <a href="{{ site_url }}/" style="color:#3A5BFF;text-decoration:none;">{{ site_host }}</a><br>
+      <span style="font-size:13px;">{% for label, url in STUDIO.social %}<a href="{{ url }}" style="color:#565C78;text-decoration:none;">{{ label }}</a>{% if not forloop.last %}<span style="color:#C3C8D6;">&nbsp;&nbsp;|&nbsp;&nbsp;</span>{% endif %}{% endfor %}</span>
+    </td></tr>
+    {% if quote_head %}
+    <tr><td style="padding:0 32px 28px;">
+      <div class="gmail_quote" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#6B7088;">
+        <p style="margin:0 0 8px;">{{ quote_head }}</p>
+        <blockquote class="gmail_quote" style="margin:0;padding:0 0 0 12px;border-left:3px solid #DCE1EC;">{% for p in quote %}<p style="margin:0 0 10px;">{{ p|safe }}</p>{% endfor %}</blockquote>
+      </div>
+    </td></tr>
+    {% endif %}
+{% endblock %}

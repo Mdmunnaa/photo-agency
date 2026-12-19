@@ -29,14 +29,17 @@ def build(campaign, contact, base_url):
         f"You're getting this because you're in touch with {studio['name']}. "
         f"Unsubscribe: {unsubscribe}\n"
     )
+    from .mail import email_context
+
     html = render_to_string("hq/email/campaign.html", {
         "campaign": campaign,
         "subject": personalize(campaign.subject, contact),
         "preview": personalize(campaign.preview_text, contact),
         "paragraphs": paragraphs_html(body),
         "unsubscribe": unsubscribe,
-        "STUDIO": studio,
-        "base_url": base_url,
+        "button_text": campaign.button_text,
+        "button_url": campaign.button_url,
+        **email_context(),
     })
     msg = EmailMultiAlternatives(
         subject=personalize(campaign.subject, contact),

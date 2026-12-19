@@ -197,3 +197,21 @@ class MailAttachment(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class MailTemplate(models.Model):
+    """A saved email the team can start from in HQ: new mail or a reply. {name} becomes the person's first name."""
+
+    name = models.CharField(max_length=80, help_text="Only the team sees this, e.g. 'Free test ready'.")
+    subject = models.CharField(max_length=200, blank=True)
+    body = models.TextField()
+    button_text = models.CharField(max_length=60, blank=True)
+    button_url = models.URLField(blank=True)
+    order = models.PositiveIntegerField(default=0)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name

@@ -254,3 +254,82 @@ class MailTests(TestCase):
         self.client.post(reverse("hq:mail_settings"), {"forward_to": "a@gmail.com\nb@gmail.com, nonsense"})
         self.assertEqual(MailSettings.load().addresses(), ["a@gmail.com", "b@gmail.com"])
         self.assertContains(self.client.get(reverse("hq:home")), 'href="/hq/mail/"')
+
+    def test_branded_reply_with_template_button_and_quote(self):
+        from django.core import mail as outbox
+
+        from hq import mail
+        from hq.models import MailMessage, MailTemplate
+
+        thread = mail.receive(self.raw(attach=False)).thread
+        thread.contact_name = "Sarah Miller"
+        thread.save()
+        self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {
+            "body": "Hi {name},\n\nYour photos are ready.", "button_text": "Open your project", "button_url": "https://zenedits.com/portal/",
+        })
+        sent = outbox.outbox[-1]
+        html = sent.alternatives[0][0]
+        # One email: the logo, her first name, the button, the sender's signature and her mail quoted.
+        self.assertIn("/static/img/email-logo.png", html)
+        self.assertIn("Hi Sarah,", html)
+        self.assertIn('href="https://zenedits.com/portal/"', html)
+        self.assertIn("<b>Munna</b>", html)
+        self.assertIn("can you do 300 shoes", html)
+        self.assertIn("Open your project: https://zenedits.com/portal/", sent.body)
+        self.assertIn("-- \nMunna\nZen Edits", sent.body)
+        self.assertIn("> Hi, can you do 300 shoes?", sent.body)
+        # HQ keeps the message itself, without the signature or the quote.
+        self.assertEqual(MailMessage.objects.get(direction="out").body, "Hi Sarah,\n\nYour photos are ready.\n\nOpen your project: https://zenedits.com/portal/")
+
+        # Plain text: no HTML part, signature still there.
+        self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "Thanks!", "plain": "1"})
+        self.assertEqual(outbox.outbox[-1].alternatives, [])
+        self.assertIn("Munna", outbox.outbox[-1].body)
+
+        # A template blank left in stops the send, and the reply is kept for the next try.
+        count = len(outbox.outbox)
+        r = self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "The price is [price] per photo."}, follow=True)
+        self.assertEqual(len(outbox.outbox), count)
+        self.assertContains(r, "Fill in [price] first")
+        self.assertContains(r, "The price is [price] per photo.")
+        r = self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "Hi", "button_text": "Go", "button_url": "zenedits"}, follow=True)
+        self.assertEqual(len(outbox.outbox), count)
+        self.assertContains(r, "full web address")
+
+        # The starter templates are offered in the reply box.
+        self.assertTrue(MailTemplate.objects.filter(name="Free test: ready").exists())
+        self.assertContains(self.client.get(reverse("hq:mail_thread", args=[thread.pk])), "Use a template")
+
+    def test_templates_page_preview_and_signature(self):
+        from hq.models import MailTemplate
+
+        r = self.client.post(reverse("hq:mail_templates"), {
+            "action": "save", "name": "Welcome", "subject": "Welcome, {name}", "body": "Hi {name},\n\nGood to meet you.",
+            "button_text": "See our work", "button_url": "https://zenedits.com/work/",
+        })
+        self.assertRedirects(r, reverse("hq:mail_templates"))
+        tpl = MailTemplate.objects.get(name="Welcome")
+        self.assertGreater(tpl.order, 1)
+        self.assertContains(self.client.get(reverse("hq:mail_templates")), "Welcome")
+        self.assertContains(self.client.get(reverse("hq:mail_new")), f'data-tpl="{tpl.pk}"')
+
+        # Preview shows the email as it arrives, with a sample name.
+        r = self.client.get(reverse("hq:mail_preview"), {"template": tpl.pk})
+        self.assertContains(r, "Hi Alex,")
+        self.assertContains(r, "See our work")
+        r = self.client.post(reverse("hq:mail_preview"), {"to": "x@y.example", "subject": "Hello", "body": "Hi {name}", "plain": "1"})
+        self.assertContains(r, "Hi there")
+
+        # Bad link: not saved.
+        self.client.post(reverse("hq:mail_templates"), {"action": "save", "id": tpl.pk, "name": "Welcome", "body": "Hi", "button_url": "nope"})
+        tpl.refresh_from_db()
+        self.assertEqual(tpl.button_url, "https://zenedits.com/work/")
+        self.client.post(reverse("hq:mail_templates"), {"action": "delete", "id": tpl.pk})
+        self.assertFalse(MailTemplate.objects.filter(pk=tpl.pk).exists())
+
+        # The name each person signs with.
+        self.client.post(reverse("hq:mail_templates"), {"action": "signature", "first_name": "Abdullah", "last_name": ""})
+        self.staff.refresh_from_db()
+        self.assertEqual(self.staff.first_name, "Abdullah")
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("hq:mail_templates")).status_code, 302)

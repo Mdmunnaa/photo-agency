@@ -931,3 +931,44 @@ document.querySelectorAll("[data-mail-files]").forEach(function (input) {
     if (list) list.textContent = names.length ? names.join(", ") : "No files";
   });
 });
+
+/* HQ email: fill the form from a saved template, then select the first [blank] so it can be typed over. */
+(function () {
+  var data = document.getElementById("mail-templates");
+  if (!data) return;
+  var templates = JSON.parse(data.textContent);
+  function find(id) {
+    for (var i = 0; i < templates.length; i++) if (String(templates[i].id) === String(id)) return templates[i];
+    return null;
+  }
+  function apply(form, tpl) {
+    ["subject", "body", "button_text", "button_url"].forEach(function (name) {
+      var field = form.querySelector('[name="' + name + '"]');
+      if (field && !(name === "subject" && field.type === "hidden")) field.value = tpl[name] || "";
+    });
+    var more = form.querySelector("[data-mail-button]");
+    if (more) more.open = !!(tpl.button_text && tpl.button_url);
+    var body = form.querySelector('[name="body"]');
+    if (!body) return;
+    body.focus();
+    var match = /\[[^\]\n]{1,40}\]/.exec(body.value);
+    if (match) body.setSelectionRange(match.index, match.index + match[0].length);
+    else body.setSelectionRange(0, 0);
+  }
+  document.querySelectorAll("[data-tpl]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var tpl = find(button.dataset.tpl);
+      if (!tpl) return;
+      apply(button.closest("form"), tpl);
+      button.closest("[data-tpl-list]").querySelectorAll("[data-tpl]").forEach(function (b) {
+        b.setAttribute("aria-pressed", b === button ? "true" : "false");
+      });
+    });
+  });
+  document.querySelectorAll("[data-tpl-select]").forEach(function (select) {
+    select.addEventListener("change", function () {
+      var tpl = find(select.value);
+      if (tpl) apply(select.closest("form"), tpl);
+    });
+  });
+})();
