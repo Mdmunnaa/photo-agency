@@ -94,7 +94,7 @@ class PaymentSettingsForm(forms.ModelForm):
             "card_link": forms.URLInput(attrs={"placeholder": "https://..."}),
             "bank_details": forms.Textarea(attrs={"rows": 7, "placeholder": "Account name: Edumi\nAccount number: ...\nBank: ...\nBranch address: ...\nSWIFT code: ..."}),
             "instructions": forms.Textarea(attrs={"rows": 3}),
-            "invoice_details": forms.Textarea(attrs={"rows": 4, "placeholder": "Edumi\nHemayetpur, Savar, Dhaka 1340, Bangladesh\nTrade license: ..."}),
+            "invoice_details": forms.Textarea(attrs={"rows": 4, "placeholder": "Edumi\nMeghna, Bahadurpur, Pangsha, Rajbari 7721, Bangladesh\nTrade license: ..."}),
         }
 
     def clean_card_link(self):

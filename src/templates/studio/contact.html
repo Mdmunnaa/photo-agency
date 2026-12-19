@@ -17,6 +17,7 @@
           {% if STUDIO.social %}<div><p class="contact-list__k">Follow our work</p><p class="contact-list__v">{% for label, url in STUDIO.social %}<a href="{{ url }}" rel="noopener me" target="_blank">{{ label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p></div>{% endif %}
           <div><p class="contact-list__k">Studio</p><p class="contact-list__v">{{ STUDIO.location }}</p></div>
           <div><p class="contact-list__k">Run by</p><p class="contact-list__v">{{ STUDIO.legal_entity }}{% if STUDIO.owner %}, owned by {{ STUDIO.owner }}{% endif %}</p></div>
+          <div><p class="contact-list__k">Registered address</p><p class="contact-list__v">{{ STUDIO.postal_address }}</p></div>
           <div><p class="contact-list__k">Hours</p><p class="contact-list__v">Sunday to Thursday, 9 am to 6 pm GMT+6</p></div>
           <div><p class="contact-list__k">Want to try us first?</p><p class="contact-list__v"><a href="{% url 'studio:free_test' %}">Try 1 photo free</a></p></div>
         </div>
