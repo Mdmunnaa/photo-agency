@@ -13,12 +13,8 @@ class StudioConfig(AppConfig):
 
         # An edit in the admin shows on the public pages straight away (on this server instance;
         # others catch up within PAGE_CACHE_SECONDS).
-        def forget_pages(instance=None, **kwargs):
+        def forget_pages(**kwargs):
             middleware.clear()
-            if instance is not None and not kwargs.get("raw"):
-                from . import indexnow
-
-                indexnow.notify_change(instance)
 
         for model in (Service, ServicePrice, PortfolioItem, FAQ, TeamMember, Testimonial):
             post_save.connect(forget_pages, sender=model, dispatch_uid=f"page-cache-{model.__name__}-save")

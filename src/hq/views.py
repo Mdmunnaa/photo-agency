@@ -74,32 +74,15 @@ def home(request):
         "received_month": Quote.money(_sum(Payment.objects.filter(status=Payment.Status.CONFIRMED, confirmed_at__gte=_month_start()))),
         "waiting": Quote.money(_sum(Payment.objects.filter(status__in=Payment.OPEN))),
     }
+    from studio import indexnow
+
     return render(request, "hq/home.html", {
         "stats": stats,
+        "indexnow": {"endpoint": indexnow.ENDPOINT, "key": settings.INDEXNOW_KEY, "urls": indexnow.site_urls()},
         "projects": Project.objects.select_related("client")[:8],
         "tests": Project.objects.filter(is_free_test=True).select_related("client")[:6],
         "nav": "home",
     })
-
-
-@staff_required
-@require_POST
-def search_ping(request):
-    """Send every public page to Bing and the other IndexNow search engines."""
-    from studio import indexnow
-
-    urls = indexnow.site_urls()
-    try:
-        status, meaning = indexnow.submit(urls)
-    except Exception as exc:  # noqa: BLE001 - show the problem instead of a server error
-        log.warning("IndexNow submit failed", exc_info=True)
-        messages.error(request, f"Couldn't reach IndexNow: {exc}")
-        return redirect("hq:home")
-    if status in (200, 202):
-        messages.success(request, f"Sent {len(urls)} pages to Bing and other search engines: {meaning}.")
-    else:
-        messages.error(request, f"IndexNow didn't take the pages: {meaning}.")
-    return redirect("hq:home")
 
 
 # ---------- Projects and chat ----------

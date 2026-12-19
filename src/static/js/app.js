@@ -896,3 +896,29 @@
     })();
   }
 })();
+
+/* HQ: send every page to Bing (IndexNow), one address at a time, from this browser.
+   Bing turns down requests from the site's own server, so the server doesn't send them. */
+(function () {
+  var btn = document.querySelector("[data-indexnow]");
+  var data = document.getElementById("indexnow-data");
+  if (!btn || !data) return;
+  var cfg = JSON.parse(data.textContent);
+  var note = document.querySelector("[data-indexnow-note]");
+  btn.addEventListener("click", function () {
+    var sent = 0;
+    btn.disabled = true;
+    note.textContent = "Sending...";
+    cfg.urls.reduce(function (chain, url) {
+      return chain.then(function () {
+        var address = cfg.endpoint + "?url=" + encodeURIComponent(url) + "&key=" + cfg.key;
+        return fetch(address, { mode: "no-cors", credentials: "omit" }).then(function () { sent++; }, function () {});
+      });
+    }, Promise.resolve()).then(function () {
+      btn.disabled = false;
+      note.textContent = sent
+        ? "Sent " + sent + " pages. They show under IndexNow in Bing Webmaster Tools within a few minutes."
+        : "Couldn't reach Bing. Check the internet connection and try again.";
+    });
+  });
+})();
