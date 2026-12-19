@@ -1,0 +1,55 @@
+{% extends "hq/_layout.html" %}
+{% block title %}Email templates | HQ{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{% url 'hq:mail' %}">Email</a></p>
+<div class="app-head">
+  <div><h1 class="app-title">Email templates</h1><p class="app-lead">Saved emails to start from, in New email and in replies. {name} becomes the person's first name, and anything in [square brackets] has to be filled in before it can be sent.</p></div>
+</div>
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="list-card tpl-list">
+      {% for t in items %}
+      <div class="tpl-row{% if editing.pk == t.pk %} is-editing{% endif %}">
+        <div class="tpl-row__main">
+          <b>{{ t.name }}</b>
+          <span>{{ t.subject|default:"(no subject)" }}</span>
+          <p>{{ t.body|truncatechars:140 }}</p>
+        </div>
+        <div class="tpl-row__actions">
+          <a class="mini-btn" href="?edit={{ t.pk }}#tpl-form">Edit</a>
+          <a class="mini-btn" href="{% url 'hq:mail_preview' %}?template={{ t.pk }}" target="_blank" rel="noopener">Preview</a>
+          <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ t.pk }}"><button class="mini-btn mini-btn--quiet" name="action" value="delete">Delete</button></form>
+        </div>
+      </div>
+      {% empty %}
+      <p class="side-empty mail-empty">No templates yet. Write your first one on the right.</p>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <form id="tpl-form" class="panel tpl-form" method="post">
+      {% csrf_token %}
+      {% if editing.pk %}<input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}
+      <div class="panel__head"><h2>{% if editing.pk %}Edit “{{ editing.name }}”{% else %}New template{% endif %}</h2>{% if editing.pk %}<a class="mini-btn" href="{% url 'hq:mail_templates' %}">Cancel</a>{% endif %}</div>
+      <label><span>Name <small>(only the team sees it)</small></span><input type="text" name="name" value="{{ editing.name|default:'' }}" maxlength="80" required placeholder="Free test ready"></label>
+      <label><span>Subject</span><input type="text" name="subject" value="{{ editing.subject|default:'' }}" maxlength="200" placeholder="Your free test is ready"></label>
+      <label><span>Message</span><textarea name="body" rows="10" required placeholder="Hi {name},">{{ editing.body|default:'' }}</textarea></label>
+      <div class="tpl-form__pair">
+        <label><span>Button text <small>(optional)</small></span><input type="text" name="button_text" value="{{ editing.button_text|default:'' }}" maxlength="60" placeholder="Open your project"></label>
+        <label><span>Button link</span><input type="url" name="button_url" value="{{ editing.button_url|default:'' }}" placeholder="https://zenedits.com/portal/"></label>
+      </div>
+      <button class="btn-main btn-small" type="submit" name="action" value="save">{% if editing.pk %}Save changes{% else %}Save template{% endif %}</button>
+    </form>
+    <form class="panel tpl-form mt-3" method="post">
+      {% csrf_token %}
+      <div class="panel__head"><h2>Your signature</h2></div>
+      <p class="side-empty">Every email you send ends with this name, then Zen Edits and the website. Now: <b>{{ sender }}</b>.</p>
+      <div class="tpl-form__pair">
+        <label><span>First name</span><input type="text" name="first_name" value="{{ request.user.first_name }}" maxlength="150" autocomplete="given-name"></label>
+        <label><span>Last name</span><input type="text" name="last_name" value="{{ request.user.last_name }}" maxlength="150" autocomplete="family-name"></label>
+      </div>
+      <button class="btn-main btn-small" type="submit" name="action" value="signature">Save name</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

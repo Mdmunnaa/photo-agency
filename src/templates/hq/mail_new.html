@@ -2,18 +2,39 @@
 {% block title %}New email | HQ{% endblock %}
 {% block content %}
 <p class="crumb"><a href="{% url 'hq:mail' %}">Email</a></p>
-<div class="app-head"><div><h1 class="app-title">New email</h1><p class="app-lead">To one person. Sent from {{ from_email }}; their reply comes back to HQ and to your own inbox.</p></div></div>
+<div class="app-head">
+  <div><h1 class="app-title">New email</h1><p class="app-lead">To one person. Sent from {{ from_email }} with the Zen Edits logo and your signature; their reply comes back to HQ and to your own inbox.</p></div>
+  <a class="mini-btn" href="{% url 'hq:mail_templates' %}">Templates</a>
+</div>
 {% if not sending_ready %}{% include "hq/_sending_setup.html" %}{% endif %}
 <div class="row"><div class="col-xl-8">
-<form method="post" class="form-card" enctype="multipart/form-data" novalidate>
+<form method="post" class="form-card mail-compose" enctype="multipart/form-data" novalidate>
   {% csrf_token %}
+  {% if templates %}
+  <div class="tpl-pick" data-tpl-list>
+    <span class="form-label">Start from a template</span>
+    <div class="tpl-chips">{% for t in templates %}<button type="button" class="tpl-chip" data-tpl="{{ t.id }}" aria-pressed="false">{{ t.name }}</button>{% endfor %}</div>
+  </div>
+  {% endif %}
   <div class="row g-3">
     <div class="col-12"><label class="form-label" for="mail-to">To</label><input id="mail-to" type="email" name="to" value="{{ form.to }}" required autocomplete="off" placeholder="name@company.com"></div>
     <div class="col-12"><label class="form-label" for="mail-subject">Subject</label><input id="mail-subject" type="text" name="subject" value="{{ form.subject }}" required maxlength="200"></div>
-    <div class="col-12"><label class="form-label" for="mail-body">Message</label><textarea id="mail-body" name="body" rows="10" required>{{ form.body }}</textarea></div>
+    <div class="col-12">
+      <label class="form-label" for="mail-body">Message</label>
+      <textarea id="mail-body" name="body" rows="11" required aria-describedby="mail-body-help">{{ form.body }}</textarea>
+      <p class="mail-help" id="mail-body-help">{name} becomes their first name. Fill in anything in [square brackets] before sending. Your name and the Zen Edits signature are added at the end.</p>
+    </div>
+    <div class="col-12">{% include "hq/_mail_options.html" %}</div>
     <div class="col-12"><label class="form-label" for="mail-files">Attachments <small>(optional, up to {{ max_mb }} MB in all)</small></label><input id="mail-files" type="file" name="files" multiple></div>
   </div>
-  <div class="form-foot"><p>One person at a time. For newsletters to everyone who signed up, use Campaigns.</p><button type="submit" class="btn-main">Send</button></div>
+  <div class="form-foot mail-compose__foot">
+    <label class="mail-plain"><input type="checkbox" name="plain" value="1" {% if not form.design %}checked{% endif %}> Plain text, no logo</label>
+    <span class="mail-compose__send">
+      <button type="submit" class="mini-btn" formaction="{% url 'hq:mail_preview' %}" formtarget="_blank" formnovalidate>Preview</button>
+      <button type="submit" class="btn-main">Send</button>
+    </span>
+  </div>
 </form>
 </div></div>
+{{ templates|json_script:"mail-templates" }}
 {% endblock %}

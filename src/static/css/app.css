@@ -825,3 +825,52 @@ a.file-row:hover .file-row__dl { background: var(--ink); color: #fff; }
   .mail-msg { padding: 14px 16px; }
   .mail-msg__head time { margin-left: 0; width: 100%; }
 }
+
+/* HQ email: templates, button and preview. */
+.mail-head-actions { display: flex; align-items: center; gap: 10px; }
+.mail-help { margin: 6px 0 0; font-size: .8125rem; color: var(--slate); }
+.tpl-pick { margin-bottom: 22px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.tpl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tpl-chip {
+  font: inherit; font-size: .8125rem; font-weight: 600; color: var(--ink); cursor: pointer;
+  background: var(--white); border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px;
+}
+.tpl-chip:hover { border-color: var(--ink); }
+.tpl-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.mail-more summary { cursor: pointer; width: max-content; font-size: .875rem; font-weight: 650; color: var(--blue-text); }
+.mail-more__fields { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 10px; }
+.mail-more__fields label, .tpl-form label { display: block; font-size: .8125rem; font-weight: 650; }
+.mail-more__fields label span, .tpl-form label span { display: block; margin-bottom: 4px; }
+.mail-more__fields input, .tpl-form input, .tpl-form textarea, .mail-tpl-select select {
+  display: block; width: 100%; font: inherit; font-size: 16px; font-weight: 400; color: var(--ink);
+  background: #fff; border: 1px solid var(--hairline); border-radius: 6px; padding: 9px 11px;
+}
+.mail-reply .mail-more { margin-top: 10px; }
+.mail-plain { display: inline-flex; align-items: center; gap: 6px; font-size: .8125rem; font-weight: 600; color: var(--slate); cursor: pointer; }
+.mail-plain input { accent-color: var(--blue); }
+.mail-compose__foot .mail-compose__send { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.mail-reply__foot .mail-plain { margin-left: auto; }
+.mail-reply__foot .mini-btn + .btn-main { margin-left: 0; }
+.mail-tpl-select select { width: auto; max-width: 240px; font-size: .875rem; padding: 6px 10px; }
+.tpl-list { overflow: hidden; }
+.tpl-row { display: flex; gap: 16px; align-items: flex-start; padding: 16px 20px; border-bottom: 1px solid var(--hairline); }
+.tpl-row:last-child { border-bottom: 0; }
+.tpl-row.is-editing { background: var(--alabaster); }
+.tpl-row__main { flex: 1; min-width: 0; }
+.tpl-row__main b { display: block; }
+.tpl-row__main span { display: block; font-size: .875rem; font-weight: 600; color: var(--slate); }
+.tpl-row__main p { margin: 6px 0 0; font-size: .8125rem; color: var(--slate); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+a.mini-btn { text-decoration: none; display: inline-block; }
+.tpl-row__actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.tpl-row__actions form { margin: 0; }
+.tpl-form { display: grid; gap: 12px; }
+.tpl-form .panel__head { margin-bottom: 0; }
+.tpl-form textarea { resize: vertical; line-height: 1.5; }
+.tpl-form__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tpl-form .btn-main { justify-self: start; }
+@media (max-width: 767.98px) {
+  .mail-more__fields, .tpl-form__pair { grid-template-columns: 1fr; }
+  .tpl-row { flex-direction: column; gap: 10px; }
+  .tpl-row__actions { justify-content: flex-start; }
+  .mail-reply__foot .mail-plain { margin-left: 0; }
+}

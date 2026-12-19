@@ -1,0 +1,8 @@
+{% comment %}Button and plain-text choice for a mail from HQ. Expects `form` (button_text, button_url, design).{% endcomment %}
+<details class="mail-more" data-mail-button {% if form.button_text or form.button_url %}open{% endif %}>
+  <summary>Add a button</summary>
+  <div class="mail-more__fields">
+    <label><span>Button text</span><input type="text" name="button_text" value="{{ form.button_text }}" maxlength="60" placeholder="Open your project"></label>
+    <label><span>Link</span><input type="url" name="button_url" value="{{ form.button_url }}" placeholder="https://zenedits.com/portal/"></label>
+  </div>
+</details>

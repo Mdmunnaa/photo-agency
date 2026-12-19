@@ -3,7 +3,7 @@
 {% block content %}
 <div class="app-head">
   <div><h1 class="app-title">Email</h1><p class="app-lead">Mail to {{ studio_email }}, and your replies. Everyone in HQ sees the same conversations.</p></div>
-  <a class="btn-main btn-small" href="{% url 'hq:mail_new' %}">New email</a>
+  <span class="mail-head-actions"><a class="mini-btn" href="{% url 'hq:mail_templates' %}">Templates</a><a class="btn-main btn-small" href="{% url 'hq:mail_new' %}">New email</a></span>
 </div>
 {% if not sending_ready %}{% include "hq/_sending_setup.html" %}{% endif %}
 <div class="toolbar">
