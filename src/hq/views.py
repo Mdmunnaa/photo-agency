@@ -53,7 +53,16 @@ def new_free_tests():
 
 
 def sending_ready():
-    return bool(settings.RESEND_API_KEY) or not settings.ON_CLOUDFLARE
+    from studio import ses
+
+    return ses.configured() or bool(settings.RESEND_API_KEY) or not settings.ON_CLOUDFLARE
+
+
+def batch_size():
+    """SES takes one request per email, so its batches are smaller than Resend's."""
+    from studio import ses
+
+    return 20 if ses.configured() else BATCH_SIZE
 
 
 # ---------- Overview ----------
@@ -474,7 +483,7 @@ def campaign_copy(request, pk):
 def campaign_start(request, pk):
     campaign = get_object_or_404(Campaign, pk=pk)
     if not sending_ready():
-        messages.error(request, "Email sending isn't set up yet. Add RESEND_API_KEY to the Worker first.")
+        messages.error(request, "Email sending isn't set up yet. Add the Amazon SES keys to the Worker first.")
         return redirect("hq:campaign", pk=pk)
     if campaign.status == Campaign.Status.DRAFT:
         campaign.status = Campaign.Status.SENDING
@@ -491,14 +500,14 @@ def campaign_send_batch(request, pk):
     campaign = get_object_or_404(Campaign, pk=pk)
     if campaign.status != Campaign.Status.SENDING:
         return JsonResponse({"error": "This campaign isn't sending."}, status=400)
-    batch = list(campaign.recipients().filter(id__gt=campaign.last_contact_id)[:BATCH_SIZE])
+    batch = list(campaign.recipients().filter(id__gt=campaign.last_contact_id)[:batch_size()])
     if batch:
         site = base_url(request)
         try:
             accepted = send_batch([emails.build(campaign, c, site) for c in batch])
         except HttpError as exc:
             log.error("Campaign %s batch failed: %s", campaign.pk, exc)
-            return JsonResponse({"error": f"Resend refused the batch: {exc.text[:200]}"}, status=502)
+            return JsonResponse({"error": f"The email service refused the batch: {exc.text[:200]}"}, status=502)
         except Exception as exc:
             log.exception("Campaign %s batch failed", campaign.pk)
             return JsonResponse({"error": str(exc)[:200]}, status=502)
