@@ -795,3 +795,33 @@ a.file-row:hover .file-row__dl { background: var(--ink); color: #fff; }
 @media (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
   .is-chat-open .chat-layout__side, .inbox__details { transition: none; }
 }
+
+/* ---------- HQ email ---------- */
+.mail-row.is-unread .list-row__title { color: var(--ink); }
+.mail-row:not(.is-unread) .list-row__title { font-weight: 600; }
+.mail-row .list-row__sub b { color: var(--ink); font-weight: 650; margin-right: 4px; }
+.mail-row__count { font-weight: 500; color: var(--slate); }
+.mail-empty { padding: 22px 20px; margin: 0; }
+.mail-forward { width: 100%; font: inherit; font-size: .9375rem; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 6px; resize: vertical; }
+.app-title.mail-title { overflow-wrap: anywhere; font-size: clamp(1.5rem, 3.2vw, 2.25rem); line-height: 1.15; }
+.mail-actions { display: flex; gap: 8px; }
+.mail-actions form { margin: 0; }
+.mail-thread { display: grid; gap: 12px; margin-bottom: 20px; max-width: 900px; }
+.mail-msg { background: var(--paper); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 18px 22px; }
+.mail-msg--out { background: var(--alabaster); border-left: 3px solid var(--terracotta); }
+.mail-msg__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; font-size: .875rem; }
+.mail-msg__head span { color: var(--slate); }
+.mail-msg__head time { margin-left: auto; font-size: .8125rem; color: var(--slate); }
+.mail-msg__body { font-size: .9375rem; line-height: 1.6; overflow-wrap: anywhere; }
+.mail-files { list-style: none; padding: 12px 0 0; margin: 12px 0 0; border-top: 1px solid var(--hairline); display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: .875rem; }
+.mail-files small { color: var(--slate); }
+.mail-reply { max-width: 900px; }
+.mail-reply textarea { width: 100%; font: inherit; font-size: 16px; line-height: 1.5; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 6px; resize: vertical; }
+.mail-reply__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.mail-reply__foot .btn-main { margin-left: auto; }
+.mail-reply__files { font-size: .8125rem; color: var(--slate); }
+.mail-attach { cursor: pointer; }
+@media (max-width: 767.98px) {
+  .mail-msg { padding: 14px 16px; }
+  .mail-msg__head time { margin-left: 0; width: 100%; }
+}

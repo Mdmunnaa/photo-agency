@@ -1,0 +1,44 @@
+{% extends "hq/_layout.html" %}
+{% block title %}Email | HQ{% endblock %}
+{% block content %}
+<div class="app-head">
+  <div><h1 class="app-title">Email</h1><p class="app-lead">Mail to {{ studio_email }}, and your replies. Everyone in HQ sees the same conversations.</p></div>
+  <a class="btn-main btn-small" href="{% url 'hq:mail_new' %}">New email</a>
+</div>
+{% if not sending_ready %}{% include "hq/_sending_setup.html" %}{% endif %}
+<div class="toolbar">
+  <div class="cat-tabs cat-tabs--tight">
+    <a class="cat-tab" href="?" {% if show != "archived" %}aria-current="page"{% endif %}>Inbox</a>
+    <a class="cat-tab" href="?show=archived" {% if show == "archived" %}aria-current="page"{% endif %}>Archived</a>
+  </div>
+  <form class="search" method="get">{% if show == "archived" %}<input type="hidden" name="show" value="archived">{% endif %}<input type="search" name="q" value="{{ q }}" placeholder="Name, email or subject" aria-label="Search email"><button class="mini-btn">Search</button></form>
+</div>
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="list-card mail-list">
+      {% for t in threads %}
+      <a class="list-row mail-row{% if t.unread %} is-unread{% endif %}" href="{% url 'hq:mail_thread' t.pk %}">
+        <span class="list-row__main">
+          <span class="list-row__title">{% if t.unread %}<i class="dot" title="Unread"></i>{% endif %}{{ t.who }}{% if t.count > 1 %} <small class="mail-row__count">{{ t.count }}</small>{% endif %}</span>
+          <span class="list-row__sub"><b>{{ t.subject|default:"(no subject)" }}</b> {% if t.last_direction == "out" %}You: {% endif %}{{ t.snippet|default:""|truncatechars:110 }}</span>
+        </span>
+        <span></span>
+        <span class="list-row__time">{{ t.last_at|date:"j M, g:i a" }}</span>
+      </a>
+      {% empty %}
+      <p class="side-empty mail-empty">{% if q %}Nothing matches "{{ q }}".{% elif show == "archived" %}Nothing archived.{% else %}No email yet. Mail sent to {{ studio_email }} shows up here.{% endif %}</p>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <form class="panel" method="post" action="{% url 'hq:mail_settings' %}">
+      {% csrf_token %}
+      <div class="panel__head"><h2>Copies to your own inbox</h2></div>
+      <p class="side-empty">Every mail to {{ studio_email }} also goes to these addresses. Each one has to be a verified destination address in Cloudflare Email Routing.</p>
+      <label class="visually-hidden" for="forward-to">Addresses, one per line</label>
+      <textarea id="forward-to" class="mail-forward" name="forward_to" rows="3" placeholder="one@gmail.com">{{ settings_obj.forward_to }}</textarea>
+      <button class="btn-main btn-small mt-2" type="submit">Save</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

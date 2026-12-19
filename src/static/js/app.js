@@ -922,3 +922,12 @@
     });
   });
 })();
+
+/* HQ email: show the names of files picked for a reply. */
+document.querySelectorAll("[data-mail-files]").forEach(function (input) {
+  var list = input.closest("form").querySelector("[data-mail-files-list]");
+  input.addEventListener("change", function () {
+    var names = Array.prototype.map.call(input.files, function (f) { return f.name; });
+    if (list) list.textContent = names.length ? names.join(", ") : "No files";
+  });
+});

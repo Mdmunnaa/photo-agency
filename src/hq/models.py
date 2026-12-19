@@ -116,3 +116,84 @@ class Campaign(models.Model):
         elif self.audience == self.Audience.IMPORTED:
             qs = qs.filter(source__in=[S.IMPORT, S.MANUAL])
         return qs.order_by("id")
+
+
+# ---------- Email: hello@ mail in HQ ----------
+
+class MailSettings(models.Model):
+    """One row: where copies of mail to the studio address go (addresses verified in Cloudflare Email Routing)."""
+
+    forward_to = models.TextField(
+        "Also send a copy to", blank=True,
+        help_text="One address per line. Each must be a verified destination address in Cloudflare Email Routing.",
+    )
+
+    class Meta:
+        verbose_name = "email settings"
+        verbose_name_plural = "email settings"
+
+    @classmethod
+    def load(cls):
+        return cls.objects.order_by("pk").first() or cls.objects.create()
+
+    def addresses(self):
+        return [a.strip() for a in self.forward_to.replace(",", "\n").splitlines() if "@" in a.strip()]
+
+
+class MailThread(models.Model):
+    """A conversation with one outside address, in and out."""
+
+    subject = models.CharField(max_length=255, blank=True)
+    subject_key = models.CharField(max_length=255, blank=True, db_index=True)
+    contact_email = models.EmailField(db_index=True)
+    contact_name = models.CharField(max_length=120, blank=True)
+    unread = models.BooleanField(default=True)
+    archived = models.BooleanField(default=False)
+    last_at = models.DateTimeField(default=timezone.now, db_index=True)
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-last_at"]
+
+    def __str__(self):
+        return f"{self.contact_email}: {self.subject}"
+
+    @property
+    def who(self):
+        return self.contact_name or self.contact_email
+
+
+class MailMessage(models.Model):
+    IN, OUT = "in", "out"
+    DIRECTIONS = [(IN, "Received"), (OUT, "Sent")]
+
+    thread = models.ForeignKey(MailThread, null=True, blank=True, on_delete=models.CASCADE, related_name="messages")
+    direction = models.CharField(max_length=3, choices=DIRECTIONS, default=IN)
+    from_email = models.EmailField()
+    from_name = models.CharField(max_length=120, blank=True)
+    to = models.TextField(blank=True)
+    cc = models.TextField(blank=True)
+    subject = models.CharField(max_length=255, blank=True)
+    body = models.TextField(blank=True)
+    message_id = models.CharField(max_length=255, blank=True, db_index=True)
+    in_reply_to = models.CharField(max_length=255, blank=True)
+    references = models.TextField(blank=True)
+    sent_by = models.ForeignKey("auth.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created", "id"]
+
+    def __str__(self):
+        return f"{self.get_direction_display()}: {self.subject}"
+
+
+class MailAttachment(models.Model):
+    message = models.ForeignKey(MailMessage, on_delete=models.CASCADE, related_name="attachments")
+    name = models.CharField(max_length=255)
+    key = models.CharField(max_length=500)
+    size = models.PositiveIntegerField(default=0)
+    content_type = models.CharField(max_length=120, blank=True)
+
+    def __str__(self):
+        return self.name

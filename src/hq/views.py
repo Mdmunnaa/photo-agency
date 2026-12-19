@@ -534,3 +534,148 @@ def unsubscribe(request, token):
             return HttpResponse("Unsubscribed.")
         return render(request, "hq/unsubscribed.html", {"contact": contact, "done": True})
     return render(request, "hq/unsubscribed.html", {"contact": contact, "done": not contact.subscribed})
+
+
+# ---------- Email (hello@ in HQ) ----------
+
+MAIL_MAX_MB = 8
+
+
+def _mail_files_ok(request, files):
+    if sum(f.size for f in files) > MAIL_MAX_MB * 1024 * 1024:
+        messages.error(request, f"Attachments can be up to {MAIL_MAX_MB} MB in all. For bigger files, send a link.")
+        return False
+    return True
+
+
+@staff_required
+def mail_list(request):
+    from .models import MailMessage, MailSettings, MailThread
+
+    show = request.GET.get("show", "inbox")
+    threads = MailThread.objects.filter(archived=(show == "archived"))
+    q = (request.GET.get("q") or "").strip()
+    if q:
+        threads = threads.filter(Q(contact_email__icontains=q) | Q(contact_name__icontains=q) | Q(subject__icontains=q))
+    last = MailMessage.objects.filter(thread=OuterRef("pk")).order_by("-created", "-id")
+    threads = threads.annotate(
+        snippet=Subquery(last.values("body")[:1]),
+        last_direction=Subquery(last.values("direction")[:1]),
+        count=Count("messages"),
+    )
+    return render(request, "hq/mail_list.html", {
+        "threads": threads[:100], "show": show, "q": q, "nav": "mail",
+        "sending_ready": sending_ready(), "settings_obj": MailSettings.load(),
+        "studio_email": settings.STUDIO["email"],
+    })
+
+
+@staff_required
+def mail_thread(request, pk):
+    from . import mail
+    from .models import MailThread
+
+    thread = get_object_or_404(MailThread, pk=pk)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "archive":
+            MailThread.objects.filter(pk=pk).update(archived=not thread.archived)
+            messages.success(request, "Moved back to the inbox." if thread.archived else "Archived.")
+            return redirect("hq:mail")
+        if action == "unread":
+            MailThread.objects.filter(pk=pk).update(unread=True)
+            return redirect("hq:mail")
+        body = (request.POST.get("body") or "").strip()
+        files = request.FILES.getlist("files")
+        if not body:
+            messages.error(request, "Write a reply first.")
+        elif not sending_ready():
+            messages.error(request, "Email sending isn't set up yet, so nothing was sent.")
+        elif _mail_files_ok(request, files):
+            try:
+                mail.send(thread, request.user, body, files)
+            except Exception as exc:  # noqa: BLE001 - show the email service's answer
+                log.exception("Mail reply failed")
+                messages.error(request, f"Not sent: {getattr(exc, 'text', str(exc))[:200]}")
+            else:
+                messages.success(request, f"Sent to {thread.contact_email}.")
+        return redirect("hq:mail_thread", pk=pk)
+    if thread.unread:
+        MailThread.objects.filter(pk=pk).update(unread=False)
+    client = User.objects.filter(email__iexact=thread.contact_email, is_staff=False).first()
+    return render(request, "hq/mail_thread.html", {
+        "thread": thread,
+        "items": thread.messages.prefetch_related("attachments").select_related("sent_by"),
+        "client": client,
+        "client_project": Project.objects.filter(client=client).order_by("-last_message_at").first() if client else None,
+        "sending_ready": sending_ready(), "nav": "mail", "max_mb": MAIL_MAX_MB,
+    })
+
+
+@staff_required
+def mail_new(request):
+    from django.core.validators import validate_email
+    from django.core.exceptions import ValidationError
+
+    from . import mail
+    from .models import MailThread
+
+    form = {"to": request.GET.get("to", ""), "subject": "", "body": ""}
+    if request.method == "POST":
+        form = {k: (request.POST.get(k) or "").strip() for k in form}
+        files = request.FILES.getlist("files")
+        try:
+            validate_email(form["to"])
+        except ValidationError:
+            messages.error(request, "Check the email address.")
+        else:
+            if not form["subject"] or not form["body"]:
+                messages.error(request, "Add a subject and a message.")
+            elif not sending_ready():
+                messages.error(request, "Email sending isn't set up yet, so nothing was sent.")
+            elif _mail_files_ok(request, files):
+                contact = User.objects.filter(email__iexact=form["to"]).first()
+                thread = MailThread.objects.create(
+                    subject=form["subject"], subject_key=mail.subject_key(form["subject"]),
+                    contact_email=form["to"].lower(), contact_name=contact.get_full_name() if contact else "", unread=False,
+                )
+                try:
+                    mail.send(thread, request.user, form["body"], files, subject=form["subject"])
+                except Exception as exc:  # noqa: BLE001
+                    thread.delete()
+                    log.exception("New mail failed")
+                    messages.error(request, f"Not sent: {getattr(exc, 'text', str(exc))[:200]}")
+                else:
+                    messages.success(request, f"Sent to {form['to']}.")
+                    return redirect("hq:mail_thread", pk=thread.pk)
+    return render(request, "hq/mail_new.html", {
+        "form": form, "nav": "mail", "sending_ready": sending_ready(), "max_mb": MAIL_MAX_MB,
+        "from_email": settings.DEFAULT_FROM_EMAIL,
+    })
+
+
+@staff_required
+@require_POST
+def mail_settings(request):
+    from .models import MailSettings
+
+    obj = MailSettings.load()
+    obj.forward_to = "\n".join(a.strip() for a in (request.POST.get("forward_to") or "").replace(",", "\n").splitlines() if "@" in a)
+    obj.save()
+    messages.success(request, "Saved. New mail is copied to: " + (", ".join(obj.addresses()) or "nobody (HQ only)") + ".")
+    return redirect("hq:mail")
+
+
+@staff_required
+def mail_file(request, pk):
+    from django.core.files.storage import default_storage
+    from django.http import FileResponse
+
+    from .models import MailAttachment
+
+    att = get_object_or_404(MailAttachment, pk=pk)
+    if not default_storage.exists(att.key):
+        raise Http404
+    response = FileResponse(default_storage.open(att.key, "rb"), as_attachment=True, filename=att.name)
+    response["Cache-Control"] = "private, no-store"
+    return response

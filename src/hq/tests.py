@@ -158,3 +158,99 @@ class DeliveryTests(TestCase):
         self.assertIsNotNone(late.deadline)
         # The project page shows it too.
         self.assertContains(self.client.get(reverse("hq:project", args=[late.pk])), "Delivery deadline")
+
+
+class MailTests(TestCase):
+    """hello@ in HQ: incoming mail as conversations, replies and new mail sent from HQ."""
+
+    def setUp(self):
+        from django.core.files.storage import default_storage  # noqa: F401
+
+        self.staff = User.objects.create_user("boss", "boss@example.com", "x", is_staff=True, first_name="Munna")
+        self.client.force_login(self.staff)
+
+    def raw(self, subject="Quote for 300 shoes", body="Hi, can you do 300 shoes?", msg_id="<a1@shop.example>", reply_to=None, attach=True):
+        from email.message import EmailMessage as Msg
+
+        m = Msg()
+        m["From"] = "Sarah Miller <sarah@shop.example>"
+        m["To"] = "hello@zenedits.com"
+        m["Subject"] = subject
+        m["Message-ID"] = msg_id
+        if reply_to:
+            m["In-Reply-To"] = reply_to
+        m.set_content(body)
+        m.add_alternative(f"<p>{body}</p>", subtype="html")
+        if attach:
+            m.add_attachment(b"\xff\xd8\xff fake jpeg", maintype="image", subtype="jpeg", filename="sample shoe.jpg")
+        return m.as_bytes()
+
+    def test_parse(self):
+        from hq import mail
+
+        data = mail.parse(self.raw())
+        self.assertEqual((data["from_email"], data["from_name"]), ("sarah@shop.example", "Sarah Miller"))
+        self.assertEqual(data["body"], "Hi, can you do 300 shoes?")
+        self.assertEqual(data["attachments"][0][:2], ("sample shoe.jpg", "image/jpeg"))
+        self.assertEqual(mail.parse(self.raw(subject="Fwd: Re: Hello"))["subject"], "Fwd: Re: Hello")
+        self.assertEqual(mail.subject_key("RE: Fwd: Hello"), "hello")
+
+    def test_receive_reply_and_threading(self):
+        from django.core import mail as outbox
+
+        from hq import mail
+        from hq.models import MailMessage, MailThread
+
+        first = mail.receive(self.raw())
+        thread = first.thread
+        self.assertTrue(thread.unread)
+        self.assertEqual(first.attachments.get().name, "sample shoe.jpg")
+        mail.receive(self.raw())  # the same mail delivered twice
+        self.assertEqual(MailMessage.objects.count(), 1)
+
+        # The list shows it, unread; opening it marks it read.
+        r = self.client.get(reverse("hq:mail"))
+        self.assertContains(r, "Sarah Miller")
+        self.assertContains(r, "Quote for 300 shoes")
+        r = self.client.get(reverse("hq:mail_thread", args=[thread.pk]))
+        self.assertContains(r, "can you do 300 shoes")
+        self.assertContains(r, reverse("hq:mail_file", args=[first.attachments.get().pk]))
+        thread.refresh_from_db()
+        self.assertFalse(thread.unread)
+
+        # Reply from HQ: sent from the studio address, threaded for the client's mail app.
+        r = self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "Yes, from $0.80 a photo."})
+        sent = outbox.outbox[-1]
+        self.assertEqual(sent.to, ["sarah@shop.example"])
+        self.assertEqual(sent.subject, "Re: Quote for 300 shoes")
+        self.assertEqual(sent.extra_headers["In-Reply-To"], "<a1@shop.example>")
+        out = MailMessage.objects.get(direction="out")
+        self.assertEqual((out.thread, out.sent_by), (thread, self.staff))
+
+        # Her answer to our reply joins the same conversation and marks it unread.
+        mail.receive(self.raw(subject="Re: Quote for 300 shoes", body="Great, sending now", msg_id="<a2@shop.example>", reply_to=out.message_id, attach=False))
+        self.assertEqual(MailThread.objects.count(), 1)
+        thread.refresh_from_db()
+        self.assertTrue(thread.unread)
+        self.assertEqual(thread.messages.count(), 3)
+
+        # Files are downloadable by staff only.
+        att = first.attachments.get()
+        self.assertEqual(b"".join(self.client.get(reverse("hq:mail_file", args=[att.pk])).streaming_content), b"\xff\xd8\xff fake jpeg")
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("hq:mail_file", args=[att.pk])).status_code, 302)
+
+    def test_new_email_and_forward_settings(self):
+        from django.core import mail as outbox
+
+        from hq.models import MailSettings, MailThread
+
+        r = self.client.post(reverse("hq:mail_new"), {"to": "lead@agency.example", "subject": "Photo editing for your clients", "body": "Hi Tom"})
+        thread = MailThread.objects.get()
+        self.assertRedirects(r, reverse("hq:mail_thread", args=[thread.pk]))
+        self.assertEqual(outbox.outbox[-1].subject, "Photo editing for your clients")
+        self.assertEqual(self.client.post(reverse("hq:mail_new"), {"to": "not-an-email", "subject": "x", "body": "y"}).status_code, 200)
+
+        self.client.post(reverse("hq:mail_settings"), {"forward_to": "a@gmail.com\nb@gmail.com, nonsense"})
+        self.assertEqual(MailSettings.load().addresses(), ["a@gmail.com", "b@gmail.com"])
+        self.assertContains(self.client.get(reverse("hq:home")), 'href="/hq/mail/"')
