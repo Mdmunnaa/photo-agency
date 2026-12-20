@@ -54,13 +54,26 @@
   {% endif %}
 </section>
 {% endif %}
+{% if changes %}
 <section class="side-block">
-  <h2 class="side-block__title">From {{ STUDIO.name }}</h2>
+  <h2 class="side-block__title">Changes asked{% if open_changes %} <span class="side-count">{{ open_changes }} open</span>{% endif %}</h2>
+  <ul class="change-list">
+    {% for c in changes %}
+    <li><a href="#m{{ c.pk }}" data-goto-msg="{{ c.pk }}">
+      <span class="change-list__what"><b>{{ c.about_file.name|default:"A photo" }}</b><span>{{ c.body|truncatechars:70 }}</span></span>
+      <span class="change-pill{% if c.resolved_at %} is-done{% endif %}">{% if c.resolved_at %}Done{% else %}Open{% endif %}</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="side-block">
+  <h2 class="side-block__title">From {{ STUDIO.name }}{% if studio_downloads|length > 1 %} <button type="button" class="side-dl" data-download-all="{{ studio_downloads|join:' ' }}">Download all {{ studio_downloads|length }}</button>{% endif %}</h2>
   {% if studio_files %}<div class="file-stack">{% for f in studio_files %}{% include "portal/_file.html" %}{% endfor %}</div>
   {% else %}<p class="side-empty">Retouched files will appear here.</p>{% endif %}
 </section>
 <section class="side-block">
-  <h2 class="side-block__title">{% if user.is_staff %}From the client{% else %}From you{% endif %}</h2>
+  <h2 class="side-block__title">{% if user.is_staff %}From the client{% else %}From you{% endif %}{% if client_downloads|length > 1 %} <button type="button" class="side-dl" data-download-all="{{ client_downloads|join:' ' }}">Download all {{ client_downloads|length }}</button>{% endif %}</h2>
   {% if client_files %}<div class="file-stack">{% for f in client_files %}{% include "portal/_file.html" %}{% endfor %}</div>
   {% else %}<p class="side-empty">No files yet.</p>{% endif %}
   <p class="side-note">Files are stored exactly as uploaded. Downloads are the original file, at full quality.</p>

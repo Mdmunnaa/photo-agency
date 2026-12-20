@@ -986,3 +986,25 @@ def ses_events(request):
             return HttpResponse(status=400)
         bounces.record(event)
     return HttpResponse("ok")
+
+
+@staff_required
+def pulse(request):
+    """Sidebar counts and the newest client message and email, checked by every HQ page."""
+    from portal.models import Project
+
+    from .context_processors import pulse_marks
+    from .models import MailThread
+
+    data = {"chats": unread_projects().count(), "mail": MailThread.objects.filter(unread=True, archived=False).count(), **pulse_marks()}
+    latest = Project.objects.filter(last_client_message_at__isnull=False).select_related("client").order_by("-last_client_message_at").first()
+    if latest:
+        data["chat_who"] = f"{latest.client.get_full_name() or latest.client.email}: {latest.title}"
+        data["chat_link"] = latest.get_hq_url()
+    newest = MailThread.objects.filter(unread=True, archived=False).order_by("-last_at").first()
+    if newest:
+        data["mail_who"] = f"{newest.contact_name or newest.contact_email}: {newest.subject}"
+        data["mail_link"] = reverse("hq:mail_thread", args=[newest.pk])
+    response = JsonResponse(data)
+    response["Cache-Control"] = "no-store"
+    return response

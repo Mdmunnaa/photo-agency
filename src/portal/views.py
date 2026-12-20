@@ -1,5 +1,7 @@
 import json
 import logging
+import re
+from datetime import datetime
 
 from django.conf import settings
 from django.contrib import messages
@@ -171,10 +173,33 @@ def pay_settings(request):
     return found
 
 
-def load_messages(project, after=0, before=0):
+EDIT_SUFFIX = re.compile(r"([ _.\-]*(edited|edit|final|retouched|retouch|done|clipped|cutout|ze|v\d+|\(\d+\)|copy))+$")
+
+
+def photo_stem(name):
+    """'Shoe_01-edited.PNG' -> 'shoe_01': how a retouched file is matched to the client's original."""
+    stem = (name or "").rsplit(".", 1)[0].strip().lower()
+    return EDIT_SUFFIX.sub("", stem) or stem
+
+
+def originals_by_stem(project):
+    """The client's own photos that have a preview, by file-name stem, for before/after."""
+    out = {}
+    for f in project.files.filter(from_staff=False, is_uploaded=True).order_by("created"):
+        f.project = project
+        if f.has_preview:
+            out.setdefault(photo_stem(f.name), f)
+    return out
+
+
+def load_messages(project, after=0, before=0, ids=None):
     """Messages with everything the templates need, in as few queries as possible."""
-    qs = project.messages.select_related("sender", "quote", "payment").prefetch_related("attachments")
-    if after:
+    qs = project.messages.select_related(
+        "sender", "quote", "payment", "reply_to", "reply_to__sender", "about_file", "resolved_by",
+    ).prefetch_related("attachments", "reply_to__attachments")
+    if ids is not None:
+        rows, more = list(qs.filter(pk__in=ids).order_by("id")), False
+    elif after:
         rows, more = list(qs.filter(pk__gt=after).order_by("id")), False
     else:
         if before:
@@ -182,10 +207,17 @@ def load_messages(project, after=0, before=0):
         rows = list(qs.order_by("-id")[:PAGE + 1])
         more = len(rows) > PAGE
         rows = rows[:PAGE][::-1]
+    originals = None
     for m in rows:  # every file already knows its project, so checking locks costs no queries
         m.project = project
+        if m.about_file:
+            m.about_file.project = project
         for a in m.attachments.all():
             a.project = project
+            if a.from_staff and a.has_preview:
+                if originals is None:
+                    originals = originals_by_stem(project)
+                a.original = originals.get(photo_stem(a.name))
     return rows, more
 
 
@@ -225,9 +257,19 @@ def side_context(request, project):
         # What a new request should ask for: the rest, minus requests that are still open.
         money = {"total": approved.total, "received": Quote.money(received), "due": Quote.money(due),
                  "to_ask_cents": max(due - asked, 0)}
+    user = request.user
+    studio_files = [f for f in files if f.from_staff]
+    client_files = [f for f in files if not f.from_staff]
+    changes = list(
+        project.messages.filter(kind=Message.Kind.CHANGE, deleted_at__isnull=True).select_related("about_file").order_by("-created")
+    )
     return {
-        "studio_files": [f for f in files if f.from_staff],
-        "client_files": [f for f in files if not f.from_staff],
+        "studio_files": studio_files,
+        "client_files": client_files,
+        "studio_downloads": [f.get_download_url() for f in studio_files if not f.locked_for(user)],
+        "client_downloads": [f.get_download_url() for f in client_files if not f.locked_for(user)],
+        "changes": changes,
+        "open_changes": sum(1 for c in changes if not c.resolved_at),
         "quote": approved or project.open_quote(),
         "payments": payments,
         "open_payments": [p for p in payments if p.is_open],
@@ -244,7 +286,19 @@ def _other_read_at(request, project):
 
 
 def _stamp(project):
-    return project.last_message_at.isoformat() if project.last_message_at else ""
+    """Changes whenever something in the chat changes: a new message, or an edit, delete or change-request update."""
+    times = [t for t in (project.last_message_at, project.chat_changed_at) if t]
+    return max(times).isoformat() if times else ""
+
+
+def touch_message(project, msg, **fields):
+    """Save an edit or status change to a message so open chats pick it up on their next check."""
+    now = timezone.now()
+    for name, value in {**fields, "changed_at": now}.items():
+        setattr(msg, name, value)
+    msg.save(update_fields=[*fields, "changed_at"])
+    Project.objects.filter(pk=project.pk).update(chat_changed_at=now)
+    project.chat_changed_at = now
 
 
 def panels(request, project):
@@ -316,8 +370,12 @@ def notify(request, msg, attach=None):
     elif msg.kind == Message.Kind.EVENT:
         subject = f"{project.title}: {msg.body}"
         intro = msg.body
+    elif msg.kind == Message.Kind.CHANGE:
+        photo = msg.about_file.name if msg.about_file else "a photo"
+        subject = f"Change requested on {photo}: {project.title}"
+        intro = f"{project.client.get_full_name() or project.client.email} asked for a change on {photo}:"
     files = msg.attachments.count()
-    body = f"{intro}\n\n{msg.body or '(no text)'}\n" if msg.kind == Message.Kind.TEXT else f"{intro}\n"
+    body = f"{intro}\n\n{msg.body or '(no text)'}\n" if msg.kind in (Message.Kind.TEXT, Message.Kind.CHANGE) else f"{intro}\n"
     if files:
         body += f"\n{files} file{'s' if files != 1 else ''} attached.\n"
     body += f"\nOpen the project: {link}\n"
@@ -364,16 +422,36 @@ def chat_reply(request, project, after, stamp=""):
     if after and stamp and stamp == current:
         return JsonResponse(data)
     msgs, _ = load_messages(project, after=after)
+    updates = changed_messages(request, project, after, stamp)
     if msgs:
-        project.mark_read(request.user)
+        if request.GET.get("hidden") != "1":  # a tab in the background hasn't been read yet
+            project.mark_read(request.user)
         data["html"] = render_messages(request, project, msgs)
         data["last_id"] = msgs[-1].pk
         data["from_other"] = sum(1 for m in msgs if m.from_staff != request.user.is_staff and m.kind != Message.Kind.EVENT)
+    if updates:
+        data["updates"] = updates
+    if msgs or updates:
         data["cards"] = render_cards(request, project)
         data.update(panels(request, project))
         if request.user.is_staff:
             data["auto_lock"] = project.locks_studio_files()
     return JsonResponse(data)
+
+
+def changed_messages(request, project, after, stamp):
+    """Fresh HTML for messages the page already shows that were edited, deleted or marked done since `stamp`."""
+    if not after or not stamp or not project.chat_changed_at:
+        return {}
+    try:
+        since = datetime.fromisoformat(stamp)
+    except ValueError:
+        return {}
+    ids = list(project.messages.filter(changed_at__gt=since, pk__lte=after).values_list("pk", flat=True))
+    if not ids:
+        return {}
+    rows, _ = load_messages(project, ids=ids)
+    return {str(m.pk): render_messages(request, project, [m]) for m in rows}
 
 
 def _after(request):
@@ -416,7 +494,15 @@ def thread(request, pk):
         pending = list(project.files.filter(pk__in=ids, uploaded_by=request.user, message__isnull=True, is_uploaded=True))
         if not body and not pending:
             return JsonResponse({"error": "Write a message or add a file."}, status=400)
-        msg = Message.objects.create(project=project, sender=request.user, from_staff=request.user.is_staff, body=body)
+        reply_to = project.messages.filter(pk=request.POST.get("reply_to") or 0, deleted_at__isnull=True).first()
+        about = project.files.filter(pk=request.POST.get("about_file") or 0, from_staff=True, is_uploaded=True).first()
+        change = request.POST.get("change") == "1" and about is not None and not request.user.is_staff
+        if change and not body:
+            return JsonResponse({"error": "Say what you'd like us to change."}, status=400)
+        msg = Message.objects.create(
+            project=project, sender=request.user, from_staff=request.user.is_staff, body=body,
+            kind=Message.Kind.CHANGE if change else Message.Kind.TEXT, reply_to=reply_to, about_file=about,
+        )
         lock = False
         if request.user.is_staff and pending:
             choice = request.POST.get("lock")
@@ -436,6 +522,51 @@ def thread(request, pk):
         return JsonResponse({"html": render_messages(request, project, msgs), "more": more,
                              "first_id": msgs[0].pk if msgs else 0})
     return chat_reply(request, project, _after(request), request.GET.get("stamp", ""))
+
+
+@login_required
+@require_POST
+def message_edit(request, pk):
+    """Change the text of your own message, within a few minutes of sending it."""
+    msg = get_object_or_404(Message.objects.select_related("project"), pk=pk)
+    project = _viewable_project(request, msg.project_id)
+    if not msg.can_edit(request.user):
+        return JsonResponse({"error": f"Messages can only be changed for {Message.EDIT_MINUTES} minutes after sending."}, status=400)
+    body = (request.POST.get("body") or "").strip()[:10000]
+    if not body and not msg.attachments.exists():
+        return JsonResponse({"error": "Write something, or delete the message instead."}, status=400)
+    if body != msg.body:
+        touch_message(project, msg, body=body, edited_at=timezone.now())
+    return chat_reply(request, project, _after(request), request.POST.get("stamp", ""))
+
+
+@login_required
+@require_POST
+def message_delete(request, pk):
+    """Delete your own message within a few minutes. Files already sent stay in the project."""
+    msg = get_object_or_404(Message.objects.select_related("project"), pk=pk)
+    project = _viewable_project(request, msg.project_id)
+    if not msg.can_edit(request.user):
+        return JsonResponse({"error": f"Messages can only be deleted for {Message.EDIT_MINUTES} minutes after sending."}, status=400)
+    if msg.attachments.exists():
+        return JsonResponse({"error": "Messages with files can't be deleted. Write a new message instead."}, status=400)
+    touch_message(project, msg, body="", deleted_at=timezone.now())
+    return chat_reply(request, project, _after(request), request.POST.get("stamp", ""))
+
+
+@login_required
+@require_POST
+def message_resolve(request, pk):
+    """HQ marks a client's change request as done, or opens it again."""
+    msg = get_object_or_404(Message.objects.select_related("project"), pk=pk, kind=Message.Kind.CHANGE)
+    project = _viewable_project(request, msg.project_id)
+    if not request.user.is_staff:
+        raise Http404
+    if msg.resolved_at:
+        touch_message(project, msg, resolved_at=None, resolved_by=None)
+    else:
+        touch_message(project, msg, resolved_at=timezone.now(), resolved_by=request.user)
+    return chat_reply(request, project, _after(request), request.POST.get("stamp", ""))
 
 
 # ---------- Quotes ----------

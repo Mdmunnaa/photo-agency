@@ -3,7 +3,9 @@
 {% if m.kind == "event" %}
 <div class="chat-event" data-id="{{ m.pk }}" data-ts="{{ m.created|date:'c' }}"><span>{{ m.body }}</span></div>
 {% else %}
-<div class="chat-msg{% if m.sender_id == user.pk or m.from_staff and user.is_staff %} is-mine{% endif %}{% if m.from_staff %} is-studio{% endif %}{% if m.kind != 'text' %} is-card{% endif %}" data-id="{{ m.pk }}" data-ts="{{ m.created|date:'c' }}" data-sender="{% if m.from_staff %}{% if user.is_staff %}s{{ m.sender_id }}{% else %}studio{% endif %}{% else %}client{% endif %}">
+<div class="chat-msg{% if m.sender_id == user.pk or m.from_staff and user.is_staff %} is-mine{% endif %}{% if m.from_staff %} is-studio{% endif %}{% if m.kind == 'quote' or m.kind == 'payment' %} is-card{% endif %}{% if m.deleted_at %} is-deleted{% endif %}" id="m{{ m.pk }}" data-id="{{ m.pk }}" data-ts="{{ m.created|date:'c' }}" data-sender="{% if m.from_staff %}{% if user.is_staff %}s{{ m.sender_id }}{% else %}studio{% endif %}{% else %}client{% endif %}"
+  data-who="{% if m.sender_id == user.pk %}You{% elif m.from_staff and not user.is_staff %}{{ STUDIO.name }}{% else %}{{ m.sender|display_name }}{% endif %}" data-snippet="{{ m.snippet }}"
+  {% if m|editable_by:user %}data-edit-url="{% url 'portal:message_edit' m.pk %}" data-delete-url="{% if not m.attachments.all %}{% url 'portal:message_delete' m.pk %}{% endif %}" data-body="{{ m.body }}"{% endif %}>
   <span class="chat-msg__avatar" aria-hidden="true">{% if m.from_staff and not user.is_staff %}{% include "partials/mark.html" %}{% else %}{{ m.sender|initials }}{% endif %}</span>
   <div class="chat-msg__main">
     <div class="chat-msg__name">{% if m.sender_id == user.pk %}You{% elif m.from_staff and not user.is_staff %}{{ STUDIO.name }}{% if m.sender.first_name %}<span>{{ m.sender.first_name }}</span>{% endif %}{% else %}{{ m.sender|display_name }}{% endif %}</div>
@@ -12,28 +14,69 @@
     {% elif m.kind == "payment" and m.payment %}
       {% include "portal/_payment_card.html" with p=m.payment %}
     {% else %}
-    <div class="chat-msg__bubble">
+    <div class="chat-msg__bubble{% if m.kind == 'change' %} is-change{% if m.resolved_at %} is-resolved{% endif %}{% endif %}">
+      {% if m.deleted_at %}
+        <div class="chat-msg__text chat-msg__gone">This message was deleted.</div>
+      {% else %}
+      {% if m.kind == "change" %}
+        <div class="change-head">
+          <span class="change-head__label">Change requested</span>
+          <span class="change-pill{% if m.resolved_at %} is-done{% endif %}">{% if m.resolved_at %}Done{% else %}Open{% endif %}</span>
+        </div>
+        {% if m.about_file %}
+        <a class="change-file" href="#m{{ m.about_file.message_id }}" data-goto-msg="{{ m.about_file.message_id }}">
+          {% if m.about_file.has_preview and not m.about_file|locked_for:user %}<img src="{{ m.about_file.get_preview_url }}" alt="" loading="lazy">{% else %}<span class="change-file__ext">{{ m.about_file.extension }}</span>{% endif %}
+          <span>{{ m.about_file.name }}</span>
+        </a>
+        {% endif %}
+      {% elif m.reply_to %}
+        <a class="chat-quote" href="#m{{ m.reply_to_id }}" data-goto-msg="{{ m.reply_to_id }}">
+          <b>{% if m.reply_to.sender_id == user.pk %}You{% elif m.reply_to.from_staff and not user.is_staff %}{{ STUDIO.name }}{% else %}{{ m.reply_to.sender|display_name }}{% endif %}</b>
+          <span>{{ m.reply_to.snippet|default:"Message" }}</span>
+        </a>
+      {% endif %}
       {% if m.body %}<div class="chat-msg__text">{{ m.body|urlize|linebreaksbr }}</div>{% endif %}
       {% with files=m.attachments.all %}{% if files %}
       <div class="chat-msg__files">
         {% for f in files %}
           {% if f.has_preview and not f|locked_for:user %}
-          <a class="chat-img" href="{{ f.get_view_url }}" target="_blank" rel="noopener" data-lightbox
-             data-preview="{{ f.get_preview_url }}"{% if f.is_image %} data-full="{{ f.get_view_url }}"{% endif %}
-             data-download="{{ f.get_download_url }}" data-name="{{ f.name }}" data-size="{{ f.human_size }}">
-            <img src="{{ f.get_preview_url }}" alt="{{ f.name }}" loading="lazy" decoding="async">
-            {% if f.is_final and not project.paid_at %}<span class="chat-img__lock">Locked until paid</span>{% endif %}
-            <span class="chat-img__cap"><span class="chat-img__name">{{ f.name }}</span><span>{{ f.human_size }}</span></span>
-          </a>
+          <div class="chat-img-wrap">
+            <a class="chat-img" href="{{ f.get_view_url }}" target="_blank" rel="noopener" data-lightbox
+               data-preview="{{ f.get_preview_url }}"{% if f.is_image %} data-full="{{ f.get_view_url }}"{% endif %}
+               data-download="{{ f.get_download_url }}" data-name="{{ f.name }}" data-size="{{ f.human_size }}"
+               {% if f.original %}data-original="{{ f.original.get_preview_url }}" data-original-name="{{ f.original.name }}"{% endif %}
+               {% if f.from_staff and not user.is_staff %}data-file-id="{{ f.pk }}"{% endif %}>
+              <img src="{{ f.get_preview_url }}" alt="{{ f.name }}" loading="lazy" decoding="async">
+              {% if f.is_final and not project.paid_at %}<span class="chat-img__lock">Locked until paid</span>{% endif %}
+              {% if f.original %}<span class="chat-img__badge">Before / after</span>{% endif %}
+              <span class="chat-img__cap"><span class="chat-img__name">{{ f.name }}</span><span>{{ f.human_size }}</span></span>
+            </a>
+            {% if f.from_staff and not user.is_staff %}<button type="button" class="chat-img__ask" data-ask-change="{{ f.pk }}" data-name="{{ f.name }}" data-preview="{{ f.get_preview_url }}">Ask for a change</button>{% endif %}
+          </div>
           {% else %}
           {% include "portal/_file.html" %}
+          {% if f.from_staff and not user.is_staff and not f|locked_for:user %}<button type="button" class="chat-file-ask" data-ask-change="{{ f.pk }}" data-name="{{ f.name }}">Ask for a change on {{ f.name }}</button>{% endif %}
           {% endif %}
         {% endfor %}
       </div>
       {% endif %}{% endwith %}
+      {% if m.kind == "change" %}
+        {% if user.is_staff %}
+        <div class="change-actions"><button type="button" class="mini-btn" data-resolve-url="{% url 'portal:message_resolve' m.pk %}">{% if m.resolved_at %}Open again{% else %}Mark as done{% endif %}</button>{% if m.resolved_at and m.resolved_by %}<small>Done by {{ m.resolved_by.first_name|default:m.resolved_by.username }}</small>{% endif %}</div>
+        {% elif m.resolved_at %}<p class="change-note">We've made this change.</p>{% endif %}
+      {% endif %}
+      {% endif %}
     </div>
     {% endif %}
-    <time class="chat-msg__time" datetime="{{ m.created|date:'c' }}">{{ m.created|date:"g:i a" }}</time>
+    <div class="chat-msg__meta">
+      <time class="chat-msg__time" datetime="{{ m.created|date:'c' }}">{{ m.created|date:"g:i a" }}</time>{% if m.edited_at and not m.deleted_at %}<span class="chat-msg__edited">edited</span>{% endif %}
+      {% if not m.deleted_at and m.kind != "quote" and m.kind != "payment" %}
+      <span class="chat-msg__acts">
+        <button type="button" data-reply aria-label="Reply">Reply</button>
+        {% if m|editable_by:user %}<button type="button" data-edit aria-label="Edit">Edit</button>{% if not m.attachments.all %}<button type="button" data-delete aria-label="Delete">Delete</button>{% endif %}{% endif %}
+      </span>
+      {% endif %}
+    </div>
   </div>
 </div>
 {% endif %}

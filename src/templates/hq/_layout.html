@@ -1,13 +1,13 @@
 {% extends "app_base.html" %}
 {% block shell %}
-<div class="hq">
+<div class="hq" data-hq-pulse="{% url 'hq:pulse' %}" data-chat-latest="{{ hq_counts.chat_latest }}" data-mail-latest="{{ hq_counts.mail_latest }}">
   <nav class="hq-nav" aria-label="HQ">
     <a href="{% url 'hq:home' %}" {% if nav == "home" %}aria-current="page"{% endif %}>Overview</a>
     <a href="{% url 'hq:inbox' %}" {% if nav == "inbox" %}aria-current="page"{% endif %}>Projects and chat<b data-unread-badge{% if not hq_counts.unread %} hidden{% endif %}>{{ hq_counts.unread }}</b></a>
     <a href="{% url 'hq:deliveries' %}" {% if nav == "deliveries" %}aria-current="page"{% endif %}>Deliveries{% if hq_counts.deliveries %}<b title="Due within 24 hours or overdue">{{ hq_counts.deliveries }}</b>{% endif %}</a>
     <a href="{% url 'hq:payments' %}" {% if nav == "payments" %}aria-current="page"{% endif %}>Payments{% if hq_counts.payments %}<b title="Payments to confirm">{{ hq_counts.payments }}</b>{% endif %}</a>
     <a href="{% url 'hq:tests' %}" {% if nav == "tests" %}aria-current="page"{% endif %}>Free tests{% if hq_counts.tests %}<b>{{ hq_counts.tests }}</b>{% endif %}</a>
-    <a href="{% url 'hq:mail' %}" {% if nav == "mail" %}aria-current="page"{% endif %}>Email{% if hq_counts.mail %}<b title="Unread">{{ hq_counts.mail }}</b>{% endif %}</a>
+    <a href="{% url 'hq:mail' %}" {% if nav == "mail" %}aria-current="page"{% endif %}>Email<b title="Unread" data-mail-badge{% if not hq_counts.mail %} hidden{% endif %}>{{ hq_counts.mail }}</b></a>
     <a href="{% url 'hq:inquiries' %}" {% if nav == "inquiries" %}aria-current="page"{% endif %}>Website messages{% if hq_counts.inquiries %}<b>{{ hq_counts.inquiries }}</b>{% endif %}</a>
     <a href="{% url 'hq:clients' %}" {% if nav == "clients" %}aria-current="page"{% endif %}>Clients</a>
     <span class="hq-nav__group">Email marketing</span>
@@ -15,6 +15,7 @@
     <a href="{% url 'hq:campaigns' %}" {% if nav == "campaigns" %}aria-current="page"{% endif %}>Campaigns</a>
     <span class="hq-nav__group">Website</span>
     <a href="{% url 'admin:index' %}">Edit site content</a>
+    <button type="button" class="hq-nav__alerts" data-alerts data-alerts-global aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9"/><path d="M10 19a2 2 0 0 0 4 0"/></svg><span data-alerts-label>Alerts off</span></button>
   </nav>
   <main id="main" class="hq-main">
     {% include "partials/messages.html" %}

@@ -16,6 +16,7 @@
       <b>{{ project.client|display_name }}</b>
       <span>{{ project.client.email }}{% if project.client.client_profile.company %}, {{ project.client.client_profile.company }}{% endif %}</span>
     </div>
+<button type="button" class="chat__alerts" data-alerts aria-pressed="false" title="Sound and a desktop alert when a new message comes in" aria-label="New-message alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9"/><path d="M10 19a2 2 0 0 0 4 0"/><path class="chat__alerts-off" d="M4 4l16 16"/></svg></button>
     <button type="button" class="chat__details-btn" data-details-toggle aria-controls="details" aria-expanded="false">Details</button>
     {% else %}
     <span class="chat__avatar chat__avatar--studio">{% include "partials/mark.html" %}</span>
@@ -23,6 +24,7 @@
       <b>{{ STUDIO.name }} studio</b>
       <span>Dhaka, GMT+6. It's <span data-studio-clock>{% now "g:i a" %}</span> there now.</span>
     </div>
+    <button type="button" class="chat__alerts" data-alerts aria-pressed="false" title="Sound and a desktop alert when a new message comes in" aria-label="New-message alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9"/><path d="M10 19a2 2 0 0 0 4 0"/><path class="chat__alerts-off" d="M4 4l16 16"/></svg></button>
     {% endif %}
   </header>
 
@@ -92,6 +94,11 @@
 
   <form class="compose" data-composer novalidate>
     {% csrf_token %}
+    <div class="compose__context" data-context hidden>
+      <span class="compose__context-thumb" data-context-thumb hidden></span>
+      <span class="compose__context-text"><b data-context-title></b><span data-context-snippet></span></span>
+      <button type="button" class="compose__context-x" data-context-cancel aria-label="Cancel">&times;</button>
+    </div>
     <ul class="compose__files" data-pending></ul>
     {% if user.is_staff %}
     <p class="compose__lockchip" data-lock-chip hidden>
@@ -148,13 +155,20 @@
 <dialog class="lightbox" data-lightbox-dialog aria-label="Photo">
   <div class="lightbox__bar">
     <span class="lightbox__name"><b data-lb-name></b><span data-lb-size></span></span>
+    <button type="button" class="lightbox__tool" data-lb-compare hidden aria-pressed="false">Before / after</button>
+    {% if not user.is_staff %}<button type="button" class="lightbox__tool" data-lb-ask hidden>Ask for a change</button>{% endif %}
     <a class="lightbox__dl" data-lb-download href="#" download>Download original</a>
     <button type="button" class="lightbox__close" data-lb-close aria-label="Close">&times;</button>
   </div>
   <div class="lightbox__stage">
     <button type="button" class="lightbox__nav is-prev" data-lb-prev aria-label="Previous photo">&lsaquo;</button>
-    <img data-lb-img alt="">
+    <div class="lb-frame" data-lb-frame>
+      <img data-lb-img alt="">
+      <img class="lb-before" data-lb-before alt="" hidden>
+      <span class="lb-divider" data-lb-divider hidden><span>Before</span><span>After</span></span>
+    </div>
     <button type="button" class="lightbox__nav is-next" data-lb-next aria-label="Next photo">&rsaquo;</button>
   </div>
+  <label class="lb-range" data-lb-range-wrap hidden><span class="visually-hidden">Move between before and after</span><input type="range" min="0" max="100" value="50" data-lb-range></label>
   <p class="lightbox__note" data-lb-note hidden>This is a preview. Download the original for full quality.</p>
 </dialog>
