@@ -192,11 +192,15 @@ def originals_by_stem(project):
     return out
 
 
+MESSAGE_QUERY_COLUMNS_MAX = 100  # Cloudflare D1's limit on columns in one result
+
+
 def load_messages(project, after=0, before=0, ids=None):
     """Messages with everything the templates need, in as few queries as possible."""
-    qs = project.messages.select_related(
-        "sender", "quote", "payment", "reply_to", "reply_to__sender", "about_file", "resolved_by",
-    ).prefetch_related("attachments", "reply_to__attachments")
+    # D1 answers at most 100 columns per query, so only the core joins go in the main query; the rest is prefetched.
+    qs = project.messages.select_related("sender", "quote", "payment").prefetch_related(
+        "attachments", "reply_to", "reply_to__sender", "reply_to__attachments", "about_file", "resolved_by",
+    )
     if ids is not None:
         rows, more = list(qs.filter(pk__in=ids).order_by("id")), False
     elif after:

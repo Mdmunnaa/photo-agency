@@ -764,3 +764,23 @@ class ChatToolsTests(TestCase):
         self.assertEqual(photo_stem("Shoe_01-Edited.PNG"), "shoe_01")
         self.assertEqual(photo_stem("IMG 2041 final v2.tif"), "img 2041")
         self.assertEqual(photo_stem("ring.jpg"), "ring")
+
+
+class D1LimitTests(TestCase):
+    def test_chat_queries_stay_under_d1_column_limit(self):
+        """D1 refuses a result with more than 100 columns: every query the chat runs must stay below it."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from .models import Message
+        from .views import MESSAGE_QUERY_COLUMNS_MAX, load_messages
+
+        user = make_client()
+        project = Project.objects.create(client=user, title="T")
+        first = Message.objects.create(project=project, sender=user, body="a")
+        Message.objects.create(project=project, sender=user, body="b", reply_to=first)
+        with CaptureQueriesContext(connection) as ctx:
+            load_messages(project)
+        for q in ctx.captured_queries:
+            select = q["sql"].split(" FROM ")[0]
+            self.assertLess(select.count(",") + 1, MESSAGE_QUERY_COLUMNS_MAX, select[:200])
