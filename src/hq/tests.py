@@ -403,6 +403,16 @@ class MailTests(TestCase):
         self.assertTrue(thread.archived)
         self.assertFalse(thread.unread)
 
+    def test_pulse_for_badges_and_alerts(self):
+        from hq import mail
+
+        mail.receive(self.raw(attach=False))
+        d = self.client.get(reverse("hq:pulse")).json()
+        self.assertEqual(d["mail"], 1)
+        self.assertTrue(d["mail_latest"])
+        self.assertIn("Sarah", d["mail_who"])
+        self.assertContains(self.client.get(reverse("hq:home")), "data-hq-pulse")
+
     def test_quote_split_and_preview(self):
         from hq import mail
 

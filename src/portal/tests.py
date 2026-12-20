@@ -659,3 +659,108 @@ class PrefetchTests(TestCase):
         self.assertNotContains(res, "data-read-on-open")
         self.project.refresh_from_db()
         self.assertIsNotNone(self.project.client_read_at)
+
+
+@override_settings(MEDIA_ROOT=MEDIA, R2_ACCESS_KEY_ID="", R2_SECRET_ACCESS_KEY="")
+class ChatToolsTests(TestCase):
+    """Replies, change requests on delivered photos, edits and deletes, and before/after."""
+
+    def setUp(self):
+        from .models import Message
+        from .views import record_message
+
+        self.client_user = make_client()
+        self.staff = User.objects.create_user("boss", "boss@example.com", "x", is_staff=True, first_name="Munna")
+        self.project = Project.objects.create(client=self.client_user, title="Spring catalog")
+        self.url = reverse("portal:thread", args=[self.project.pk])
+        original = Attachment.objects.create(project=self.project, uploaded_by=self.client_user, name="Shoe_01.jpg", key="t/a.jpg",
+                                             size=10, content_type="image/jpeg", is_uploaded=True, thumb_key="t/a-thumb.webp")
+        self.client_msg = Message.objects.create(project=self.project, sender=self.client_user, body="Here are the shoes")
+        original.message = self.client_msg
+        original.save()
+        self.delivery = Message.objects.create(project=self.project, sender=self.staff, from_staff=True, body="Done")
+        self.edited = Attachment.objects.create(project=self.project, uploaded_by=self.staff, from_staff=True, name="shoe_01-edited.png",
+                                                key="t/b.png", size=10, content_type="image/png", is_uploaded=True,
+                                                thumb_key="t/b-thumb.webp", message=self.delivery)
+        record_message(self.project, self.delivery)
+
+    def test_before_after_reply_and_change_request(self):
+        from .models import Message
+
+        self.client.force_login(self.client_user)
+        page = self.client.get(self.project.get_absolute_url())
+        # The retouched photo is matched to the client's original by file name.
+        self.assertContains(page, 'data-original-name="Shoe_01.jpg"')
+        self.assertContains(page, "Ask for a change")
+
+        first = self.client.get(self.url, {"after": 0}).json()
+        r = self.client.post(self.url, {"body": "Thanks!", "reply_to": self.delivery.pk, "after": first["last_id"]})
+        self.assertIn("chat-quote", r.json()["html"])
+        self.assertEqual(Message.objects.get(body="Thanks!").reply_to, self.delivery)
+
+        r = self.client.post(self.url, {"body": "", "about_file": self.edited.pk, "change": "1"})
+        self.assertEqual(r.status_code, 400)
+        self.client.post(self.url, {"body": "A bit more shadow please", "about_file": self.edited.pk, "change": "1"})
+        change = Message.objects.get(kind=Message.Kind.CHANGE)
+        self.assertEqual(change.about_file, self.edited)
+        self.assertIn("Change requested on shoe_01-edited.png", mail.outbox[-1].subject)
+        side = self.client.get(self.project.get_absolute_url())
+        self.assertContains(side, "1 open")
+
+        # HQ marks it done; the client's open chat picks that up on its next check.
+        stamp_before = self.client.get(self.url, {"after": 0}).json()
+        self.client.force_login(self.staff)
+        r = self.client.post(reverse("portal:message_resolve", args=[change.pk]))
+        self.assertEqual(r.status_code, 200)
+        change.refresh_from_db()
+        self.assertIsNotNone(change.resolved_at)
+        self.client.force_login(self.client_user)
+        later = self.client.get(self.url, {"after": stamp_before["last_id"], "stamp": stamp_before["stamp"]}).json()
+        self.assertIn(str(change.pk), later["updates"])
+        self.assertIn("Done", later["updates"][str(change.pk)])
+        # Only HQ can mark a change as done.
+        self.assertEqual(self.client.post(reverse("portal:message_resolve", args=[change.pk])).status_code, 404)
+
+    def test_edit_and_delete_own_messages_for_a_while(self):
+        from datetime import timedelta
+
+        from django.utils import timezone as tz
+
+        from .models import Message
+
+        self.client.force_login(self.client_user)
+        mine = Message.objects.create(project=self.project, sender=self.client_user, body="Helo")
+        r = self.client.post(reverse("portal:message_edit", args=[mine.pk]), {"body": "Hello"})
+        self.assertEqual(r.status_code, 200)
+        mine.refresh_from_db()
+        self.assertEqual((mine.body, bool(mine.edited_at)), ("Hello", True))
+        # Someone else's message, or one with files, can't be changed or deleted.
+        self.assertEqual(self.client.post(reverse("portal:message_edit", args=[self.delivery.pk]), {"body": "x"}).status_code, 400)
+        self.assertEqual(self.client.post(reverse("portal:message_delete", args=[self.client_msg.pk])).status_code, 400)
+        self.client.post(reverse("portal:message_delete", args=[mine.pk]))
+        mine.refresh_from_db()
+        self.assertEqual(mine.body, "")
+        self.assertIsNotNone(mine.deleted_at)
+        self.assertContains(self.client.get(self.project.get_absolute_url()), "This message was deleted.")
+        old = Message.objects.create(project=self.project, sender=self.client_user, body="Old")
+        Message.objects.filter(pk=old.pk).update(created=tz.now() - timedelta(minutes=Message.EDIT_MINUTES + 1))
+        self.assertEqual(self.client.post(reverse("portal:message_edit", args=[old.pk]), {"body": "New"}).status_code, 400)
+
+    def test_background_tab_does_not_mark_read(self):
+        from .models import Message
+        from .views import record_message
+
+        self.client.force_login(self.client_user)
+        first = self.client.get(self.url, {"after": 0}).json()
+        Project.objects.filter(pk=self.project.pk).update(client_read_at=None)
+        msg = Message.objects.create(project=self.project, sender=self.staff, from_staff=True, body="Ping")
+        record_message(self.project, msg)
+        self.client.get(self.url, {"after": first["last_id"], "stamp": first["stamp"], "hidden": "1"})
+        self.assertIsNone(Project.objects.get(pk=self.project.pk).client_read_at)
+
+    def test_stems(self):
+        from .views import photo_stem
+
+        self.assertEqual(photo_stem("Shoe_01-Edited.PNG"), "shoe_01")
+        self.assertEqual(photo_stem("IMG 2041 final v2.tif"), "img 2041")
+        self.assertEqual(photo_stem("ring.jpg"), "ring")

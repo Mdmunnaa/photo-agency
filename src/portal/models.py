@@ -43,6 +43,7 @@ class Project(models.Model):
     last_staff_message_at = models.DateTimeField(null=True, blank=True)
     client_read_at = models.DateTimeField(null=True, blank=True)
     staff_read_at = models.DateTimeField(null=True, blank=True)
+    chat_changed_at = models.DateTimeField(null=True, blank=True, help_text="Last edit, delete or change-request update in the chat.")
     paid_at = models.DateTimeField("payment confirmed", null=True, blank=True)
 
     class Meta:
@@ -334,6 +335,7 @@ class Message(models.Model):
         QUOTE = "quote", "Quote"
         PAYMENT = "payment", "Payment request"
         EVENT = "event", "Update"
+        CHANGE = "change", "Change request"
 
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="messages")
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.TEXT)
@@ -343,12 +345,48 @@ class Message(models.Model):
     from_staff = models.BooleanField(default=False)
     body = models.TextField(blank=True)
     created = models.DateTimeField(auto_now_add=True, db_index=True)
+    # Replies, change requests on a delivered photo, edits and deletes.
+    reply_to = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    about_file = models.ForeignKey("Attachment", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    edited_at = models.DateTimeField(null=True, blank=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    resolved_at = models.DateTimeField("change done", null=True, blank=True)
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    changed_at = models.DateTimeField(null=True, blank=True, db_index=True, help_text="Last edit, delete or status change.")
+
+    EDIT_MINUTES = 15
 
     class Meta:
         ordering = ["created", "id"]
 
     def __str__(self):
         return f"{self.project}: {self.body[:40]}"
+
+    def can_edit(self, user):
+        """Your own text or change request, for a short while after sending."""
+        from django.utils import timezone
+
+        return (
+            user.is_authenticated and self.sender_id == user.pk and not self.deleted_at
+            and self.kind in (self.Kind.TEXT, self.Kind.CHANGE)
+            and (timezone.now() - self.created).total_seconds() < self.EDIT_MINUTES * 60
+        )
+
+    @property
+    def snippet(self):
+        """A short line for a reply's quote: the text, else what was attached."""
+        if self.deleted_at:
+            return "Deleted message"
+        if self.body:
+            return " ".join(self.body.split())[:120]
+        if self.kind == self.Kind.QUOTE:
+            return "Quote"
+        if self.kind == self.Kind.PAYMENT:
+            return "Payment request"
+        files = list(self.attachments.all())
+        if files:
+            return files[0].name + (f" and {len(files) - 1} more" if len(files) > 1 else "")
+        return ""
 
 
 def human_size(n):

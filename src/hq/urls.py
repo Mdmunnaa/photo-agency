@@ -22,6 +22,7 @@ urlpatterns = [
     path("mail/new/", views.mail_new, name="mail_new"),
     path("mail/settings/", views.mail_settings, name="mail_settings"),
     path("mail/bulk/", views.mail_bulk, name="mail_bulk"),
+    path("pulse/", views.pulse, name="pulse"),
     path("mail/updates/", views.mail_updates, name="mail_updates"),
     path("mail/templates/", views.mail_templates, name="mail_templates"),
     path("mail/preview/", views.mail_preview, name="mail_preview"),

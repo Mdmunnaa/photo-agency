@@ -67,3 +67,9 @@ def step_now(steps):
         if state == "current":
             return f"Next: {label} (step {i} of {len(steps)})"
     return "All done" if steps else ""
+
+
+@register.filter
+def editable_by(message, user):
+    """True while the user can still change or delete their own message."""
+    return message.can_edit(user)

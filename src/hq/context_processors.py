@@ -15,4 +15,18 @@ def hq_counts(request):
         "payments": Payment.objects.filter(status=Payment.Status.REPORTED).count(),
         "deliveries": due_soon_count(),
         "mail": MailThread.objects.filter(unread=True, archived=False).count(),
+        **pulse_marks(),
     }}
+
+
+def pulse_marks():
+    """When the newest client message and the newest unread email came in, for HQ's alerts."""
+    from django.db.models import Max
+
+    from portal.models import Project
+
+    from .models import MailThread
+
+    chat = Project.objects.aggregate(t=Max("last_client_message_at"))["t"]
+    mail = MailThread.objects.filter(unread=True, archived=False).aggregate(t=Max("last_at"))["t"]
+    return {"chat_latest": chat.isoformat() if chat else "", "mail_latest": mail.isoformat() if mail else ""}
