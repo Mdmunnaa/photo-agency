@@ -13,15 +13,16 @@
     <div class="hero__grid">
       <h1 class="hero__title">Photo editing services, done by hand while you sleep.</h1>
       <div class="hero__copy">
-        <p class="hero__lead">We're a photo editing studio near Dhaka, Bangladesh, with our own team of trained retouchers. Products, fashion, jewelry, models and portraits: send your shoot at the end of your day. We cut out, retouch and color-correct every photo by hand in Photoshop, check it a second time, and have it back by your morning.</p>
+        <p class="hero__lead">We're a photo editing studio near Dhaka, Bangladesh, with our own team of {{ STUDIO.team_size }} trained retouchers. Products, fashion, jewelry, models and portraits: send your shoot at the end of your day. We cut out, retouch and color-correct every photo by hand in Photoshop, check it a second time, and have it back by your morning.</p>
         <div class="hero__actions">
           <a class="btn-main" href="{% url 'studio:free_test' %}">Try 1 photo free</a>
           <a class="btn-ghost" href="#lab">See examples</a>
         </div>
         <ul class="hero__facts">
           {% if from_price is not None %}<li style="--hue: var(--blue)"><b>From {{ from_price|usd }}</b> per photo</li>{% endif %}
-          <li style="--hue: var(--cyan)"><b>24 hours</b> for most batches</li>
-          <li style="--hue: var(--magenta)"><b>12 hours</b> when urgent</li>
+          <li style="--hue: var(--magenta)"><b>{{ STUDIO.team_size }} retouchers</b> on our own team</li>
+          <li style="--hue: var(--cyan)"><b>Up to {{ STUDIO.daily_capacity }}</b> photos a day</li>
+          <li style="--hue: var(--blue)"><b>24 hours</b> for most batches</li>
           <li style="--hue: var(--green)"><b>Free fixes</b> until it's right</li>
           <li style="--hue: var(--yellow)"><b>NDA</b> on request</li>
         </ul>

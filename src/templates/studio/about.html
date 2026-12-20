@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}About us | {{ STUDIO.name }}{% endblock %}
-{% block description %}{{ STUDIO.name }} is a photo editing studio in {{ STUDIO.location }} with its own team of trained retouchers. Who we are and how we work.{% endblock %}
+{% block description %}{{ STUDIO.name }} is a photo editing studio in {{ STUDIO.location }} with its own team of {{ STUDIO.team_size }} trained retouchers. Who we are and how we work.{% endblock %}
 
 {% block content %}
-{% include "partials/page_hero.html" with title="Trained retouchers, one studio" lead="Zen Edits is based in Savar, just outside Dhaka. Your photos are edited by our own employees, trained in our studio, not by freelancers picked from a marketplace." %}
+{% include "partials/page_hero.html" with title="Trained retouchers, one studio" lead="Zen Edits is based in Savar, just outside Dhaka. Your photos are edited by our own team of 50+ employees, trained in our studio, not by freelancers picked from a marketplace. Together we handle up to 1,000 photos a day." %}
 
 <section class="sec sec--paper">
   <div class="container-xl">
