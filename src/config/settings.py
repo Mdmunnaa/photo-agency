@@ -275,6 +275,9 @@ STUDIO = {
     "legal_entity": setting("STUDIO_LEGAL_ENTITY", "Edumi"),
     # The business address on Edumi's trade licence: the postal address every email's footer must carry.
     "postal_address": setting("STUDIO_POSTAL_ADDRESS", "Meghna, Bahadurpur, Pangsha, Rajbari 7721, Bangladesh"),
+    # How big the team is and how much it can take on: shown on the site and in the structured data.
+    "team_size": setting("STUDIO_TEAM_SIZE", "50+"),
+    "daily_capacity": setting("STUDIO_DAILY_CAPACITY", "1,000"),
     # The owner's name and phone, shown in the footer, About and Contact pages. Payment providers
     # (Payoneer) check that the website shows the same name and phone as the account holder's.
     "owner": setting("STUDIO_OWNER", "Md. Munna Mia"),

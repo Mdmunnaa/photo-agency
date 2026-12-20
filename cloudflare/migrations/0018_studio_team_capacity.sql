@@ -1,0 +1,3 @@
+-- Site content: team size and daily capacity in the FAQ (matches seed_studio).
+UPDATE "studio_faq" SET "answer" = 'Our own team of 50+ retouchers, working from our studio near Dhaka. We don''t pass your photos on to freelancers or other companies.' WHERE "question" = 'Who actually edits my photos?';
+INSERT INTO "studio_faq" ("question", "answer", "topic", "show_on_home", "order") SELECT 'How many photos can you handle?', 'Up to 1,000 photos a day across the team. For a big launch or a seasonal catalog, tell us the volume a few days ahead and we''ll plan the batch and agree the date.', 'work', 0, 13 WHERE NOT EXISTS (SELECT 1 FROM "studio_faq" WHERE "question" = 'How many photos can you handle?');
