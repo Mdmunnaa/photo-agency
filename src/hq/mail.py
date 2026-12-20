@@ -116,8 +116,15 @@ def receive(raw):
             )
         except Exception:  # noqa: BLE001 - keep the mail even if a file can't be stored
             log.exception("Couldn't store attachment %s of mail %s", name, message.pk)
-    MailThread.objects.filter(pk=thread.pk).update(unread=True, archived=False, last_at=now)
+    report = is_delivery_report(data)
+    MailThread.objects.filter(pk=thread.pk).update(unread=not report, archived=report, last_at=now)
     return message
+
+
+def is_delivery_report(data):
+    """A "couldn't deliver" report from a mail server. HQ already notes bounces in their conversation."""
+    sender = (data.get("from_email") or "").lower()
+    return sender.startswith(("mailer-daemon@", "postmaster@")) and "deliver" in (data.get("subject") or "").lower()
 
 
 def studio_from():

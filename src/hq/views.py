@@ -12,6 +12,7 @@ from django.db.models import Count, Exists, F, Max, OuterRef, Q, Subquery, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt
@@ -588,27 +589,49 @@ def _mail_templates():
     return list(MailTemplate.objects.values("id", "name", "subject", "body", "button_text", "button_url"))
 
 
+MAIL_TABS = [
+    ("inbox", "Inbox"), ("needs_reply", "Needs reply"), ("unread", "Unread"),
+    ("starred", "Starred"), ("mine", "Mine"), ("archived", "Archived"),
+]
+
+
+def _mail_threads(request, show):
+    """The conversations one tab of the inbox shows, with their last message's direction annotated."""
+    from .models import MailMessage, MailThread
+
+    last = MailMessage.objects.filter(thread=OuterRef("pk")).order_by("-created", "-id")
+    threads = MailThread.objects.annotate(last_direction=Subquery(last.values("direction")[:1]))
+    if show == "archived":
+        return threads.filter(archived=True), last
+    threads = threads.filter(archived=False)
+    if show == "unread":
+        threads = threads.filter(unread=True)
+    elif show == "needs_reply":
+        threads = threads.filter(last_direction=MailMessage.IN)
+    elif show == "starred":
+        threads = threads.filter(starred=True)
+    elif show == "mine":
+        threads = threads.filter(assigned_to=request.user)
+    return threads, last
+
+
 @staff_required
 def mail_list(request):
     from . import mail
-    from .models import MailMessage, MailSettings, MailThread
+    from .models import MailMessage, MailThread
 
     show = request.GET.get("show", "inbox")
-    if show not in ("inbox", "unread", "archived"):
+    if show not in dict(MAIL_TABS):
         show = "inbox"
-    threads = MailThread.objects.filter(archived=(show == "archived"))
-    if show == "unread":
-        threads = threads.filter(unread=True)
+    threads, last = _mail_threads(request, show)
     q = (request.GET.get("q") or "").strip()
     if q:
         matches = MailMessage.objects.filter(Q(body__icontains=q) | Q(from_name__icontains=q)).values("thread_id")
         threads = threads.filter(
             Q(contact_email__icontains=q) | Q(contact_name__icontains=q) | Q(subject__icontains=q) | Q(pk__in=matches)
         )
-    last = MailMessage.objects.filter(thread=OuterRef("pk")).order_by("-created", "-id")
-    threads = threads.annotate(
+    threads = threads.select_related("assigned_to").annotate(
         snippet=Subquery(last.values("body")[:1]),
-        last_direction=Subquery(last.values("direction")[:1]),
         count=Count("messages"),
         files=Count("messages__attachments", filter=Q(messages__attachments__content_id="")),
     ).order_by("-last_at", "-id")  # GROUP BY drops the model's default order, so newest first is set here
@@ -618,12 +641,67 @@ def mail_list(request):
         t.preview = mail.preview_text(t.snippet)
         t.when = timezone.localtime(t.last_at)
         t.is_today = t.when.date() == today
-    counts = MailThread.objects.filter(archived=False).aggregate(unread=Count("pk", filter=Q(unread=True)), all=Count("pk"))
+    open_threads = MailThread.objects.filter(archived=False)
+    counts = {
+        "inbox": open_threads.count(),
+        "unread": open_threads.filter(unread=True).count(),
+        "needs_reply": _mail_threads(request, "needs_reply")[0].count(),
+        "mine": open_threads.filter(assigned_to=request.user).count(),
+    }
+    latest = MailThread.objects.order_by("-last_at").values_list("last_at", flat=True).first()
     return render(request, "hq/mail_list.html", {
-        "threads": threads, "show": show, "q": q, "nav": "mail", "counts": counts,
-        "sending_ready": sending_ready(), "settings_obj": MailSettings.load(),
-        "studio_email": settings.STUDIO["email"],
+        "threads": threads, "show": show, "q": q, "nav": "mail", "counts": counts, "tabs": MAIL_TABS,
+        "sending_ready": sending_ready(), "studio_email": settings.STUDIO["email"],
+        "latest": latest.isoformat() if latest else "",
     })
+
+
+@staff_required
+@require_POST
+def mail_bulk(request):
+    """Act on the ticked conversations: archive, read or unread, star, delete. Also the star on one row."""
+    from .models import MailThread
+
+    back = request.POST.get("next") or reverse("hq:mail")
+    if not back.startswith("/hq/"):
+        back = reverse("hq:mail")
+    if request.POST.get("toggle_star"):
+        thread = get_object_or_404(MailThread, pk=request.POST["toggle_star"])
+        MailThread.objects.filter(pk=thread.pk).update(starred=not thread.starred)
+        if request.headers.get("x-requested-with") == "fetch":
+            return JsonResponse({"starred": not thread.starred})
+        return redirect(back)
+    ids = [int(i) for i in request.POST.getlist("ids") if str(i).isdigit()]
+    action = request.POST.get("action")
+    threads = MailThread.objects.filter(pk__in=ids)
+    updates = {
+        "archive": {"archived": True}, "inbox": {"archived": False}, "read": {"unread": False},
+        "unread": {"unread": True}, "star": {"starred": True}, "unstar": {"starred": False},
+    }
+    if not ids:
+        messages.error(request, "Tick one or more conversations first.")
+    elif action in updates:
+        n = threads.update(**updates[action])
+        messages.success(request, f"{n} conversation{'s' if n != 1 else ''} updated.")
+    elif action == "delete":
+        n = 0
+        for thread in threads:
+            thread.delete_with_files()
+            n += 1
+        messages.success(request, f"Deleted {n} conversation{'s' if n != 1 else ''} for good.")
+    return redirect(back)
+
+
+@staff_required
+def mail_updates(request):
+    """For the open inbox page: has new mail come in since it loaded?"""
+    from .models import MailThread
+
+    latest = MailThread.objects.order_by("-last_at").values_list("last_at", flat=True).first()
+    unread = MailThread.objects.filter(archived=False, unread=True).count()
+    response = JsonResponse({"latest": latest.isoformat() if latest else "", "unread": unread})
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @staff_required
@@ -640,6 +718,18 @@ def mail_thread(request, pk):
             return redirect("hq:mail")
         if action == "unread":
             MailThread.objects.filter(pk=pk).update(unread=True)
+            return redirect("hq:mail")
+        if action == "star":
+            MailThread.objects.filter(pk=pk).update(starred=not thread.starred)
+            return redirect("hq:mail_thread", pk=pk)
+        if action == "assign":
+            who = User.objects.filter(pk=request.POST.get("assigned_to") or 0, is_staff=True).first()
+            MailThread.objects.filter(pk=pk).update(assigned_to=who)
+            messages.success(request, f"Assigned to {who.get_full_name() or who.username}." if who else "No one assigned.")
+            return redirect("hq:mail_thread", pk=pk)
+        if action == "delete":
+            thread.delete_with_files()
+            messages.success(request, "Conversation deleted.")
             return redirect("hq:mail")
         body = (request.POST.get("body") or "").strip()
         files = request.FILES.getlist("files")
@@ -675,6 +765,7 @@ def mail_thread(request, pk):
         "client_project": Project.objects.filter(client=client).order_by("-last_message_at").first() if client else None,
         "sending_ready": sending_ready(), "nav": "mail", "max_mb": MAIL_MAX_MB,
         "templates": _mail_templates(), "draft": draft if draft.get("thread") == pk else {},
+        "team": User.objects.filter(is_staff=True, is_active=True).order_by("first_name", "username"),
     })
 
 
@@ -796,15 +887,20 @@ def mail_preview(request):
 
 
 @staff_required
-@require_POST
 def mail_settings(request):
-    from .models import MailSettings
+    """Where copies of new mail go, kept off the inbox page."""
+    from .models import MailSettings, MailTemplate
 
     obj = MailSettings.load()
-    obj.forward_to = "\n".join(a.strip() for a in (request.POST.get("forward_to") or "").replace(",", "\n").splitlines() if "@" in a)
-    obj.save()
-    messages.success(request, "Saved. New mail is copied to: " + (", ".join(obj.addresses()) or "nobody (HQ only)") + ".")
-    return redirect("hq:mail")
+    if request.method == "POST":
+        obj.forward_to = "\n".join(a.strip() for a in (request.POST.get("forward_to") or "").replace(",", "\n").splitlines() if "@" in a)
+        obj.save()
+        messages.success(request, "Saved. New mail is copied to: " + (", ".join(obj.addresses()) or "nobody (HQ only)") + ".")
+        return redirect("hq:mail_settings")
+    return render(request, "hq/mail_settings.html", {
+        "settings_obj": obj, "nav": "mail", "studio_email": settings.STUDIO["email"],
+        "template_count": MailTemplate.objects.count(), "sender": mail_sender(request.user),
+    })
 
 
 @staff_required
