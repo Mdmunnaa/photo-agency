@@ -1004,3 +1004,69 @@ document.querySelectorAll("[data-mail-files]").forEach(function (input) {
     if (box) box.addEventListener("toggle", function () { if (box.open) fit(frame); });
   });
 })();
+
+/* HQ email inbox: tick conversations for bulk actions, star without reloading, and notice new mail. */
+(function () {
+  var box = document.querySelector("[data-mail-box]");
+  document.querySelectorAll("select[data-autosubmit]").forEach(function (select) {
+    select.addEventListener("change", function () { select.form.submit(); });
+  });
+  if (!box) return;
+  var all = box.querySelector("[data-check-all]");
+  var count = box.querySelector("[data-bulk-count]");
+  var actions = box.querySelector("[data-bulk-actions]");
+  var ask = box.querySelector("[data-delete-ask]");
+  var confirmBox = box.querySelector("[data-delete-confirm]");
+  function ticks() { return box.querySelectorAll('input[name="ids"]'); }
+  function update() {
+    var list = ticks(), n = 0;
+    list.forEach(function (c) { if (c.checked) n++; });
+    count.textContent = n ? n + " selected" : "Select conversations";
+    actions.hidden = !n;
+    if (!n) { confirmBox.hidden = true; ask.hidden = false; }
+    if (all) {
+      all.checked = n > 0 && n === list.length;
+      all.indeterminate = n > 0 && n < list.length;
+    }
+  }
+  if (all) all.addEventListener("change", function () {
+    ticks().forEach(function (c) { c.checked = all.checked; });
+    update();
+  });
+  box.addEventListener("change", function (e) { if (e.target.name === "ids") update(); });
+  ask.addEventListener("click", function () { ask.hidden = true; confirmBox.hidden = false; });
+  box.querySelector("[data-delete-cancel]").addEventListener("click", function () { confirmBox.hidden = true; ask.hidden = false; });
+  update();
+
+  box.querySelectorAll("[data-star]").forEach(function (star) {
+    star.addEventListener("click", function (e) {
+      e.preventDefault();
+      var data = new FormData();
+      data.append("csrfmiddlewaretoken", box.querySelector('[name="csrfmiddlewaretoken"]').value);
+      data.append("toggle_star", star.value);
+      fetch(box.action, { method: "POST", body: data, headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+        .then(function (res) {
+          star.classList.toggle("is-on", res.starred);
+          star.setAttribute("aria-pressed", res.starred ? "true" : "false");
+        })
+        .catch(function () { star.form.requestSubmit(star); });
+    });
+  });
+
+  // Look for new mail every minute while the page is open and visible.
+  var latest = box.dataset.latest, fresh = box.querySelector("[data-mail-fresh]");
+  function check() {
+    if (document.hidden) return;
+    fetch(box.dataset.updates, { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (res) {
+        if (!res) return;
+        if (res.latest && res.latest !== latest) fresh.hidden = false;
+        document.title = (res.unread ? "(" + res.unread + ") " : "") + "Email | HQ";
+      })
+      .catch(function () {});
+  }
+  setInterval(check, 60000);
+  document.addEventListener("visibilitychange", check);
+})();

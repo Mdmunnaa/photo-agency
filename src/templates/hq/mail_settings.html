@@ -1,0 +1,27 @@
+{% extends "hq/_layout.html" %}
+{% block title %}Email settings | HQ{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{% url 'hq:mail' %}">Email</a></p>
+<div class="app-head"><div><h1 class="app-title">Email settings</h1><p class="app-lead">How mail to {{ studio_email }} reaches the team.</p></div></div>
+<div class="row g-4">
+  <div class="col-xl-7">
+    <form class="panel tpl-form" method="post">
+      {% csrf_token %}
+      <div class="panel__head"><h2>Copies to your Gmail</h2></div>
+      <p class="side-empty">Each new mail to {{ studio_email }} is also sent to these inboxes, one address per line. Each one has to be a verified destination address in Cloudflare Email Routing. Reply from HQ, so the answer comes from {{ studio_email }}.</p>
+      <label><span>Addresses</span><textarea name="forward_to" rows="4" placeholder="one@gmail.com">{{ settings_obj.forward_to }}</textarea></label>
+      <button class="btn-main btn-small" type="submit">Save</button>
+    </form>
+  </div>
+  <div class="col-xl-5">
+    <div class="panel">
+      <div class="panel__head"><h2>Also here</h2></div>
+      <ul class="settings-links">
+        <li><a href="{% url 'hq:mail_templates' %}">Templates</a> <span>{{ template_count }} saved</span></li>
+        <li><a href="{% url 'hq:mail_templates' %}#tpl-form">Your signature</a> <span>{{ sender }}</span></li>
+        <li><a href="{% url 'hq:contacts' %}">Contacts</a> <span>Bounced and spam addresses are marked there</span></li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

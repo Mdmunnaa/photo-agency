@@ -349,6 +349,60 @@ class MailTests(TestCase):
         r = self.client.get(reverse("hq:mail"), {"show": "unread"})
         self.assertEqual([t.pk for t in r.context["threads"]], [later.thread.pk])
 
+    def test_inbox_tabs_bulk_star_assign_and_delete(self):
+        from hq import mail
+        from hq.models import MailMessage, MailThread
+
+        a = mail.receive(self.raw(attach=False)).thread  # waiting for our reply
+        b = MailThread.objects.create(subject="Our quote", contact_email="b@example.com", unread=False)
+        MailMessage.objects.create(thread=b, direction="out", from_email="hello@zenedits.com", subject="Our quote", body="Price")
+        url = reverse("hq:mail")
+
+        r = self.client.get(url, {"show": "needs_reply"})
+        self.assertEqual([t.pk for t in r.context["threads"]], [a.pk])
+        self.assertContains(self.client.get(url), "Needs reply")
+        self.assertNotContains(self.client.get(url), "Copies to your Gmail")  # moved to the settings page
+
+        # Star from the list without a reload.
+        r = self.client.post(reverse("hq:mail_bulk"), {"toggle_star": b.pk}, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.json(), {"starred": True})
+        self.assertEqual([t.pk for t in self.client.get(url, {"show": "starred"}).context["threads"]], [b.pk])
+
+        # Bulk: mark read, archive.
+        self.client.post(reverse("hq:mail_bulk"), {"ids": [a.pk, b.pk], "action": "read", "next": "/hq/mail/"})
+        self.assertFalse(MailThread.objects.filter(unread=True).exists())
+        self.client.post(reverse("hq:mail_bulk"), {"ids": [b.pk], "action": "archive"})
+        self.assertEqual([t.pk for t in self.client.get(url, {"show": "archived"}).context["threads"]], [b.pk])
+
+        # Assign to a teammate, then find it under Mine.
+        self.client.post(reverse("hq:mail_thread", args=[a.pk]), {"action": "assign", "assigned_to": self.staff.pk})
+        self.assertEqual([t.pk for t in self.client.get(url, {"show": "mine"}).context["threads"]], [a.pk])
+
+        # Delete for good, files included.
+        self.client.post(reverse("hq:mail_bulk"), {"ids": [b.pk], "action": "delete"})
+        self.assertFalse(MailThread.objects.filter(pk=b.pk).exists())
+        self.client.post(reverse("hq:mail_thread", args=[a.pk]), {"action": "delete"})
+        self.assertFalse(MailThread.objects.exists())
+
+        # The open page can ask whether anything new came in.
+        r = self.client.get(reverse("hq:mail_updates"))
+        self.assertEqual(r.json()["unread"], 0)
+
+    def test_settings_page_and_bounce_reports_filed_away(self):
+        from hq import mail
+        from hq.models import MailSettings
+
+        self.assertContains(self.client.get(reverse("hq:mail_settings")), "Copies to your Gmail")
+        self.client.post(reverse("hq:mail_settings"), {"forward_to": "a@x.example, b@x.example"})
+        self.assertEqual(MailSettings.load().addresses(), ["a@x.example", "b@x.example"])
+
+        raw = (b"From: MAILER-DAEMON@amazonses.com\r\nTo: hello@zenedits.com\r\nSubject: Delivery Status Notification (Failure)\r\n"
+               b"Message-ID: <dsn1@amazonses.com>\r\n\r\nAn error occurred while trying to deliver the mail.\r\n")
+        thread = mail.receive(raw).thread
+        thread.refresh_from_db()
+        self.assertTrue(thread.archived)
+        self.assertFalse(thread.unread)
+
     def test_quote_split_and_preview(self):
         from hq import mail
 

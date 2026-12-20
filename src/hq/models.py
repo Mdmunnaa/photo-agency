@@ -1,6 +1,7 @@
 import re
 import secrets
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -171,11 +172,27 @@ class MailThread(models.Model):
     contact_name = models.CharField(max_length=120, blank=True)
     unread = models.BooleanField(default=True)
     archived = models.BooleanField(default=False)
+    starred = models.BooleanField(default=False)
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="mail_threads",
+        help_text="Who in the team answers this conversation.",
+    )
     last_at = models.DateTimeField(default=timezone.now, db_index=True)
     created = models.DateTimeField(default=timezone.now)
 
     class Meta:
         ordering = ["-last_at"]
+
+    def delete_with_files(self):
+        """Delete the conversation, its messages and the files stored for them."""
+        from django.core.files.storage import default_storage
+
+        for key in MailAttachment.objects.filter(message__thread=self).values_list("key", flat=True):
+            try:
+                default_storage.delete(key)
+            except Exception:  # noqa: BLE001 - a missing file shouldn't stop the delete
+                pass
+        self.delete()
 
     def __str__(self):
         return f"{self.contact_email}: {self.subject}"
