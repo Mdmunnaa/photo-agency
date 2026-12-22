@@ -64,6 +64,10 @@ html.app-root { font-size: 93.75%; }
 .side-card__title { font-family: var(--sans); font-size: 1rem; font-weight: 700; margin: 0 0 6px; }
 .side-card__note { font-size: .875rem; color: var(--slate); margin: 0 0 14px; }
 .side-empty { color: var(--slate); font-size: .9375rem; margin: 0; }
+
+.review-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; background: var(--paper); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; }
+.review-ask p { margin: 0; color: var(--slate); }
+.review-ask strong { color: var(--ink); }
 .facts--plain { margin: 0; border-top: 0; }
 .facts--plain div:last-child { border-bottom: 0; }
 .facts--plain dd { font-family: var(--sans); font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }

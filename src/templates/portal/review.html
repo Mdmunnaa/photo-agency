@@ -1,0 +1,42 @@
+{% extends "app_base.html" %}
+{% block title %}Write a review | {{ STUDIO.name }}{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{% url 'portal:home' %}">My projects</a></p>
+{% if can_review %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <h1 class="app-title">Write a review</h1>
+    <p class="app-lead">Tell other stores and studios what it was like to work with us. A few honest sentences are plenty.</p>
+    {% if earlier %}<p class="notice mt-3">You sent us a review on {{ earlier.created|date:"j F Y" }}. Thank you. You can send another one below.</p>{% endif %}
+    <form method="post" class="form-card mt-4" novalidate>
+      {% csrf_token %}
+      <div class="row g-3">
+        {% with field=form.quote %}{% include "partials/field.html" %}{% endwith %}
+        {% with field=form.name col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
+        {% with field=form.country col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
+        {% with field=form.role %}{% include "partials/field.html" %}{% endwith %}
+        {% with field=form.permission %}{% include "partials/field.html" %}{% endwith %}
+      </div>
+      <div class="form-foot">
+        <p>Only our team sees it unless you tick the box.</p>
+        <button type="submit" class="btn-main">Send review</button>
+      </div>
+    </form>
+  </div>
+  <div class="col-lg-4 offset-lg-1">
+    <div class="side-card mt-lg-5">
+      <p class="side-card__title">How we use reviews</p>
+      <p class="side-card__note">We read every one, including the critical ones, and pass them to the retoucher who did the work.</p>
+      <p class="side-card__note">If you tick the box, we may show your words on zenedits.com with the name, role and country you give. We only fix typos.</p>
+      <p class="side-card__note mb-0">Changed your mind later? Write to us in any project chat and we'll take it down.</p>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="empty-card mt-4">
+  <h2>Nothing to review yet</h2>
+  <p>You can write a review once we've delivered your first photos.</p>
+  <a class="btn-main" href="{% url 'portal:home' %}">Back to my projects</a>
+</div>
+{% endif %}
+{% endblock %}

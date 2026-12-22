@@ -6,7 +6,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 
 from studio.limits import LimitedLogin, RobotCheck
-from studio.models import Service, TrialRequest
+from studio.models import Service, Testimonial, TrialRequest
 
 from .models import Payment, PaymentSettings, Project
 
@@ -132,3 +132,36 @@ class PaymentReportForm(forms.Form):
     method = forms.ChoiceField(label="How did you pay?", choices=Payment.Method.choices,
                                error_messages={"required": "Choose how you paid.", "invalid_choice": "Choose how you paid."})
     reference = forms.CharField(label="Payment reference (optional)", max_length=120, required=False)
+
+
+class ReviewForm(forms.ModelForm):
+    """A client's own review. It is saved unpublished; the team publishes it in the admin."""
+
+    class Meta:
+        model = Testimonial
+        fields = ["quote", "name", "role", "country", "permission"]
+        labels = {
+            "quote": "Your review",
+            "name": "Name to show",
+            "role": "Your role and company",
+            "country": "Country",
+            "permission": "Zen Edits may show this review on zenedits.com with the name, role and country above",
+        }
+        help_texts = {
+            "quote": "What did we edit, and how did it go? Good and bad both help.",
+            "name": "For example Sarah M. or Sarah Miller.",
+            "role": "",
+            "country": "",
+        }
+        widgets = {
+            "quote": forms.Textarea(attrs={"rows": 6, "maxlength": 1200}),
+            "name": forms.TextInput(attrs={"autocomplete": "name"}),
+            "role": forms.TextInput(attrs={"placeholder": "Founder, Miller Goods"}),
+            "country": forms.TextInput(attrs={"autocomplete": "country-name", "placeholder": "United States"}),
+        }
+
+    def clean_quote(self):
+        quote = self.cleaned_data["quote"].strip()
+        if len(quote) < 20:
+            raise forms.ValidationError("Please write at least a sentence.")
+        return quote[:1200]

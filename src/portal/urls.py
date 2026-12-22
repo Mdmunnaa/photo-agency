@@ -30,6 +30,7 @@ urlpatterns = [
     # Client projects
     path("portal/", views.home, name="home"),
     path("portal/new/", views.new_project, name="new_project"),
+    path("portal/review/", views.review, name="review"),
     path("portal/p/<int:pk>/", views.project, name="project"),
     path("portal/p/<int:pk>/messages/", views.thread, name="thread"),
     path("portal/p/<int:pk>/files/", views.file_start, name="file_start"),

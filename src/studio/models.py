@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.urls import reverse
@@ -206,6 +207,10 @@ class Testimonial(models.Model):
     )
     is_published = models.BooleanField("Show on the site", default=False)
     order = models.PositiveIntegerField(default=0)
+    client = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviews",
+        help_text="Filled in when the client wrote it in the portal.",
+    )
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
