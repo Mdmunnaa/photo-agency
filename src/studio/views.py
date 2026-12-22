@@ -180,6 +180,10 @@ def free_test(request):
     if data is not None:
         ok = form.is_valid()
         ok = (signup.is_valid() if signup else True) and ok
+        if ok and signup:
+            from portal.views import _form_ok
+
+            ok = _form_ok(request, signup)
         photo = request.FILES.get("photo")
         has_link = "http" in (data.get("notes") or "")
         if not is_ajax:
@@ -235,7 +239,9 @@ def free_test(request):
 def contact(request):
     if request.method == "POST":
         form = ContactForm(request.POST)
-        if form.is_valid():
+        from portal.views import _form_ok
+
+        if form.is_valid() and _form_ok(request, form):
             msg = form.save()
             Contact.remember(msg.email, msg.name, "", Contact.Source.CONTACT_FORM, form.cleaned_data.get("news"))
             EmailMessage(
@@ -288,15 +294,19 @@ def setup_admin(request, token):
     return render(request, "studio/setup_admin.html", {"form": form, "admins": admins})
 
 
-PRIVATE_MEDIA_PREFIXES = ("trials/", "portal/")
+# The only stored files anyone may open: pictures the studio put on the website. Everything else
+# (free-test photos, client files, email attachments) is for staff here, or goes through its own
+# checked download address.
+PUBLIC_MEDIA_PREFIXES = ("services/", "work/", "team/")
 
 
 def media(request, name):
-    """Serve uploaded files. Customers' test photos are only visible to staff."""
+    """Serve the website's own pictures. Anything else is only for staff."""
     path = PurePosixPath(name)
     if ".." in path.parts or path.is_absolute():
         raise Http404
-    if name.startswith(PRIVATE_MEDIA_PREFIXES) and not request.user.is_staff:
+    public = name.startswith(PUBLIC_MEDIA_PREFIXES)
+    if not public and not request.user.is_staff:
         raise Http404
     if not default_storage.exists(name):
         raise Http404
@@ -305,7 +315,7 @@ def media(request, name):
     content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
     response = HttpResponse(data, content_type=content_type)
     response["X-Content-Type-Options"] = "nosniff"
-    if name.startswith(PRIVATE_MEDIA_PREFIXES):
+    if not public:
         response["Content-Disposition"] = f'attachment; filename="{path.name}"'
         response["Cache-Control"] = "private, no-store"
     else:

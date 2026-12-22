@@ -3,6 +3,7 @@ from pathlib import Path
 from django import forms
 from django.conf import settings
 
+from .limits import RobotCheck
 from .models import ContactMessage, Service, TrialRequest
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".psd", ".heic"}
@@ -92,7 +93,7 @@ class TrialRequestForm(forms.ModelForm):
         return cleaned
 
 
-class ContactForm(forms.ModelForm):
+class ContactForm(RobotCheck, forms.ModelForm):
     news = forms.BooleanField(label=NEWS_LABEL, required=False)
 
     class Meta:

@@ -1105,3 +1105,6 @@ a.mini-btn { text-decoration: none; display: inline-block; }
 .senders__at input { border: 0; border-radius: 0; min-width: 0; }
 .senders__at i { font-style: normal; padding: 0 10px; color: #666; background: #f6f6f6; align-self: stretch; display: grid; place-items: center; font-size: .85rem; }
 @media (max-width: 900px) { .senders__row, .senders__add { grid-template-columns: 1fr; } }
+
+/* A field for form robots only: off screen, skipped by keyboards and screen readers. */
+.hp-wrap { position: absolute !important; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }

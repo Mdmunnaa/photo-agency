@@ -68,6 +68,8 @@
             <h2 class="ft__title"><span class="ft__num">3</span>Your details</h2>
             <p class="ft__sub">This creates your free account. Your retouched photo comes back there.</p>
             <div class="row g-3">
+              {% include "partials/robot_check.html" with f=signup %}
+              {% include "partials/form_errors.html" with f=signup %}
               {% with field=signup.name col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
               {% with field=signup.email col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}
               {% with field=signup.password col="col-md-6" %}{% include "partials/field.html" %}{% endwith %}

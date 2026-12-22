@@ -1039,7 +1039,8 @@ def mail_file(request, pk):
 # What an email's own HTML may do inside HQ: show text, styles and pictures. No scripts, forms or frames.
 MAIL_HTML_CSP = (
     "default-src 'none'; img-src 'self' https: http: data:; style-src 'unsafe-inline' https:; "
-    "font-src https: data:; script-src 'none'; form-action 'none'; frame-ancestors 'self'; base-uri 'none'"
+    "font-src https: data:; script-src 'none'; form-action 'none'; frame-ancestors 'self'; base-uri 'none'; "
+    "sandbox allow-popups allow-popups-to-escape-sandbox"
 )
 
 

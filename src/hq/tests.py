@@ -5,6 +5,7 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from studio.limits import human_stamp
 from .models import Campaign, Contact
 
 User = get_user_model()
@@ -67,8 +68,8 @@ class HqTests(TestCase):
         self.assertFalse(b.subscribed)
 
     def test_public_forms_only_subscribe_with_consent(self):
-        self.client.post(reverse("studio:contact"), {"name": "A", "email": "a@example.com", "message": "Hi"})
-        self.client.post(reverse("studio:contact"), {"name": "B", "email": "b@example.com", "message": "Hi", "news": "on"})
+        self.client.post(reverse("studio:contact"), {"name": "A", "email": "a@example.com", "message": "Hi", **human_stamp()})
+        self.client.post(reverse("studio:contact"), {"name": "B", "email": "b@example.com", "message": "Hi", "news": "on", **human_stamp()})
         self.assertFalse(Contact.objects.get(email="a@example.com").subscribed)
         self.assertTrue(Contact.objects.get(email="b@example.com").subscribed)
 
@@ -113,7 +114,7 @@ class DeliveryTests(TestCase):
 
         self.client.post(reverse("studio:free_test"), {
             "name": "Ana Silva", "email": "ana@example.com", "password": "Very-long-pass-123", "volume": "once",
-            "notes": "Photos at https://drive.google.com/x",
+            "notes": "Photos at https://drive.google.com/x", **human_stamp(),
         })
         p = self.Project.objects.get(is_free_test=True)
         self.assertAlmostEqual((p.deadline - timezone.now()).total_seconds(), timedelta(hours=24).total_seconds(), delta=60)

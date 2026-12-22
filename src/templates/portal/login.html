@@ -7,7 +7,7 @@
 <form method="post" novalidate class="row g-3">
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ next }}">
-  {% if form.non_field_errors %}<div class="col-12"><div class="form-alert" role="alert">Email or password is wrong. Please try again.</div></div>{% endif %}
+  {% if form.non_field_errors %}<div class="col-12"><div class="form-alert" role="alert">{% if "Too many" in form.non_field_errors|first %}{{ form.non_field_errors|first }}{% else %}Email or password is wrong. Please try again.{% endif %}</div></div>{% endif %}
   {% with field=form.username %}{% include "partials/field.html" %}{% endwith %}
   {% with field=form.password %}{% include "partials/field.html" %}{% endwith %}
   <div class="col-12 auth__row">

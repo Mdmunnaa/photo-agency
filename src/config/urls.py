@@ -7,6 +7,16 @@ from studio.sitemaps import ServiceSitemap, StaticSitemap
 from hq.views import unsubscribe
 from studio.views import indexnow_key, media, setup_admin
 
+from django.contrib.admin.forms import AdminAuthenticationForm  # noqa: E402
+
+from studio.limits import LimitedLogin  # noqa: E402
+
+
+class AdminLoginForm(LimitedLogin, AdminAuthenticationForm):
+    """/admin/ log-in, with the same limit on wrong passwords as the client portal."""
+
+
+admin.site.login_form = AdminLoginForm
 admin.site.site_header = "Zen Edits admin"
 admin.site.site_title = "Zen Edits"
 admin.site.index_title = "Website content and requests"

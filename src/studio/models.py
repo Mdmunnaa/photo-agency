@@ -280,3 +280,14 @@ class ContactMessage(models.Model):
 
     def __str__(self):
         return f"{self.name}: {self.subject or self.message[:40]}"
+
+
+class LoginAttempt(models.Model):
+    """A failed log-in, a password-reset email or a public form sent, kept for a short while so
+    nobody can try password after password, fill an inbox or flood the forms (studio/limits.py)."""
+
+    key = models.CharField(max_length=200)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["key", "at"], name="studio_attempt_key_at")]
