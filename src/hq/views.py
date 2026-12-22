@@ -704,6 +704,47 @@ def mail_updates(request):
     return response
 
 
+def _newer_than_seen(thread, seen):
+    """The newest message added after the one the writer saw when the page loaded, if any."""
+    try:
+        seen = int(seen)
+    except (TypeError, ValueError):
+        return None
+    return thread.messages.filter(pk__gt=seen).select_related("sent_by").order_by("-pk").first()
+
+
+WRITING_SECONDS = 45  # a "writing" note older than this is stale
+
+
+@staff_required
+def mail_live(request, pk):
+    """For an open conversation: who else is writing a reply, and has a new message come in.
+    POST marks the person as writing (the page sends it while they type)."""
+    from datetime import timedelta
+
+    from .models import MailThread
+
+    thread = get_object_or_404(MailThread.objects.select_related("replying_by"), pk=pk)
+    now = timezone.now()
+    if request.method == "POST":
+        if request.POST.get("stop"):
+            MailThread.objects.filter(pk=pk, replying_by=request.user).update(replying_by=None, replying_at=None)
+        else:
+            MailThread.objects.filter(pk=pk).update(replying_by=request.user, replying_at=now)
+        return JsonResponse({"ok": True})
+    writing = ""
+    if thread.replying_by_id and thread.replying_by_id != request.user.pk and thread.replying_at and now - thread.replying_at < timedelta(seconds=WRITING_SECONDS):
+        writing = thread.replying_by.get_full_name() or thread.replying_by.username
+    newer = _newer_than_seen(thread, request.GET.get("seen"))
+    data = {"writing": writing, "new": bool(newer)}
+    if newer is not None:
+        data["new_who"] = newer.who if newer.direction == newer.OUT else (newer.from_name or newer.from_email)
+        data["new_out"] = newer.direction == newer.OUT
+    response = JsonResponse(data)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
 @staff_required
 def mail_thread(request, pk):
     from . import mail
@@ -734,21 +775,32 @@ def mail_thread(request, pk):
         body = (request.POST.get("body") or "").strip()
         files = request.FILES.getlist("files")
         extras = _mail_extras(request)
-        if not body:
+        sender = mail.pick_sender(request.user, request.POST.get("sender"), thread)
+        newer = _newer_than_seen(thread, request.POST.get("seen"))
+        if newer is not None:
+            # Someone answered (or the client wrote again) while this reply was being written: show it first.
+            who = newer.who if newer.direction == newer.OUT else (newer.from_name or newer.from_email)
+            did = "replied" if newer.direction == newer.OUT else "wrote again"
+            messages.warning(
+                request,
+                f"Not sent yet: {who} {did} at {timezone.localtime(newer.created):%H:%M} while you were writing. "
+                "Read it below. Your reply is kept; press Send reply again if it still fits.",
+            )
+        elif not body:
             messages.error(request, "Write a reply first.")
         elif not sending_ready():
             messages.error(request, "Email sending isn't set up yet, so nothing was sent.")
         elif _mail_ok(request, "", body, extras) and _mail_files_ok(request, files):
             try:
-                mail.send(thread, request.user, body, files, **extras)
+                mail.send(thread, request.user, body, files, sender=sender, **extras)
             except Exception as exc:  # noqa: BLE001 - show the email service's answer
                 log.exception("Mail reply failed")
                 messages.error(request, f"Not sent: {getattr(exc, 'text', str(exc))[:200]}")
             else:
-                messages.success(request, f"Sent to {thread.contact_email}.")
+                messages.success(request, f"Sent to {thread.contact_email} from {sender.email if sender else settings.STUDIO['email']}.")
                 return redirect("hq:mail_thread", pk=pk)
         # Not sent: keep what was written so nothing has to be typed again.
-        request.session["mail_draft"] = {"thread": pk, "body": body, **extras}
+        request.session["mail_draft"] = {"thread": pk, "body": body, "sender": sender.pk if sender else "", **extras}
         return redirect("hq:mail_thread", pk=pk)
     draft = request.session.pop("mail_draft", None) or {}
     if thread.unread:
@@ -758,9 +810,13 @@ def mail_thread(request, pk):
     for m in items:
         m.main, m.quoted = mail.split_quote(m.body)
         m.files = [a for a in m.attachments.all() if not (m.html and a.content_id)]
+    senders = mail.senders_for(request.user)
+    chosen = mail.pick_sender(request.user, draft.get("sender"), thread) if draft.get("thread") == pk else mail.default_sender(thread, request.user, senders)
     return render(request, "hq/mail_thread.html", {
         "thread": thread,
         "items": items,
+        "senders": senders, "chosen_sender": chosen,
+        "seen": items[-1].pk if items else 0,
         "client": client,
         "client_project": Project.objects.filter(client=client).order_by("-last_message_at").first() if client else None,
         "sending_ready": sending_ready(), "nav": "mail", "max_mb": MAIL_MAX_MB,
@@ -798,7 +854,8 @@ def mail_new(request):
                     contact_email=form["to"].lower(), contact_name=contact.get_full_name() if contact else "", unread=False,
                 )
                 try:
-                    mail.send(thread, request.user, form["body"], files, subject=form["subject"], **extras)
+                    mail.send(thread, request.user, form["body"], files, subject=form["subject"],
+                              sender=mail.pick_sender(request.user, request.POST.get("sender")), **extras)
                 except Exception as exc:  # noqa: BLE001
                     thread.delete()
                     log.exception("New mail failed")
@@ -809,6 +866,8 @@ def mail_new(request):
     return render(request, "hq/mail_new.html", {
         "form": form, "nav": "mail", "sending_ready": sending_ready(), "max_mb": MAIL_MAX_MB,
         "from_email": settings.DEFAULT_FROM_EMAIL, "templates": _mail_templates(),
+        "senders": mail.senders_for(request.user),
+        "chosen_sender": mail.pick_sender(request.user, request.POST.get("sender") if request.method == "POST" else ""),
     })
 
 
@@ -878,7 +937,8 @@ def mail_preview(request):
         data = {k: getattr(tpl, k) for k in ("subject", "body", "button_text", "button_url")}
         design, name = True, "Alex"
     quote = thread.messages.filter(direction="in").last() if thread else None
-    built = mail.compose(user=request.user, name=name, quote=quote, design=design, **data)
+    sender = mail.pick_sender(request.user, request.POST.get("sender"), thread) if request.method == "POST" else None
+    built = mail.compose(user=request.user, name=name, quote=quote, design=design, signer=sender.name if sender else "", **data)
     if not design:
         return render(request, "hq/mail_preview_plain.html", {"built": built})
     response = HttpResponse(built.html)
@@ -891,7 +951,16 @@ def mail_settings(request):
     """Where copies of new mail go, kept off the inbox page."""
     from .models import MailSettings, MailTemplate
 
+    from . import mail
+    from .models import MailSender
+
     obj = MailSettings.load()
+    mail.studio_sender()  # the team address is always on the list
+    if request.method == "POST" and request.POST.get("action", "").startswith("sender"):
+        if not request.user.is_superuser:
+            messages.error(request, "Only the master admin can change the send-from addresses.")
+            return redirect("hq:mail_settings")
+        return _save_senders(request)
     if request.method == "POST":
         obj.forward_to = "\n".join(a.strip() for a in (request.POST.get("forward_to") or "").replace(",", "\n").splitlines() if "@" in a)
         obj.save()
@@ -900,7 +969,51 @@ def mail_settings(request):
     return render(request, "hq/mail_settings.html", {
         "settings_obj": obj, "nav": "mail", "studio_email": settings.STUDIO["email"],
         "template_count": MailTemplate.objects.count(), "sender": mail_sender(request.user),
+        "mail_senders": MailSender.objects.prefetch_related("users"),
+        "team": User.objects.filter(is_staff=True, is_active=True).order_by("first_name", "username"),
+        "domain": settings.STUDIO["email"].split("@")[-1],
     })
+
+
+def _save_senders(request):
+    """Add, change or remove a send-from address (master admin only)."""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+
+    from . import mail
+    from .models import MailSender
+
+    action = request.POST["action"]
+    domain = settings.STUDIO["email"].split("@")[-1].lower()
+    if action == "sender_add":
+        address = (request.POST.get("email") or "").strip().lower()
+        if "@" not in address:
+            address = f"{address}@{domain}"
+        try:
+            validate_email(address)
+        except ValidationError:
+            messages.error(request, "Check the address.")
+            return redirect("hq:mail_settings")
+        if address.split("@")[-1] != domain:
+            messages.error(request, f"Addresses have to end in @{domain}, the domain HQ sends from.")
+            return redirect("hq:mail_settings")
+        sender, created = MailSender.objects.get_or_create(email=address, defaults={"name": (request.POST.get("name") or "").strip()[:80]})
+        messages.success(request, f"Added {address}." if created else f"{address} is already there.")
+        return redirect("hq:mail_settings")
+    sender = get_object_or_404(MailSender, pk=request.POST.get("id"))
+    if action == "sender_delete":
+        if sender.pk == mail.studio_sender().pk:
+            messages.error(request, "The team address stays.")
+        else:
+            sender.delete()
+            messages.success(request, f"Removed {sender.email}. Mail already sent from it stays in its conversations.")
+        return redirect("hq:mail_settings")
+    sender.name = (request.POST.get("name") or "").strip()[:80]
+    sender.everyone = bool(request.POST.get("everyone"))
+    sender.save(update_fields=["name", "everyone"])
+    sender.users.set(User.objects.filter(pk__in=request.POST.getlist("users"), is_staff=True))
+    messages.success(request, f"Saved {sender.email}.")
+    return redirect("hq:mail_settings")
 
 
 @staff_required

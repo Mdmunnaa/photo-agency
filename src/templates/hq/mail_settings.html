@@ -23,5 +23,39 @@
       </ul>
     </div>
   </div>
+  <div class="col-12">
+    <section class="panel senders" aria-labelledby="senders-title">
+      <div class="panel__head"><h2 id="senders-title">Send-from addresses</h2></div>
+      <p class="side-empty">Who in the team may send from which address. Replies to every address come back to this HQ inbox, so nothing is missed when someone is away. An address with a name (like Matilda) shows as "Matilda from {{ STUDIO.name }}" and is signed with that name; one without a name is signed by whoever writes. {% if not request.user.is_superuser %}Only the master admin can change this.{% endif %}</p>
+      <ul class="senders__list">
+        {% for s in mail_senders %}
+        <li>
+          {% if request.user.is_superuser %}
+          <form method="post" class="senders__row">{% csrf_token %}<input type="hidden" name="action" value="sender_save"><input type="hidden" name="id" value="{{ s.pk }}">
+            <strong class="senders__addr">{{ s.email }}</strong>
+            <label class="senders__name"><span>Name</span><input type="text" name="name" value="{{ s.name }}" maxlength="80" placeholder="Signed by whoever writes"></label>
+            <fieldset class="senders__who"><legend>Who may send</legend>
+              <label><input type="checkbox" name="everyone" value="1"{% if s.everyone %} checked{% endif %}> Everyone</label>
+              {% for u in team %}{% if not u.is_superuser %}<label><input type="checkbox" name="users" value="{{ u.pk }}"{% if u in s.users.all %} checked{% endif %}> {{ u.get_full_name|default:u.username }}</label>{% endif %}{% endfor %}
+              <span class="senders__note">The master admin can always send from it.</span>
+            </fieldset>
+            <span class="senders__tools"><button class="btn-main btn-small" type="submit">Save</button>{% if s.email != STUDIO.email %}<button class="mini-btn mini-btn--danger" type="submit" name="action" value="sender_delete" formnovalidate>Remove</button>{% endif %}</span>
+          </form>
+          {% else %}
+          <div class="senders__row"><strong class="senders__addr">{{ s.email }}</strong><span>{{ s.name|default:"Signed by whoever writes" }}</span><span class="senders__note">{% if s.everyone %}Everyone{% else %}{% for u in s.users.all %}{{ u.get_full_name|default:u.username }}{% if not forloop.last %}, {% endif %}{% empty %}The master admin{% endfor %}{% endif %}</span></div>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% if request.user.is_superuser %}
+      <form method="post" class="senders__add">{% csrf_token %}<input type="hidden" name="action" value="sender_add">
+        <label><span>New address</span><span class="senders__at"><input type="text" name="email" required placeholder="matilda" autocomplete="off"><i>@{{ domain }}</i></span></label>
+        <label><span>Name</span><input type="text" name="name" maxlength="80" placeholder="Matilda"></label>
+        <button class="btn-main btn-small" type="submit">Add the address</button>
+      </form>
+      <p class="side-empty mt-2">A new address also needs a rule in Cloudflare Email Routing that sends its mail to the website's Worker, so replies to it reach HQ.</p>
+      {% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}

@@ -1,0 +1,8 @@
+{% comment %}The address a mail goes out from. Expects `senders` and `chosen_sender`; `id` names the field.{% endcomment %}
+{% if senders|length > 1 %}
+<label class="mail-from"><span>From</span>
+  <select name="sender" id="{{ id|default:'mail-sender' }}" data-mail-sender>
+    {% for s in senders %}<option value="{{ s.pk }}" data-signer="{{ s.name }}"{% if chosen_sender and s.pk == chosen_sender.pk %} selected{% endif %}>{% if s.name %}{{ s.name }} &lt;{{ s.email }}&gt;{% else %}{{ STUDIO.name }} &lt;{{ s.email }}&gt;{% endif %}</option>{% endfor %}
+  </select>
+</label>
+{% elif senders %}<input type="hidden" name="sender" value="{{ senders.0.pk }}">{% endif %}

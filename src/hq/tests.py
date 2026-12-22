@@ -187,6 +187,94 @@ class MailTests(TestCase):
             m.add_attachment(b"\xff\xd8\xff fake jpeg", maintype="image", subtype="jpeg", filename="sample shoe.jpg")
         return m.as_bytes()
 
+    def test_send_from_addresses_and_who_may_use_them(self):
+        from django.core import mail as outbox
+
+        from hq import mail
+        from hq.models import MailSender
+
+        thread = mail.receive(self.raw(attach=False)).thread
+        abdullah = User.objects.create_user("abdullah", "a@example.com", "x", is_staff=True, first_name="Abdullah")
+        matilda = MailSender.objects.create(email="matilda@zenedits.com", name="Matilda")
+        own = MailSender.objects.create(email="abdullah@zenedits.com")
+        own.users.add(abdullah)
+        # A team member gets the team address and their own; the master admin gets every address.
+        self.assertEqual({s.email for s in mail.senders_for(abdullah)}, {"hello@zenedits.com", "abdullah@zenedits.com"})
+        boss = User.objects.create_superuser("master", "m@example.com", "x")
+        self.assertIn(matilda, mail.senders_for(boss))
+        # Abdullah can't borrow Matilda's address: the form falls back to an address he may use.
+        self.client.force_login(abdullah)
+        self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "Hello", "sender": matilda.pk, "seen": thread.messages.last().pk})
+        self.assertEqual(outbox.outbox[-1].from_email, "Zen Edits <hello@zenedits.com>")
+        # The master admin sends as Matilda: her name shows and signs the mail.
+        self.client.force_login(boss)
+        last = thread.messages.last().pk
+        self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "Sure, here's the price.", "sender": matilda.pk, "seen": last})
+        sent = outbox.outbox[-1]
+        self.assertEqual(sent.from_email, "Matilda from Zen Edits <matilda@zenedits.com>")
+        self.assertIn("\nMatilda\nZen Edits", sent.body)
+        self.assertEqual(thread.messages.last().from_email, "matilda@zenedits.com")
+        # The next reply starts from the address the conversation last went out from.
+        self.assertEqual(mail.default_sender(thread, boss), matilda)
+        page = self.client.get(reverse("hq:mail_thread", args=[thread.pk]))
+        self.assertContains(page, f'value="{matilda.pk}" data-signer="Matilda" selected')
+        # The first person to answer looks after the conversation.
+        thread.refresh_from_db()
+        self.assertEqual(thread.assigned_to, abdullah)
+
+    def test_no_reply_on_top_of_a_colleagues(self):
+        from django.core import mail as outbox
+
+        from hq import mail
+
+        thread = mail.receive(self.raw(attach=False)).thread
+        seen = thread.messages.last().pk
+        colleague = User.objects.create_user("abdullah", "a@example.com", "x", is_staff=True, first_name="Abdullah")
+        # Abdullah starts writing: Munna sees it.
+        self.client.force_login(colleague)
+        self.client.post(reverse("hq:mail_live", args=[thread.pk]))
+        self.client.force_login(self.staff)
+        live = self.client.get(reverse("hq:mail_live", args=[thread.pk]), {"seen": seen}).json()
+        self.assertEqual((live["writing"], live["new"]), ("Abdullah", False))
+        # Abdullah sends first.
+        self.client.force_login(colleague)
+        self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "Yes we can.", "seen": seen})
+        self.assertEqual(len(outbox.outbox), 1)
+        # Munna's page still thinks the client's mail is the newest: his reply is held, and kept.
+        self.client.force_login(self.staff)
+        live = self.client.get(reverse("hq:mail_live", args=[thread.pk]), {"seen": seen}).json()
+        self.assertEqual((live["writing"], live["new"], live["new_who"]), ("", True, "Abdullah"))
+        r = self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "Yes, we can do it.", "seen": seen}, follow=True)
+        self.assertEqual(len(outbox.outbox), 1)
+        self.assertContains(r, "Abdullah replied at")
+        self.assertContains(r, "Yes, we can do it.</textarea>")
+        # Having read it, he can still send.
+        newest = thread.messages.last().pk
+        self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "Yes, we can do it.", "seen": newest})
+        self.assertEqual(len(outbox.outbox), 2)
+
+    def test_master_admin_manages_send_from_addresses(self):
+        from hq.models import MailSender
+
+        r = self.client.post(reverse("hq:mail_settings"), {"action": "sender_add", "email": "amelia", "name": "Amelia"}, follow=True)
+        self.assertContains(r, "Only the master admin")
+        self.assertFalse(MailSender.objects.filter(email="amelia@zenedits.com").exists())
+        boss = User.objects.create_superuser("master", "m@example.com", "x")
+        self.client.force_login(boss)
+        self.client.post(reverse("hq:mail_settings"), {"action": "sender_add", "email": "amelia", "name": "Amelia"})
+        amelia = MailSender.objects.get(email="amelia@zenedits.com")
+        self.assertEqual(amelia.name, "Amelia")
+        r = self.client.post(reverse("hq:mail_settings"), {"action": "sender_add", "email": "amelia@gmail.com"}, follow=True)
+        self.assertContains(r, "have to end in @zenedits.com")
+        self.client.post(reverse("hq:mail_settings"), {"action": "sender_save", "id": amelia.pk, "name": "Amelia", "users": [self.staff.pk]})
+        self.assertEqual(list(amelia.users.all()), [self.staff])
+        page = self.client.get(reverse("hq:mail_settings"))
+        self.assertContains(page, "amelia@zenedits.com")
+        self.assertContains(page, "hello@zenedits.com")
+        hello = MailSender.objects.get(email="hello@zenedits.com")
+        self.client.post(reverse("hq:mail_settings"), {"action": "sender_delete", "id": hello.pk})
+        self.assertTrue(MailSender.objects.filter(pk=hello.pk).exists())
+
     def test_parse(self):
         from hq import mail
 

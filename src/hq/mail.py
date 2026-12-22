@@ -9,7 +9,7 @@ import html
 import logging
 import re
 from dataclasses import dataclass
-from email.utils import getaddresses, make_msgid, parseaddr
+from email.utils import formataddr, getaddresses, make_msgid, parseaddr
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -131,6 +131,66 @@ def studio_from():
     return settings.DEFAULT_FROM_EMAIL
 
 
+# ---------- Which of our addresses a mail goes out from ----------
+
+def studio_sender():
+    """The team address (hello@), there for everyone; made the first time it's needed."""
+    from .models import MailSender
+
+    address = parseaddr(settings.DEFAULT_FROM_EMAIL)[1].lower() or settings.STUDIO["email"]
+    sender = MailSender.objects.filter(email__iexact=address).first()
+    if sender is None:
+        sender = MailSender.objects.create(email=address, everyone=True)
+    return sender
+
+
+def senders_for(user):
+    """The addresses this person may send from: all of them for the master admin (a superuser)."""
+    from django.db.models import Q
+
+    from .models import MailSender
+
+    studio_sender()
+    senders = MailSender.objects.all()
+    if not (user and user.is_superuser):
+        senders = senders.filter(Q(everyone=True) | Q(users=user)).distinct()
+    return list(senders.order_by("position", "email"))
+
+
+def from_header(sender):
+    """How the sender shows in the client's inbox: "Matilda from Zen Edits" or just "Zen Edits"."""
+    studio = settings.STUDIO["name"]
+    if sender is None:
+        return settings.DEFAULT_FROM_EMAIL
+    return formataddr((f"{sender.name} from {studio}" if sender.name else studio, sender.email))
+
+
+def default_sender(thread, user, allowed=None):
+    """The address to reply from: the one this conversation last went out from, or the one they wrote
+    to, so the client keeps hearing from the same address; otherwise the team address."""
+    allowed = allowed if allowed is not None else senders_for(user)
+    by_email = {s.email.lower(): s for s in allowed}
+    if thread is not None:
+        last_out = thread.messages.filter(direction=MailMessage.OUT).order_by("-created", "-id").first()
+        if last_out and last_out.from_email.lower() in by_email:
+            return by_email[last_out.from_email.lower()]
+        for msg in thread.messages.filter(direction=MailMessage.IN).order_by("-created", "-id")[:5]:
+            for _name, address in getaddresses([msg.to or "", msg.cc or ""]):
+                if address.lower() in by_email:
+                    return by_email[address.lower()]
+    studio = parseaddr(settings.DEFAULT_FROM_EMAIL)[1].lower()
+    return by_email.get(studio) or (allowed[0] if allowed else None)
+
+
+def pick_sender(user, sender_id, thread=None):
+    """The sender chosen on the form, if this person may use it; else the default one."""
+    allowed = senders_for(user)
+    for sender in allowed:
+        if str(sender.pk) == str(sender_id or ""):
+            return sender
+    return default_sender(thread, user, allowed)
+
+
 # Text like [price] in a template is for the sender to fill in; mail isn't sent while any is left.
 PLACEHOLDER = re.compile(r"\[[a-z][a-z0-9 ,/'-]{0,40}\]", re.IGNORECASE)
 LOGO = "img/email-logo.png"
@@ -186,15 +246,16 @@ class Composed:
     stored: str  # what HQ keeps and shows: the message and its button, without signature or quote
 
 
-def compose(*, user, body, subject="", button_text="", button_url="", name="", quote=None, design=True):
-    """Build an email from HQ: {name} filled in, button, signature, and the mail being answered quoted under it."""
+def compose(*, user, body, subject="", button_text="", button_url="", name="", quote=None, design=True, signer=""):
+    """Build an email from HQ: {name} filled in, button, signature, and the mail being answered quoted under it.
+    `signer` is the name to sign with when the mail goes out from a named address (like Matilda)."""
     studio = settings.STUDIO
     first = (name.split() or ["there"])[0]
     body = (body or "").replace("{name}", first).strip()
     subject = (subject or "").replace("{name}", first).strip()
     button = (button_text.strip(), button_url.strip()) if (button_text or "").strip() and (button_url or "").strip() else None
     site = studio["site_url"].rstrip("/")
-    sender = sender_name(user)
+    sender = signer or sender_name(user)
     # A short last line like "Best regards," stays at the end, after the button, right above the name.
     parts = [p for p in re.split(r"\n\s*\n", body) if p.strip()]
     closing = parts.pop() if button and len(parts) > 1 and SIGN_OFF.match(parts[-1].strip()) else ""
@@ -227,15 +288,17 @@ def email_context():
     return {"STUDIO": settings.STUDIO, "site_url": site, "site_host": site.split("//")[-1], "logo": site + static(LOGO)}
 
 
-def send(thread, user, body, files=(), subject=None, to=None, button_text="", button_url="", design=True):
-    """Send a reply in a thread (or the first mail of a new one). Raises if the email service refuses."""
+def send(thread, user, body, files=(), subject=None, to=None, button_text="", button_url="", design=True, sender=None):
+    """Send a reply in a thread (or the first mail of a new one), from `sender` (one of our addresses;
+    the default one if not given). Raises if the email service refuses."""
+    sender = sender or default_sender(thread, user)
     last_in = thread.messages.filter(direction=MailMessage.IN).last()
     if subject is None:
         subject = thread.subject if REPLY_PREFIX.match(thread.subject or "") else f"Re: {thread.subject}"
     to = to or thread.contact_email
     built = compose(
         user=user, body=body, subject=subject, button_text=button_text, button_url=button_url,
-        name=person_name(to, thread.contact_name), quote=last_in, design=design,
+        name=person_name(to, thread.contact_name), quote=last_in, design=design, signer=sender.name if sender else "",
     )
     domain = settings.STUDIO["site_url"].split("//")[-1].strip("/") or "zenedits.com"
     message_id = make_msgid(domain=domain)
@@ -243,7 +306,7 @@ def send(thread, user, body, files=(), subject=None, to=None, button_text="", bu
     if last_in and last_in.message_id:
         headers["In-Reply-To"] = last_in.message_id
         headers["References"] = f"{last_in.references} {last_in.message_id}".strip()
-    mail = EmailMultiAlternatives(built.subject, built.text, studio_from(), [to], headers=headers)
+    mail = EmailMultiAlternatives(built.subject, built.text, from_header(sender), [to], headers=headers)
     if built.html:
         mail.attach_alternative(built.html, "text/html")
     stored = []
@@ -254,14 +317,16 @@ def send(thread, user, body, files=(), subject=None, to=None, button_text="", bu
     mail.send()
     now = timezone.now()
     message = MailMessage.objects.create(
-        thread=thread, direction=MailMessage.OUT, from_email=parseaddr(studio_from())[1], from_name=settings.STUDIO["name"],
+        thread=thread, direction=MailMessage.OUT, from_email=parseaddr(from_header(sender))[1], from_name=parseaddr(from_header(sender))[0],
         to=to, subject=built.subject, body=built.stored, html=built.html, message_id=message_id,
         in_reply_to=headers.get("In-Reply-To", ""), references=headers.get("References", ""), sent_by=user, created=now,
     )
     for name, content_type, content in stored:
         key = default_storage.save(f"mail/{message.pk}/{get_valid_filename(name) or 'file'}", ContentFile(content))
         MailAttachment.objects.create(message=message, name=name[:255], key=key, size=len(content), content_type=content_type[:120])
-    MailThread.objects.filter(pk=thread.pk).update(last_at=now, unread=False, archived=False)
+    MailThread.objects.filter(pk=thread.pk).update(last_at=now, unread=False, archived=False, replying_by=None, replying_at=None)
+    # The first person to answer looks after the conversation, unless someone already does.
+    MailThread.objects.filter(pk=thread.pk, assigned_to__isnull=True).update(assigned_to=user)
     return message
 
 

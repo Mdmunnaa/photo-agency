@@ -3,7 +3,7 @@
 {% block content %}
 <p class="crumb"><a href="{% url 'hq:mail' %}">Email</a></p>
 <div class="app-head">
-  <div><h1 class="app-title">New email</h1><p class="app-lead">To one person. Sent from {{ from_email }} with the Zen Edits logo and your signature; their reply comes back to HQ and to your own inbox.</p></div>
+  <div><h1 class="app-title">New email</h1><p class="app-lead">To one person, with the Zen Edits logo and a signature; their reply comes back to HQ and to your own inbox.</p></div>
   <a class="mini-btn" href="{% url 'hq:mail_templates' %}">Templates</a>
 </div>
 {% if not sending_ready %}{% include "hq/_sending_setup.html" %}{% endif %}
@@ -17,6 +17,7 @@
   </div>
   {% endif %}
   <div class="row g-3">
+    {% if senders|length > 1 %}<div class="col-12">{% include "hq/_mail_from.html" with id="new-sender" %}</div>{% elif senders %}<input type="hidden" name="sender" value="{{ senders.0.pk }}">{% endif %}
     <div class="col-12"><label class="form-label" for="mail-to">To</label><input id="mail-to" type="email" name="to" value="{{ form.to }}" required autocomplete="off" placeholder="name@company.com"></div>
     <div class="col-12"><label class="form-label" for="mail-subject">Subject</label><input id="mail-subject" type="text" name="subject" value="{{ form.subject }}" required maxlength="200"></div>
     <div class="col-12">

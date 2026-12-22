@@ -1323,3 +1323,63 @@ document.querySelectorAll("[data-mail-files]").forEach(function (input) {
   setInterval(check, 60000);
   document.addEventListener("visibilitychange", check);
 })();
+
+/* HQ Email, one conversation: show when a colleague is writing a reply or a new message came in,
+   and tell the others while you write. Your text is kept if you reload to read the new message. */
+(function () {
+  var live = document.querySelector("[data-mail-live]");
+  var form = document.querySelector("[data-mail-reply]");
+  if (!live || !form) return;
+  var url = live.dataset.url, seen = live.dataset.seen;
+  var text = live.querySelector("[data-mail-live-text]"), show = live.querySelector("[data-mail-live-show]");
+  var box = form.querySelector("textarea[name=body]");
+  var token = (form.querySelector("[name=csrfmiddlewaretoken]") || {}).value || "";
+  var key = "hq-reply-" + form.dataset.mailThread;
+  try {
+    var kept = sessionStorage.getItem(key);
+    if (kept && box && !box.value) box.value = kept;
+    sessionStorage.removeItem(key);
+  } catch (e) { /* storage can be off */ }
+
+  function render(data) {
+    var parts = [];
+    if (data.writing) parts.push(data.writing + " is writing a reply right now.");
+    if (data.new) parts.push(data.new_out ? data.new_who + " just replied." : "New mail from " + data.new_who + ".");
+    live.hidden = !parts.length;
+    live.classList.toggle("is-new", !!data.new);
+    text.textContent = parts.join(" ");
+    show.hidden = !data.new;
+  }
+  function check() {
+    if (document.hidden) return;
+    fetch(url + "?seen=" + encodeURIComponent(seen), { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) { if (data) render(data); })
+      .catch(function () {});
+  }
+  function ping(stop) {
+    var body = new FormData();
+    body.append("csrfmiddlewaretoken", token);
+    if (stop) body.append("stop", "1");
+    fetch(url, { method: "POST", body: body, credentials: "same-origin" }).catch(function () {});
+  }
+  var lastPing = 0;
+  if (box) {
+    box.addEventListener("input", function () {
+      var now = Date.now();
+      if (box.value.trim() && now - lastPing > 15000) { lastPing = now; ping(false); }
+      if (!box.value.trim() && lastPing) { lastPing = 0; ping(true); }
+    });
+  }
+  form.addEventListener("submit", function (event) {
+    if (event.submitter && event.submitter.getAttribute("formaction")) return;  // the preview button
+    try { sessionStorage.removeItem(key); } catch (e) { /* ignore */ }
+  });
+  show.addEventListener("click", function () {
+    try { if (box && box.value.trim()) sessionStorage.setItem(key, box.value); } catch (e) { /* ignore */ }
+    location.reload();
+  });
+  check();
+  setInterval(check, 8000);
+  document.addEventListener("visibilitychange", check);
+})();
