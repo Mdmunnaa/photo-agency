@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load studio_tags %}
 {% block title %}{{ service.seo_title|default:service.title }} | {{ STUDIO.name }}{% endblock %}
-{% block schema %}{% service_schema service %}{% endblock %}
+{% block schema %}{% service_schema service %}{% url 'studio:services' as services_url %}{% breadcrumb_schema "Services" services_url service.title request.path %}{% faq_pairs_schema faqs %}{% endblock %}
 {% block description %}{{ service.meta_description|default:service.summary }}{% if service.from_price is not None %} From {{ service.from_price|usd }} per photo.{% endif %}{% endblock %}
 {% block og_title %}{{ service.title }} | {{ STUDIO.name }}{% endblock %}
 {% block og_description %}{{ service.summary }}{% endblock %}
@@ -73,6 +73,33 @@
   </div>
 </section>
 {% endif %}
+
+{% if more_template %}{% include more_template %}{% endif %}
+
+{% if faqs %}
+<section class="sec sec--alabaster" id="questions">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">Questions about {{ service.title|lower }}</h2>
+        <p class="sec-lead">Something else? <a href="{% url 'studio:contact' %}">Ask us</a>, or read the <a href="{% url 'studio:faq' %}">full FAQ</a>.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="qa">
+          {% for q, a in faqs %}
+          <details class="qa__item"{% if forloop.first %} open{% endif %}>
+            <summary>{{ q }}</summary>
+            <p>{{ a }}</p>
+          </details>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if guides %}{% include "studio/guides/_cards.html" with guides=guides title="Guides on this" %}{% endif %}
 
 <section class="sec sec--paper">
   <div class="container-xl">

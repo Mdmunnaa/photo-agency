@@ -185,7 +185,7 @@ class SiteTests(TestCase):
         Service.objects.all().delete()
         url = reverse("setup_admin", args=["a-long-setup-token-123"])
         self.assertRedirects(self.client.get(url), reverse("admin:index"), fetch_redirect_response=False)
-        self.assertEqual(Service.objects.count(), 6)
+        self.assertEqual(Service.objects.count(), 7)
         self.assertContains(self.client.get(url), "Add an admin account")
 
     def test_trial_files_are_private(self):
@@ -450,7 +450,7 @@ class StartingPriceTests(TestCase):
 
     def test_prices_follow_the_admin(self):
         from .models import ServicePrice
-        ServicePrice.objects.filter(label="Background removal").update(simple="0.40")
+        ServicePrice.objects.filter(service__slug="background-removal").update(simple="0.40")
         res = self.client.get(reverse("studio:home"))
         self.assertContains(res, "<b>From $0.40</b>", html=False)
 
@@ -475,11 +475,14 @@ class SearchTests(TestCase):
 
     def test_service_page_has_its_search_title_description_and_schema(self):
         res = self.client.get(reverse("studio:service_detail", args=["clipping-path"]))
-        self.assertContains(res, "<title>Clipping Path &amp; Background Removal Service | Zen Edits</title>", html=False)
-        self.assertContains(res, "image masking for hair and fur")
-        self.assertContains(res, "From $0.30 per photo.")
+        self.assertContains(res, "<title>Clipping Path Service: Hand-Drawn in Photoshop | Zen Edits</title>", html=False)
+        self.assertContains(res, "From $0.50 per photo.")
         self.assertContains(res, '"@type": "Service"')
-        self.assertContains(res, '"price": "0.30"')
+        self.assertContains(res, '"price": "0.50"')
+        res = self.client.get(reverse("studio:service_detail", args=["background-removal"]))
+        self.assertContains(res, "<title>Background Removal Service for Product Photos | Zen Edits</title>", html=False)
+        self.assertContains(res, "From $0.30 per photo.")
+        self.assertContains(res, "Hair, fur and see-through products")
 
     def test_every_page_describes_the_studio(self):
         res = self.client.get(reverse("studio:home"))
@@ -674,3 +677,94 @@ class AuditTests(TestCase):
         self.assertRedirects(res, reverse("studio:contact_thanks"))
         page = self.client.get(reverse("studio:contact"))
         self.assertContains(page, 'class="hp-wrap"')
+
+
+class SeoPageTests(TestCase):
+    """The landing pages, guides and the extra text on service pages."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_studio", stdout=open("/dev/null", "w"))
+
+    def setUp(self):
+        from . import middleware
+        middleware.clear()
+
+    def schema_types(self, res):
+        import json
+        import re
+
+        types = []
+        for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', res.content.decode(), re.S):
+            data = json.loads(block)  # every block must be valid JSON
+            types.append(data.get("@type"))
+        return types
+
+    def test_landing_pages(self):
+        for name, title in (("product_photo_editing", "Product Photo Editing Service for E-commerce"),
+                            ("clothing_photo_editing", "Clothing Photo Editing for Fashion Brands")):
+            with self.subTest(page=name):
+                res = self.client.get(reverse(f"studio:{name}"))
+                self.assertContains(res, f"<title>{title} | Zen Edits</title>", html=False)
+                self.assertEqual(self.schema_types(res).count("FAQPage"), 1)
+                self.assertIn("BreadcrumbList", self.schema_types(res))
+
+    def test_guides(self):
+        from .content import GUIDES
+
+        index = self.client.get(reverse("studio:guides"))
+        for guide in GUIDES:
+            with self.subTest(guide=guide["slug"]):
+                self.assertContains(index, reverse("studio:guide_detail", args=[guide["slug"]]))
+                res = self.client.get(reverse("studio:guide_detail", args=[guide["slug"]]))
+                self.assertContains(res, f"<title>{guide['seo_title']} | Zen Edits</title>", html=False)
+                self.assertLessEqual(len(guide["description"]), 160)
+                types = self.schema_types(res)
+                self.assertIn("Article", types)
+                self.assertIn("BreadcrumbList", types)
+        self.assertEqual(self.client.get("/guides/no-such-guide/").status_code, 404)
+
+    def test_every_service_has_its_extra_text_and_questions(self):
+        from .content import SERVICE_FAQS
+        from .models import Service
+
+        for service in Service.objects.filter(is_active=True):
+            with self.subTest(service=service.slug):
+                res = self.client.get(service.get_absolute_url())
+                self.assertIn(service.slug, SERVICE_FAQS)
+                self.assertIn("FAQPage", self.schema_types(res))
+                self.assertContains(res, 'class="longform"')
+
+    def test_new_pages_are_in_the_sitemap_and_linked(self):
+        sitemap = self.client.get("/sitemap.xml").content.decode()
+        for path in ("/product-photo-editing/", "/clothing-photo-editing/", "/guides/",
+                     "/guides/amazon-product-image-requirements/", "/services/background-removal/"):
+            self.assertIn(path, sitemap)
+        home = self.client.get(reverse("studio:home"))
+        self.assertContains(home, 'href="/guides/"')
+        self.assertContains(home, 'href="/product-photo-editing/"')
+
+    def test_account_pages_ask_not_to_be_indexed(self):
+        self.assertContains(self.client.get(reverse("portal:login")), '<meta name="robots" content="noindex, follow">', html=False)
+        self.assertContains(self.client.get(reverse("portal:signup")), '<meta name="robots" content="noindex, follow">', html=False)
+        robots = self.client.get("/robots.txt").content.decode()
+        self.assertNotIn("Disallow: /account/", robots)
+        self.assertNotIn('"href_matches":"/*"', self.client.get(reverse("studio:home")).content.decode())
+
+    def test_internal_links_on_new_pages_work(self):
+        import re
+
+        from .content import GUIDES
+
+        pages = ["/product-photo-editing/", "/clothing-photo-editing/", "/guides/"]
+        pages += [reverse("studio:guide_detail", args=[g["slug"]]) for g in GUIDES]
+        pages += ["/services/clipping-path/", "/services/background-removal/", "/services/ghost-mannequin/"]
+        seen = set()
+        for page in pages:
+            body = self.client.get(page).content.decode()
+            for href in re.findall(r'href="(/[^"#?]*)', body):
+                if href in seen or href.startswith(("/static/", "/media/", "/account/google")):
+                    continue
+                seen.add(href)
+                with self.subTest(link=href, page=page):
+                    self.assertIn(self.client.get(href).status_code, (200, 302), href)

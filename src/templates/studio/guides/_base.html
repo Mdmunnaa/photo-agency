@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load studio_tags %}
+{% block title %}{{ guide.seo_title }} | {{ STUDIO.name }}{% endblock %}
+{% block description %}{{ guide.description }}{% endblock %}
+{% block og_title %}{{ guide.title }}{% endblock %}
+{% block og_description %}{{ guide.description }}{% endblock %}
+{% block schema %}{% article_schema guide request.path %}{% url 'studio:guides' as guides_url %}{% breadcrumb_schema "Guides" guides_url guide.title request.path %}{% block guide_schema %}{% endblock %}{% endblock %}
+
+{% block content %}
+<section class="page-hero page-hero--guide">
+  <div class="container-xl">
+    <p class="crumb"><a href="{% url 'studio:guides' %}">Guides</a></p>
+    <h1 class="page-hero__title">{{ guide.title }}</h1>
+    <p class="page-hero__lead">{{ guide.lead }}</p>
+    <p class="guide-meta">By the {{ STUDIO.name }} retouching team. Updated <time datetime="{{ guide.updated|date:'Y-m-d' }}">{{ guide.updated|date:"j F Y" }}</time>.</p>
+  </div>
+</section>
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-8">
+        <article class="longform longform--guide">{% block guide_body %}{% endblock %}</article>
+      </div>
+      <aside class="col-lg-4">
+        <div class="guide-aside">
+          <h2 class="guide-aside__title">Let us edit them</h2>
+          <p>Send 1 photo and get it back edited, free. Our own team, by hand in Photoshop, usually back in 24 hours.</p>
+          <a class="btn-main" href="{% url 'studio:free_test' %}">Try 1 photo free</a>
+          {% if related_services %}
+          <h3 class="guide-aside__sub">Services for this</h3>
+          <ul class="guide-aside__list">
+            {% for s in related_services %}<li><a href="{{ s.get_absolute_url }}">{{ s.title }}</a>{% if s.from_price is not None %} <span>from {{ s.from_price|usd }}</span>{% endif %}</li>{% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% include "studio/guides/_cards.html" with guides=more_guides title="More guides" %}
+{% endblock %}

@@ -5,6 +5,15 @@
 
 {% block content %}
 {% include "partials/page_hero.html" with title="Photo editing services" lead="Everything is done by hand in Photoshop, checked by a second retoucher, and sent back in the file format you need." %}
+<section class="sec sec--paper sec--tight">
+  <div class="container-xl">
+    <div class="guide-cards">
+      <a class="guide-card" href="{% url 'studio:product_photo_editing' %}"><span class="guide-card__title">Product photo editing</span><span class="guide-card__text">For online stores: Amazon, Shopify, eBay and your own site.</span><span class="link-arrow">For product photos</span></a>
+      <a class="guide-card" href="{% url 'studio:clothing_photo_editing' %}"><span class="guide-card__title">Clothing photo editing</span><span class="guide-card__text">For fashion brands: ghost mannequin, color and on-model.</span><span class="link-arrow">For clothing photos</span></a>
+      <a class="guide-card" href="{% url 'studio:outsourcing' %}"><span class="guide-card__title">Outsourcing for studios and agencies</span><span class="guide-card__text">White label, your style guide, bulk batches and monthly invoicing.</span><span class="link-arrow">For agencies</span></a>
+    </div>
+  </div>
+</section>
 
 <section class="sec sec--paper">
   <div class="container-xl">

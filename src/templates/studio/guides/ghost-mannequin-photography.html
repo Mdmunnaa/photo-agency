@@ -1,0 +1,52 @@
+{% extends "studio/guides/_base.html" %}
+{% load studio_tags %}
+{% block guide_body %}
+<p>Ghost mannequin photography, also called invisible mannequin or hollow man, shows clothing with the shape and fit it has when worn, but with no model or mannequin in the photo. It is the standard look for many fashion stores because it keeps the attention on the garment and costs far less than a model shoot. The effect is made in editing, but how you shoot decides how real it looks.</p>
+
+<h2 id="how-it-works">How the effect works</h2>
+<p>The garment is photographed on a mannequin. Then the inside of the garment, usually the back of the neck with the label, is photographed separately. In Photoshop the mannequin is removed and the inside photo is placed into the opening, so the collar shows its back and the garment looks hollow. For trousers or sleeves the same is done with the waistband or cuffs.</p>
+
+<h2 id="gear">What you need</h2>
+<ul>
+  <li><strong>A mannequin with removable parts.</strong> A detachable neck, chest plate or arms makes it easy to shoot the inside without moving the garment.</li>
+  <li><strong>A camera on a tripod</strong> with a lens that doesn't distort, around 50 to 100 mm on a full-frame camera.</li>
+  <li><strong>Even, soft light</strong>, such as two softboxes at 45 degrees, and a white or light grey backdrop.</li>
+  <li><strong>Pins and clips</strong> to shape the garment at the back, where the camera can't see them.</li>
+</ul>
+
+<h2 id="shots">The shots to take</h2>
+<ol>
+  <li><strong>Front.</strong> Garment on the mannequin, buttoned and shaped, shot straight on at chest height.</li>
+  <li><strong>Inside back of the neck.</strong> Without moving the camera, remove the mannequin's neck piece (or turn the garment inside out on the mannequin) and shoot the inside of the collar with the label.</li>
+  <li><strong>Back,</strong> if your store shows it, with the same setup.</li>
+  <li><strong>Details:</strong> sleeves, cuffs, waistband or the inside of a jacket, as needed.</li>
+</ol>
+<p>Keep the camera, lens, light and exposure exactly the same for all of them. If the inside shot is lit differently or taken from a different height, the join will show.</p>
+
+<h2 id="tips">Shooting tips that save editing time</h2>
+<ul>
+  <li>Steam the garment first. Wrinkles are much quicker to remove before the shoot than after.</li>
+  <li>Pin at the back to fit the garment to the mannequin, so it doesn't hang loose at the sides.</li>
+  <li>Remove lint and loose threads with a roller between shots.</li>
+  <li>Shoot every item at the same height and distance, so the whole collection lines up on a category page.</li>
+  <li>Shoot one color of a style perfectly; the other colors can be made from it in editing.</li>
+</ul>
+
+<h2 id="editing">What happens in editing</h2>
+<ol>
+  <li>The garment is cut out from the background and the mannequin.</li>
+  <li>The inside neck photo is aligned with the front and blended in.</li>
+  <li>Fabric hidden by pins or the mannequin is rebuilt, and both sides are evened out.</li>
+  <li>Lint, dust and creases are cleaned, colors are matched to the real garment, and the background is set to white.</li>
+  <li>The crop and margins are matched to the rest of the collection.</li>
+</ol>
+<p>Done well, each photo takes an experienced retoucher some time, which is why many brands send this part out. Our <a href="{% url 'studio:service_detail' 'ghost-mannequin' %}">ghost mannequin service</a> covers all of it, and <a href="{% url 'studio:service_detail' 'color-correction' %}">color variants</a> can turn one shot into every color you sell.</p>
+
+<h2 id="mistakes">Common mistakes</h2>
+<ul>
+  <li>Moving the camera between the front and the inside shot.</li>
+  <li>A mannequin that is too big or too small, so the garment stretches or sags.</li>
+  <li>Hard light that leaves a shadow of the mannequin inside the collar.</li>
+  <li>Forgetting the inside shot, so the label and back of the neck have to be invented.</li>
+</ul>
+{% endblock %}

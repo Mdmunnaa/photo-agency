@@ -1,0 +1,32 @@
+{% load studio_tags %}
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">Done by hand, not one click</h2>
+        <p class="sec-lead">Automatic background removers are fast. They are also where most rejected marketplace photos come from.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="longform">
+          <p>One-click tools guess where the product ends. On a plain box the guess is fine. On real catalogs it leaves a grey halo along the edge, cuts off thin straps and cables, fills in gaps that should be see-through, and turns the white slightly off-white. Each of those shows up at 100% zoom on a product page, and an off-white background is enough for Amazon to flag a main image.</p>
+          <p>We cut every product out by hand in Photoshop: hard edges with the Pen tool, soft edges with a mask. Then a second person checks each photo at 200% and confirms the background really is #FFFFFF.</p>
+
+          <h3>The backgrounds we deliver</h3>
+          <ul>
+            <li><strong>Pure white</strong> (#FFFFFF, RGB 255, 255, 255) for Amazon, eBay, Google Shopping and most online stores.</li>
+            <li><strong>Transparent</strong> PNG or WebP, ready to place on any color or layout.</li>
+            <li><strong>A color or a backdrop you choose</strong>, matched across the whole batch.</li>
+            <li><strong>Layered PSD</strong> with the product on its own layer, if your designer wants to keep working on it.</li>
+          </ul>
+
+          <h3>Hair, fur and see-through products</h3>
+          <p>A path can't follow loose hair, fur, feathers or lace. For those we use image masking: the edge is built from the photo's own channels and refined by brush, so single hairs stay and the background between them goes. Glass, bottles and clear plastic keep their transparency and the light inside them. These photos take longer and are priced as complex.</p>
+
+          <h3>Ready for the store it's going to</h3>
+          <p>Tell us where the photos will be used and we size them for it: the product filling the frame for an Amazon main image, square images for Shopify themes, or your own margins and canvas size. Every photo in the batch gets the same crop and alignment. Our <a href="{% url 'studio:guide_detail' 'amazon-product-image-requirements' %}">Amazon image checklist</a> and our guide to <a href="{% url 'studio:guide_detail' 'white-background-product-photos' %}">white background product photos</a> cover the details.</p>
+          <p>If you also want a soft shadow or a reflection under the product, add <a href="{% url 'studio:service_detail' 'shadows-and-reflections' %}">shadows</a> to the job. If you need the outline saved in the file for later use, ask for a <a href="{% url 'studio:service_detail' 'clipping-path' %}">clipping path</a>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

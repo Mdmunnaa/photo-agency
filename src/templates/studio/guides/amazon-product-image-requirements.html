@@ -1,0 +1,63 @@
+{% extends "studio/guides/_base.html" %}
+{% load studio_tags %}
+{% block guide_body %}
+<p>Amazon shows your main image in search results next to everyone else's, so it holds that image to strict rules. A main image that breaks them can get the listing suppressed until you upload a new one. The other images have more freedom, but still have to show the real product. Below is the checklist we work through when we edit photos for Amazon sellers, with a way to check each point.</p>
+<p class="note">Amazon updates its rules and some categories have their own. This page was checked in {{ guide.updated|date:"F Y" }}; always confirm the current rules for your category in Seller Central (links at the end).</p>
+
+<h2 id="main-image">Main image rules</h2>
+<ul class="checks">
+  <li><strong>Pure white background.</strong> RGB 255, 255, 255 (#FFFFFF). Light grey or cream is not white to Amazon's checks.</li>
+  <li><strong>The product fills about 85% of the frame.</strong> Small products floating in a lot of white space look tiny in search results.</li>
+  <li><strong>The whole product is in the picture.</strong> Nothing cut off by the edge of the frame. Jewelry such as necklaces is a common exception.</li>
+  <li><strong>A real photo of the product for sale.</strong> No drawings, illustrations, 3D mockups or placeholder images.</li>
+  <li><strong>Nothing added on top.</strong> No text, logos, badges, borders, color blocks, watermarks or inset images.</li>
+  <li><strong>No props or extras you don't sell.</strong> Accessories that aren't included would confuse buyers about what arrives.</li>
+  <li><strong>The quantity you sell.</strong> One unit, or exactly the items in the pack.</li>
+</ul>
+
+<h2 id="technical">Technical file requirements</h2>
+<table class="level-table">
+  <tbody>
+    <tr><th scope="row">Size</th><td>1,000 pixels or more on the longest side so shoppers can zoom; up to 10,000 pixels. We usually deliver 2,000 pixels or more.</td></tr>
+    <tr><th scope="row">File type</th><td>JPEG is preferred. TIFF and PNG are accepted too.</td></tr>
+    <tr><th scope="row">Color</th><td>RGB. Colors in the photo must match the product.</td></tr>
+    <tr><th scope="row">Quality</th><td>Sharp, in focus, no pixelation or jagged edges.</td></tr>
+    <tr><th scope="row">How many</th><td>Amazon recommends at least six images and a video per product.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="other-images">The other images</h2>
+<p>Images after the main one can show the product from other angles, in use, at scale next to something familiar, and close up on details. Lifestyle photos and images with short callouts are common on additional images, but category rules differ, so check yours. The product still has to be the real one, and the color still has to match.</p>
+<p>A strong set for most products: the main image, two or three angles, a close-up of the material or a key detail, one in-use or lifestyle photo, and one that shows size or what's in the box.</p>
+
+<h2 id="clothing">Clothing has its own rules</h2>
+<p>For clothing, Amazon has a separate style guide. Adult clothing main images are generally expected on a model, while children's clothing and accessories can be shown off a model, and the full garment has to be visible from the front. If you sell apparel, read the clothing guidelines before your shoot, and see our page on <a href="{% url 'studio:clothing_photo_editing' %}">clothing photo editing</a>.</p>
+
+<h2 id="check">How to check your images before uploading</h2>
+<ol>
+  <li><strong>White:</strong> in Photoshop, open the Info panel and move the cursor over the background. Every point should read 255, 255, 255. Faster: add a Threshold adjustment layer and drag it to 255; anything that isn't pure white turns black, so grey patches and shadows jump out.</li>
+  <li><strong>Fill:</strong> draw a selection around the product and compare its size to the canvas. Crop so the product takes up most of the frame, with a small even margin.</li>
+  <li><strong>Edges:</strong> view at 200%. Look for a grey or colored line along the edge (a halo), and for background left in gaps such as handles or straps.</li>
+  <li><strong>Size:</strong> Image &gt; Image Size: the longest side should be at least 1,000 pixels, ideally 2,000 or more.</li>
+  <li><strong>Color:</strong> compare the photo with the product in daylight. If the color is off, fix it before upload; color is one of the most common reasons for returns.</li>
+</ol>
+
+<h2 id="common-problems">Why main images get rejected</h2>
+<ul>
+  <li>An off-white background after a quick one-click background removal.</li>
+  <li>A logo, a "best seller" badge or a promotional line added to the main image.</li>
+  <li>Props, a hand, or a second product color in the main image.</li>
+  <li>The product cut off at the edge, or too small in the frame.</li>
+  <li>A rendering or mockup instead of a photo.</li>
+</ul>
+
+<h2 id="how-we-help">How we prepare photos for Amazon</h2>
+<p>We <a href="{% url 'studio:service_detail' 'background-removal' %}">remove the background</a> by hand and set it to pure #FFFFFF, crop every photo so the product fills the frame the same way across your catalog, deliver JPEGs at the size you choose, and keep a layered file in case you need changes. If you want depth without breaking the rules for your category, we can add a <a href="{% url 'studio:service_detail' 'shadows-and-reflections' %}">soft shadow</a> to the additional images. Colors are matched to your reference with <a href="{% url 'studio:service_detail' 'color-correction' %}">color correction</a>.</p>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><a href="https://sellercentral.amazon.com/help/hub/reference/external/G1881" rel="noopener" target="_blank">Amazon Seller Central: Product image requirements</a></li>
+  <li><a href="https://sellercentral.amazon.com/gp/help/external/G9FUUH87RBNXGKB7" rel="noopener" target="_blank">Amazon Seller Central: Technical image file requirements</a></li>
+  <li><a href="https://sellercentral.amazon.com/gp/help/external/G200498950" rel="noopener" target="_blank">Amazon Seller Central: Image guidelines for clothing</a></li>
+</ul>
+{% endblock %}

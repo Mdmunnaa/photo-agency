@@ -1,0 +1,42 @@
+{% extends "studio/guides/_base.html" %}
+{% load studio_tags %}
+{% block guide_body %}
+<p>All three take a product off its background. The difference is how the edge is made and what you get back: a finished photo, a reusable outline, or a mask that keeps soft detail like hair. Picking the right one means you don't pay for more than you need, and you don't get edges that look cut out with scissors.</p>
+
+<h2 id="clipping-path">What is a clipping path?</h2>
+<p>A clipping path is a vector outline drawn around the product with Photoshop's Pen tool and saved inside the file. Everything inside the path is kept; everything outside is hidden. Because it is a path, the edge stays sharp at any size, and the outline can be used again whenever the product needs a new background or goes into a print layout.</p>
+<p>It suits products with hard, clear edges: electronics, furniture, packaging, shoes, bottles, tools. It does not suit hair, fur or fluffy fabric, because a path can only follow a line, not thousands of loose strands.</p>
+
+<h2 id="background-removal">What is background removal?</h2>
+<p>Background removal is the finished result: the product on pure white, on transparent, or on a new color. To get there, the editor may use a path, a mask or both. If you only need a photo for an online store and won't edit it again, this is usually all you need, and it is the cheapest of the three.</p>
+
+<h2 id="image-masking">What is image masking?</h2>
+<p>Image masking builds the edge from the photo itself instead of drawing it. The editor uses the image's color channels and refines the result by brush, so single hairs, fur, feathers, lace, smoke or the soft edge of a plush toy are kept. Masking is also how glass and clear plastic keep their transparency. It takes the longest and costs the most, and it is the only way to get natural edges on those subjects.</p>
+
+<h2 id="compare">Side by side</h2>
+<div class="table-wrap">
+<table class="level-table">
+  <thead><tr><th scope="col"></th><th scope="col">Clipping path</th><th scope="col">Background removal</th><th scope="col">Image masking</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">What you get</th><td>The outline, saved in a PSD or TIFF</td><td>The photo on white, transparent or a color</td><td>A mask that keeps soft edges</td></tr>
+    <tr><th scope="row">Best for</th><td>Hard-edged products reused in print and layouts</td><td>Online store and marketplace photos</td><td>Hair, fur, lace, glass, fluffy products</td></tr>
+    <tr><th scope="row">Reusable later</th><td>Yes, the path stays in the file</td><td>Only if you also keep a layered file</td><td>Yes, in the layered file</td></tr>
+    <tr><th scope="row">Relative price</th><td>Medium</td><td>Lowest</td><td>Highest</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="which">Which one do your photos need?</h2>
+<ul>
+  <li><strong>Selling on Amazon, eBay or Shopify, hard-edged products:</strong> background removal on pure white. See our <a href="{% url 'studio:guide_detail' 'amazon-product-image-requirements' %}">Amazon image checklist</a>.</li>
+  <li><strong>Catalog, packaging, or a designer will place the products:</strong> a clipping path, so the outline travels with the file.</li>
+  <li><strong>Models, pets, wigs, plush, fur trims or glassware:</strong> image masking for those edges, often combined with a path for the hard parts.</li>
+  <li><strong>Different colors of one product:</strong> separate paths for the parts that change, then <a href="{% url 'studio:service_detail' 'color-correction' %}">color variants</a>.</li>
+</ul>
+
+<h2 id="ai-tools">What about automatic background removers?</h2>
+<p>One-click tools are fine for a quick social post. For a product catalog they often leave a thin grey halo, close gaps that should be see-through, cut off thin parts like cables, laces or straps, and turn the white slightly grey. Those problems are small on a phone screen and obvious on a product page where shoppers zoom in. They also can't give you a clean, editable path. If a tool gets 80% of your photos right, the other 20% are usually the ones customers notice.</p>
+
+<h2 id="price">Why the price changes with the product</h2>
+<p>Editors price cutouts by how long the edge takes. A phone is a few straight lines. A bicycle has dozens of holes, spokes and cables. That is why studios quote by complexity: simple, medium or complex. Our <a href="{% url 'studio:pricing' %}">pricing page</a> shows examples of each level, and a free test tells you which level your photos are.</p>
+{% endblock %}

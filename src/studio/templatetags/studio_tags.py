@@ -235,3 +235,51 @@ def faq_schema(groups):
             for q in questions
         ],
     })
+
+
+@register.simple_tag
+def faq_pairs_schema(pairs):
+    """FAQ data for a list of (question, answer) pairs written in code (studio/content.py)."""
+    if not pairs:
+        return ""
+    return _json_ld({
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in pairs
+        ],
+    })
+
+
+@register.simple_tag
+def breadcrumb_schema(*pairs):
+    """Breadcrumbs for Google: breadcrumb_schema "Services" "/services/" "Clipping path" "/services/x/"."""
+    studio, site = _site()
+    trail = [("Home", "/")] + [(pairs[i], pairs[i + 1]) for i in range(0, len(pairs) - 1, 2)]
+    return _json_ld({
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": n, "name": str(name), "item": f"{site}{url}"}
+            for n, (name, url) in enumerate(trail, start=1)
+        ],
+    })
+
+
+@register.simple_tag
+def article_schema(guide, path):
+    """A guide as an Article, written and published by the studio."""
+    studio, site = _site()
+    return _json_ld({
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": guide["title"],
+        "description": guide["description"],
+        "image": f"{site}{guide['image']}",
+        "datePublished": guide["published"].isoformat(),
+        "dateModified": guide["updated"].isoformat(),
+        "author": {"@type": "Organization", "@id": f"{site}/#studio", "name": studio.get("name"), "url": f"{site}/"},
+        "publisher": {"@id": f"{site}/#studio"},
+        "mainEntityOfPage": f"{site}{path}",
+        "inLanguage": "en",
+    })

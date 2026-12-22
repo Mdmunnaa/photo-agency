@@ -1,0 +1,15 @@
+{% comment %}Guide cards. Pass guides (from studio/content.py) and title.{% endcomment %}
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="sec-head"><h2 class="sec-title">{{ title|default:"Guides" }}</h2></div>
+    <div class="guide-cards">
+      {% for g in guides %}
+      <a class="guide-card" href="{% url 'studio:guide_detail' g.slug %}">
+        <span class="guide-card__title">{{ g.title }}</span>
+        <span class="guide-card__text">{{ g.lead }}</span>
+        <span class="link-arrow">Read the guide</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
