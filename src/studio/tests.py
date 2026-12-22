@@ -616,3 +616,29 @@ class SESTests(TestCase):
         from django.conf import settings
 
         self.assertEqual(settings.MARKETING_FROM_EMAIL, "Zen Edits <hello@news.zenedits.com>")
+
+
+class WorkPhotoSizeTests(TestCase):
+    """Our own before/after photos use the ready-made sizes in static/img/work/."""
+
+    def test_sizes_and_files(self):
+        from pathlib import Path
+
+        from django.conf import settings
+
+        from studio.templatetags.studio_tags import img_crop, img_crop_srcset, img_srcset, img_w
+
+        url = "/static/img/work/mower-clipping-after.webp"
+        self.assertEqual(img_w(url, 640), "/static/img/work/mower-clipping-after-w960.webp")
+        self.assertEqual(img_w(url, 1600), url)
+        self.assertEqual(img_crop(url, "480x600"), "/static/img/work/mower-clipping-after-c480x600.webp")
+        self.assertIn("-w480.webp 480w", img_srcset(url, "480,720,960,1280"))
+        self.assertIn("-c240x300.webp 240w", img_crop_srcset(url, "240x300,320x400,480x600"))
+        # Every size the filters can ask for exists for every photo.
+        folder = Path(settings.STATICFILES_DIRS[0]) / "img" / "work"
+        for full in folder.glob("*-before.webp"):
+            for twin in (full, full.with_name(full.name.replace("-before", "-after"))):
+                for suffix in ("", "-w480", "-w960", "-c240x300", "-c480x600"):
+                    self.assertTrue(twin.with_name(twin.stem + suffix + ".webp").exists(), twin.stem + suffix)
+        # Other links are left alone.
+        self.assertEqual(img_w("/media/work/x.jpg", 640), "/media/work/x.jpg")

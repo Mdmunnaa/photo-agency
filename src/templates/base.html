@@ -18,7 +18,7 @@
   <link rel="canonical" href="{{ STUDIO.site_url }}{{ request.path }}">
   <link rel="icon" href="{% static 'img/favicon.svg' %}?v={{ ASSET_V }}" type="image/svg+xml">
   <link rel="preload" href="{% static 'fonts/mona-sans.woff2' %}" as="font" type="font/woff2" crossorigin>
-  {% block preconnect %}<link rel="preconnect" href="https://images.unsplash.com">{% endblock %}
+  {% block preconnect %}{% endblock %}
   <link rel="stylesheet" href="{% static 'css/site.css' %}?v={{ ASSET_V }}">
   {% block head %}{% endblock %}
   {% org_schema %}{% block schema %}{% endblock %}

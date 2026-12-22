@@ -3,7 +3,7 @@ Before/after comparer. Pass item=PortfolioItem. Optional:
   ratio="wide|square|photo", start=100 (where the line starts), eager=True (load now, high priority), defer=True (no src until script sets it),
   sizes="..." (how wide the photo shows, for picking a file size).
 {% endcomment %}{% with sz=sizes|default:"(min-width: 992px) 50vw, 100vw" after_ss=item.after_src|img_srcset:"480,720,960,1280" before_ss=item.before_src|img_srcset:"480,720,960,1280" %}
-<div class="compare compare--{{ ratio|default:'wide' }}" data-compare{% if start %} style="--pos: {{ start }}%"{% endif %}>
+<div class="compare compare--{{ ratio|default:'wide' }}{% if not item.is_demo %} compare--fit{% endif %}" data-compare{% if start %} style="--pos: {{ start }}%"{% endif %}>
   <img class="compare__img" {% if defer %}data-{% endif %}src="{{ item.after_src|img_w:960 }}"{% if after_ss %} {% if defer %}data-{% endif %}srcset="{{ after_ss }}" sizes="{{ sz }}"{% endif %} alt="{{ item.title }}, after retouching" {% if eager %}fetchpriority="high"{% elif not defer %}loading="lazy"{% endif %} decoding="async" draggable="false">
   <div class="compare__before">
     <img class="compare__img {% if item.raw_look %}is-raw{% endif %}" {% if defer %}data-{% endif %}src="{{ item.before_src|img_w:960 }}"{% if before_ss %} {% if defer %}data-{% endif %}srcset="{{ before_ss }}" sizes="{{ sz }}"{% endif %} alt="{{ item.title }}, before retouching" {% if not eager and not defer %}loading="lazy"{% endif %} decoding="async" draggable="false">
