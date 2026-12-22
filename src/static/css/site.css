@@ -409,6 +409,9 @@ dd { margin-left: 0; }
 .compare--square { aspect-ratio: 1 / 1; }
 .compare__img, .compare__before { position: absolute; inset: 0; width: 100%; height: 100%; }
 .compare__img { object-fit: cover; display: block; pointer-events: none; }
+/* Our own work comes in every shape: show the whole photo on a quiet mat instead of cropping it. */
+.compare--fit { background: #eef0f4; }
+.compare--fit .compare__img { object-fit: contain; }
 .compare__before { clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
 /* Demo only: makes a stock photo look like an unedited camera file. */
 .compare__img.is-raw, .is-raw { filter: contrast(.78) saturate(.6) brightness(.92) sepia(.18); }

@@ -8,8 +8,40 @@ register = template.Library()
 UNSPLASH = "images.unsplash.com"
 
 
+# Our own work photos live in static/img/work/ as <name>.webp (1600px on the long side), with smaller
+# copies made beside them: <name>-w480.webp, <name>-w960.webp, and 4:5 crops <name>-c240x300.webp and
+# <name>-c480x600.webp (see the before/after pairs in the admin).
+LOCAL_WORK = "/static/img/work/"
+LOCAL_WIDTHS = (480, 960)
+LOCAL_CROPS = ((240, 300), (480, 600))
+
+
+def _is_local(url):
+    return bool(url) and url.startswith(LOCAL_WORK) and url.endswith(".webp")
+
+
+def _local_sized(url, width, height=None):
+    base = url[: -len(".webp")]
+    if height:
+        w, h = next(((w, h) for w, h in LOCAL_CROPS if w >= int(width)), LOCAL_CROPS[-1])
+        return f"{base}-c{w}x{h}.webp"
+    w = next((w for w in LOCAL_WIDTHS if w >= int(width)), None)
+    return f"{base}-w{w}.webp" if w else url
+
+
+def _local_srcset(url, widths):
+    picked = {}
+    for width in widths:
+        w = next((w for w in LOCAL_WIDTHS if w >= width), 1600)
+        picked[w] = _local_sized(url, w) if w != 1600 else url
+    return ", ".join(f"{src} {w}w" for w, src in sorted(picked.items()))
+
+
 def _sized(url, width, height=None):
-    """Ask Unsplash's image service for a photo at this width (and height, cropped), in a modern format."""
+    """Ask Unsplash's image service for a photo at this width (and height, cropped), in a modern format.
+    Our own work photos get the nearest ready-made size instead."""
+    if _is_local(url):
+        return _local_sized(url, width, height)
     if not url or UNSPLASH not in url:
         return url
     base, _, query = url.partition("?")
@@ -30,6 +62,8 @@ def img_w(url, width):
 @register.filter
 def img_srcset(url, widths):
     """{{ url|img_srcset:"400,800,1200" }}: a srcset for resizable photos, empty otherwise."""
+    if _is_local(url):
+        return _local_srcset(url, [int(w) for w in str(widths).split(",")])
     if not url or UNSPLASH not in url:
         return ""
     return ", ".join(f"{_sized(url, w)} {w}w" for w in str(widths).split(","))
@@ -49,6 +83,13 @@ def img_crop(url, size):
 @register.filter
 def img_crop_srcset(url, sizes):
     """{{ url|img_crop_srcset:"240x300,480x600" }}: a srcset of cropped sizes, empty for other hosts."""
+    if _is_local(url):
+        picked = {}
+        for size in str(sizes).split(","):
+            w, h = _wh(size)
+            src = _local_sized(url, w, h)
+            picked[int(src.rsplit("-c", 1)[1].split("x")[0])] = src
+        return ", ".join(f"{src} {w}w" for w, src in sorted(picked.items()))
     if not url or UNSPLASH not in url:
         return ""
     return ", ".join(f"{_sized(url, *_wh(s))} {_wh(s)[0]}w" for s in str(sizes).split(","))
