@@ -12,7 +12,9 @@
 <form method="post" novalidate class="row g-3">
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ next }}">
-  {% for field in form %}{% include "partials/field.html" %}{% endfor %}
+  {% include "partials/robot_check.html" with f=form %}
+  {% include "partials/form_errors.html" with f=form %}
+  {% for field in form %}{% if field.name != "nickname" and field.name != "shown" %}{% include "partials/field.html" %}{% endif %}{% endfor %}
   <div class="col-12 auth__row">
     <button type="submit" class="btn-main">Create account</button>
   </div>

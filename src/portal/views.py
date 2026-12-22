@@ -72,7 +72,7 @@ def signup_view(request):
     if "free-test" in request.GET.get("next", ""):
         return redirect("studio:free_test")  # the free test page has its own sign-up
     form = SignupForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST" and form.is_valid() and _form_ok(request, form):
         create_client(request, form.cleaned_data)
         nxt = safe_next(request, "")
         if not nxt:
@@ -80,6 +80,16 @@ def signup_view(request):
         return redirect(nxt or reverse("portal:home"))
     nxt = safe_next(request, "")
     return render(request, "portal/signup.html", {"form": form, "next": nxt, "google": google.enabled(), "for_free_test": "free-test" in nxt})
+
+
+def _form_ok(request, form):
+    """At most a few public forms an hour from one IP address (studio/limits.py)."""
+    from studio.limits import form_allowed
+
+    if form_allowed(request):
+        return True
+    form.add_error(None, "Too many forms from your connection. Please try again in an hour, or write to us.")
+    return False
 
 
 @require_POST
@@ -92,6 +102,10 @@ class PasswordResetView(auth_views.PasswordResetView):
     """Same as Django's, but reset links always use https outside local development."""
 
     def form_valid(self, form):
+        from studio.limits import reset_allowed
+
+        if not reset_allowed(self.request, form.cleaned_data.get("email", "")):
+            return redirect(self.get_success_url())  # the page looks the same; no email goes out
         form.save(
             use_https=self.request.is_secure() or not settings.DEBUG,
             token_generator=self.token_generator,
@@ -498,8 +512,9 @@ def thread(request, pk):
         pending = list(project.files.filter(pk__in=ids, uploaded_by=request.user, message__isnull=True, is_uploaded=True))
         if not body and not pending:
             return JsonResponse({"error": "Write a message or add a file."}, status=400)
-        reply_to = project.messages.filter(pk=request.POST.get("reply_to") or 0, deleted_at__isnull=True).first()
-        about = project.files.filter(pk=request.POST.get("about_file") or 0, from_staff=True, is_uploaded=True).first()
+        reply_id, about_id = request.POST.get("reply_to") or "", request.POST.get("about_file") or ""
+        reply_to = project.messages.filter(pk=int(reply_id), deleted_at__isnull=True).first() if reply_id.isdigit() else None
+        about = project.files.filter(pk=int(about_id), from_staff=True, is_uploaded=True).first() if about_id.isdigit() else None
         change = request.POST.get("change") == "1" and about is not None and not request.user.is_staff
         if change and not body:
             return JsonResponse({"error": "Say what you'd like us to change."}, status=400)
@@ -608,12 +623,14 @@ def quote_approve(request, pk):
     project = quote.project
     if request.user.pk != project.client_id:
         raise Http404
-    if quote.status != Quote.Status.SENT:
+    now = timezone.now()
+    # Only one request can move the quote from sent to approved (a double click sends two, and
+    # each would ask for the advance).
+    if quote.status != Quote.Status.SENT or not Quote.objects.filter(pk=quote.pk, status=Quote.Status.SENT).update(
+        status=Quote.Status.APPROVED, approved_at=now, approved_by=request.user
+    ):
         return JsonResponse({"error": "This quote can't be approved any more. Ask us for a new one."}, status=400)
-    quote.status = Quote.Status.APPROVED
-    quote.approved_at = timezone.now()
-    quote.approved_by = request.user
-    quote.save(update_fields=["status", "approved_at", "approved_by"])
+    quote.status, quote.approved_at, quote.approved_by = Quote.Status.APPROVED, now, request.user
     if project.status in (Project.Status.NEW, Project.Status.DELIVERED):
         Project.objects.filter(pk=project.pk).update(status=Project.Status.IN_PROGRESS)
         project.status = Project.Status.IN_PROGRESS
@@ -679,7 +696,10 @@ def payment_report(request, pk):
     payment.method = form.cleaned_data["method"]
     payment.reference = form.cleaned_data.get("reference") or ""
     payment.reported_at = timezone.now()
-    payment.save(update_fields=["status", "method", "reference", "reported_at"])
+    if not Payment.objects.filter(pk=payment.pk, status=Payment.Status.REQUESTED).update(
+        status=payment.status, method=payment.method, reference=payment.reference, reported_at=payment.reported_at
+    ):
+        return JsonResponse({"error": "This payment request is already closed."}, status=400)
     ref = f", reference {payment.reference}" if payment.reference else ""
     msg = post_event(project, request.user,
                      f"{payment.number} ({payment.amount}) marked as paid by the client: {payment.method_text}{ref}")
@@ -700,7 +720,10 @@ def payment_confirm(request, pk):
     payment.status = Payment.Status.CONFIRMED
     payment.confirmed_at = timezone.now()
     payment.confirmed_by = request.user
-    payment.save(update_fields=["status", "confirmed_at", "confirmed_by"])
+    if not Payment.objects.filter(pk=payment.pk, status__in=Payment.OPEN).update(
+        status=payment.status, confirmed_at=payment.confirmed_at, confirmed_by=payment.confirmed_by
+    ):
+        return _error(request, "This payment request is already closed.")
     quote = project.approved_quote()
     if quote:
         in_full = project.received_cents() >= quote.total_cents
@@ -729,8 +752,9 @@ def payment_cancel(request, pk):
     payment = get_object_or_404(Payment.objects.select_related("project"), pk=pk)
     if not payment.is_open:
         return _error(request, "This payment request is already closed.")
+    if not Payment.objects.filter(pk=payment.pk, status__in=Payment.OPEN).update(status=Payment.Status.CANCELLED):
+        return _error(request, "This payment request is already closed.")
     payment.status = Payment.Status.CANCELLED
-    payment.save(update_fields=["status"])
     post_event(payment.project, request.user, f"Payment request {payment.number} ({payment.amount}) cancelled")
     if request.POST.get("next"):
         messages.info(request, f"{payment.number} cancelled.")
@@ -854,7 +878,7 @@ def _over_free_test_limit(att):
     return project.client_files().exclude(pk=att.pk).exists()
 
 
-def _refuse_extra(att):
+def _remove_upload(att):
     try:
         if att.is_uploaded or default_storage.exists(att.key):
             default_storage.delete(att.key)
@@ -863,6 +887,10 @@ def _refuse_extra(att):
     except Exception:
         log.exception("Could not delete %s", att.key)
     att.delete()
+
+
+def _refuse_extra(att):
+    _remove_upload(att)
     return JsonResponse({"error": "The free test is for 1 photo, and you've already added one."}, status=400)
 
 
@@ -899,6 +927,11 @@ def file_done(request, pk):
             att.size = default_storage.size(att.key) or att.size
         except Exception:
             log.exception("Could not check upload %s", att.key)
+        # The size the browser announced was checked at the start; this is what really arrived.
+        limit_mb = settings.PORTAL_MAX_FILE_MB if r2.configured() else settings.PORTAL_DIRECT_MAX_MB
+        if att.size > limit_mb * 1024 * 1024:
+            _remove_upload(att)
+            return JsonResponse({"error": f"{att.name} is larger than {limit_mb} MB. Share a Drive or WeTransfer link in the chat instead."}, status=400)
         if att.thumb_key and r2.configured():
             try:
                 if not default_storage.exists(att.thumb_key):

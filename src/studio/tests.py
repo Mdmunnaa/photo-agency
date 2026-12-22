@@ -9,6 +9,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from .limits import human_stamp
 from .models import PortfolioItem, Service, TrialRequest
 
 MEDIA = tempfile.mkdtemp()
@@ -65,7 +66,7 @@ class SiteTests(TestCase):
 
     def _free_test_data(self, **extra):
         data = {"name": "Ana Silva", "email": "Ana@Example.com", "password": "Very-long-pass-123", "company": "Silva Shoes",
-                "volume": "once", "notes": "White background, soft shadow"}
+                "volume": "once", "notes": "White background, soft shadow", **human_stamp()}
         data.update(extra)
         return data
 
@@ -225,7 +226,7 @@ class SiteTests(TestCase):
 
     def test_contact_form(self):
         res = self.client.post(reverse("studio:contact"), {
-            "name": "Ben", "email": "ben@example.com", "subject": "Monthly plan", "message": "Hi there",
+            "name": "Ben", "email": "ben@example.com", "subject": "Monthly plan", "message": "Hi there", **human_stamp(),
         })
         self.assertRedirects(res, reverse("studio:contact_thanks"))
         self.assertEqual(len(mail.outbox), 1)
@@ -642,3 +643,34 @@ class WorkPhotoSizeTests(TestCase):
                     self.assertTrue(twin.with_name(twin.stem + suffix + ".webp").exists(), twin.stem + suffix)
         # Other links are left alone.
         self.assertEqual(img_w("/media/work/x.jpg", 640), "/media/work/x.jpg")
+
+
+class AuditTests(TestCase):
+    @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+    def test_only_the_sites_own_pictures_are_public(self):
+        from django.contrib.auth import get_user_model
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+
+        for name in ("services/a.jpg", "mail/12/invoice.pdf", "trials/2026/12/x.jpg", "portal/1/abc/y.jpg"):
+            default_storage.save(name, ContentFile(b"data"))
+        self.assertEqual(self.client.get("/media/services/a.jpg").status_code, 200)
+        for name in ("mail/12/invoice.pdf", "trials/2026/12/x.jpg", "portal/1/abc/y.jpg"):
+            self.assertEqual(self.client.get(f"/media/{name}").status_code, 404, name)
+        staff = get_user_model().objects.create_user("boss", "boss@example.com", "x", is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get("/media/mail/12/invoice.pdf").status_code, 200)
+
+    def test_robots_on_the_contact_form_get_nowhere(self):
+        from .models import ContactMessage
+
+        form = {"name": "Bot", "email": "bot@example.com", "message": "Cheap pills"}
+        self.client.post(reverse("studio:contact"), form)  # no stamp: sent without the page
+        self.client.post(reverse("studio:contact"), {**form, **human_stamp(0)})  # too fast
+        self.client.post(reverse("studio:contact"), {**form, **human_stamp(), "nickname": "x"})  # filled the hidden field
+        self.assertFalse(ContactMessage.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+        res = self.client.post(reverse("studio:contact"), {**form, "name": "Ben", **human_stamp()})
+        self.assertRedirects(res, reverse("studio:contact_thanks"))
+        page = self.client.get(reverse("studio:contact"))
+        self.assertContains(page, 'class="hp-wrap"')

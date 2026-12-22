@@ -302,7 +302,8 @@ STUDIO["phone_link"] = "+" + re.sub(r"\D", "", STUDIO["phone"]) if STUDIO["phone
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # Browsers remember to use https for zenedits.com (and www) for a year.
+    SECURE_HSTS_SECONDS = int(setting("SECURE_HSTS_SECONDS", str(60 * 60 * 24 * 365)))
     if not ON_CLOUDFLARE:
         SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
         SECURE_SSL_REDIRECT = setting_bool("SECURE_SSL_REDIRECT", True)
-        SECURE_HSTS_SECONDS = int(setting("SECURE_HSTS_SECONDS", "0"))

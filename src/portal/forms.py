@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 
+from studio.limits import LimitedLogin, RobotCheck
 from studio.models import Service, TrialRequest
 
 from .models import Payment, PaymentSettings, Project
@@ -12,7 +13,7 @@ from .models import Payment, PaymentSettings, Project
 User = get_user_model()
 
 
-class LoginForm(AuthenticationForm):
+class LoginForm(LimitedLogin, AuthenticationForm):
     username = forms.CharField(label="Email", max_length=254, widget=forms.TextInput(attrs={"autocomplete": "email", "autofocus": True}))
 
     def clean(self):
@@ -28,7 +29,7 @@ class LoginForm(AuthenticationForm):
         return super().clean()
 
 
-class SignupForm(forms.Form):
+class SignupForm(RobotCheck, forms.Form):
     name = forms.CharField(label="Your name", max_length=120, widget=forms.TextInput(attrs={"autocomplete": "name"}))
     email = forms.EmailField(label="Work email", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
     company = forms.CharField(label="Company or studio", max_length=120, required=False, widget=forms.TextInput(attrs={"autocomplete": "organization"}))

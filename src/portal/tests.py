@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from hq.models import Contact
 from studio import r2
+from studio.limits import human_stamp
 
 from .models import Attachment, Project
 
@@ -37,6 +38,7 @@ class PortalTests(TestCase):
     def test_signup_creates_account_and_contact(self):
         r = self.client.post(reverse("portal:signup"), {
             "name": "Anna Berg", "email": "Anna@Studio.com", "company": "Berg", "password": "Very-long-pass-123", "news": "on",
+            **human_stamp(),
         })
         self.assertRedirects(r, reverse("portal:home"))
         user = User.objects.get(username="anna@studio.com")
@@ -784,3 +786,62 @@ class D1LimitTests(TestCase):
         for q in ctx.captured_queries:
             select = q["sql"].split(" FROM ")[0]
             self.assertLess(select.count(",") + 1, MESSAGE_QUERY_COLUMNS_MAX, select[:200])
+
+
+@override_settings(MEDIA_ROOT=MEDIA, R2_ACCESS_KEY_ID="", R2_SECRET_ACCESS_KEY="", STUDIO={
+    "name": "Zen Edits", "email": "studio@example.com", "whatsapp": "", "location": "Savar", "legal_entity": "Edumi", "site_url": "",
+})
+class AuditTests(TestCase):
+    def setUp(self):
+        self.client_user = make_client()
+        self.staff = User.objects.create_user("boss", "boss@example.com", "Very-long-pass-123", is_staff=True)
+        self.project = Project.objects.create(client=self.client_user, title="Spring catalog")
+
+    def test_wrong_passwords_lock_the_login_for_a_while(self):
+        from studio import limits
+
+        for _ in range(limits.LIMITS["login-name"][0]):
+            self.client.post(reverse("portal:login"), {"username": "anna@studio.com", "password": "nope-nope-nope"})
+        res = self.client.post(reverse("portal:login"), {"username": "anna@studio.com", "password": "Very-long-pass-123"})
+        self.assertContains(res, "Too many tries")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        # The admin log-in counts too.
+        for _ in range(limits.LIMITS["login-name"][0]):
+            self.client.post("/admin/login/", {"username": "boss", "password": "nope-nope-nope"})
+        self.client.post("/admin/login/", {"username": "boss", "password": "Very-long-pass-123"})
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_reset_emails_are_limited(self):
+        for _ in range(5):
+            self.client.post(reverse("portal:password_reset"), {"email": "anna@studio.com"})
+        self.assertEqual(len(mail.outbox), 3)
+
+    def test_approving_twice_asks_for_the_advance_once(self):
+        from .models import Payment, Quote
+
+        self.client.force_login(self.staff)
+        self.client.post(reverse("portal:quote_create", args=[self.project.pk]), {"photos": 10, "price": "1.00", "advance": "50"})
+        quote = Quote.objects.get()
+        self.client.force_login(self.client_user)
+        self.client.post(reverse("portal:quote_approve", args=[quote.pk]))
+        second = self.client.post(reverse("portal:quote_approve", args=[quote.pk]))
+        self.assertEqual(second.status_code, 400)
+        self.assertEqual(Payment.objects.count(), 1)
+
+    @override_settings(PORTAL_DIRECT_MAX_MB=1)
+    def test_an_upload_bigger_than_announced_is_refused(self):
+        import json
+
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+
+        from .models import Attachment
+
+        self.client.force_login(self.client_user)
+        start = self.client.post(reverse("portal:file_start", args=[self.project.pk]), json.dumps({"name": "big.tif", "size": 10}),
+                                 content_type="application/json").json()
+        att = Attachment.objects.get(pk=start["id"])
+        default_storage.save(att.key, ContentFile(b"0" * (1024 * 1024 + 1)))  # more than it said
+        res = self.client.post(start["done_url"])
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(Attachment.objects.filter(pk=att.pk).exists())
