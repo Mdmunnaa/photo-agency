@@ -8,7 +8,7 @@
     <form class="panel tpl-form" method="post">
       {% csrf_token %}
       <div class="panel__head"><h2>Copies to your Gmail</h2></div>
-      <p class="side-empty">Each new mail to {{ studio_email }} is also sent to these inboxes, one address per line. Each one has to be a verified destination address in Cloudflare Email Routing. Reply from HQ, so the answer comes from {{ studio_email }}.</p>
+      <p class="side-empty">Each new mail to {{ studio_email }} is also sent to these inboxes, one address per line. Each one has to be a verified destination address in Cloudflare Email Routing. Reply from HQ, so the answer comes from {{ studio_email }}. Alerts about client messages in projects come straight to these inboxes too.</p>
       <label><span>Addresses</span><textarea name="forward_to" rows="4" placeholder="one@gmail.com">{{ settings_obj.forward_to }}</textarea></label>
       <button class="btn-main btn-small" type="submit">Save</button>
     </form>
