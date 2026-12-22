@@ -845,3 +845,14 @@ class AuditTests(TestCase):
         res = self.client.post(start["done_url"])
         self.assertEqual(res.status_code, 400)
         self.assertFalse(Attachment.objects.filter(pk=att.pk).exists())
+
+    def test_client_messages_alert_the_teams_own_inboxes(self):
+        from hq.models import MailSettings
+
+        settings_row = MailSettings.load()
+        settings_row.forward_to = "one@team.test\ntwo@team.test"
+        settings_row.save()
+        self.client.force_login(self.client_user)
+        self.client.post(reverse("portal:thread", args=[self.project.pk]), {"body": "Here are the photos"})
+        self.assertEqual(mail.outbox[-1].to, ["one@team.test", "two@team.test"])
+        self.assertIn("Here are the photos", mail.outbox[-1].body)

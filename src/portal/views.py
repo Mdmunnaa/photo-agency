@@ -362,12 +362,16 @@ def notify(request, msg, attach=None):
         if earlier and (msg.created - earlier.created).total_seconds() < 600:
             return
     if msg.from_staff:
-        to = project.client.email
+        to = [project.client.email] if project.client.email else []
         link = request.build_absolute_uri(project.get_absolute_url())
         subject = f"New message about {project.title}"
         intro = f"{settings.STUDIO['name']} sent you a message about {project.title}:"
     else:
-        to = settings.STUDIO["email"]
+        # Straight to the team's own inboxes (HQ email settings), not to the studio address: mail
+        # there would land in HQ Email as a new conversation for every chat message.
+        from hq.models import MailSettings
+
+        to = MailSettings.load().addresses() or [settings.STUDIO["email"]]
         link = request.build_absolute_uri(project.get_hq_url())
         who = project.client.get_full_name() or project.client.email
         subject = f"{who}: {project.title}"
@@ -383,7 +387,7 @@ def notify(request, msg, attach=None):
         subject = f"Payment request for {project.title}: {pay.amount}"
         intro = (f"{settings.STUDIO['name']} asked for {pay.label.lower()} of {pay.amount} for {project.title}"
                  f"{' (' + pay.note + ')' if pay.note else ''}. The invoice is attached; open the project to see how to pay.")
-        if attach is None and to == project.client.email:
+        if attach is None and msg.from_staff:
             attach = payment_attachment(request, pay)
     elif msg.kind == Message.Kind.EVENT:
         subject = f"{project.title}: {msg.body}"
@@ -397,7 +401,7 @@ def notify(request, msg, attach=None):
     if files:
         body += f"\n{files} file{'s' if files != 1 else ''} attached.\n"
     body += f"\nOpen the project: {link}\n"
-    email = EmailMessage(subject, body, settings.DEFAULT_FROM_EMAIL, [to])
+    email = EmailMessage(subject, body, settings.DEFAULT_FROM_EMAIL, to)
     if attach:
         email.attach(*attach)
     email.send(fail_silently=True)
