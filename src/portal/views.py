@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.contrib import messages
@@ -22,7 +22,7 @@ from hq.models import Contact
 from studio import r2
 
 from . import google
-from .forms import LoginForm, PaymentReportForm, PaymentRequestForm, ProjectForm, SignupForm, to_cents
+from .forms import LoginForm, PaymentReportForm, PaymentRequestForm, ProjectForm, ReviewForm, SignupForm, to_cents
 from .models import Attachment, ClientProfile, Message, Payment, PaymentSettings, Project, Quote
 
 log = logging.getLogger(__name__)
@@ -136,8 +136,55 @@ def _client_only(view):
 
 @_client_only
 def home(request):
-    projects = request.user.projects.select_related("service")
-    return render(request, "portal/home.html", {"projects": projects})
+    projects = list(request.user.projects.select_related("service"))
+    ask_review = any(p.status in DONE for p in projects) and not request.user.reviews.exists()
+    return render(request, "portal/home.html", {"projects": projects, "ask_review": ask_review})
+
+
+DONE = (Project.Status.DELIVERED, Project.Status.CLOSED)
+
+
+def _short_name(user):
+    """'Sarah M.' from Sarah Miller, as a starting point the client can change."""
+    first, last = user.first_name.strip(), user.last_name.strip()
+    return f"{first} {last[0]}." if first and last else first
+
+
+@_client_only
+def review(request):
+    """A client writes a review of our work. It stays hidden until the team publishes it,
+    and it can only be published if the client ticked the permission box."""
+    can_review = request.user.projects.filter(status__in=DONE).exists()
+    form = ReviewForm(request.POST or None, initial={"name": _short_name(request.user)})
+    if request.method == "POST" and can_review and form.is_valid():
+        if request.user.reviews.filter(created__gte=timezone.now() - timedelta(hours=1)).count() >= 3:
+            messages.error(request, "Thanks, we already have your reviews. Write to us in a project chat to add more.")
+            return redirect("portal:home")
+        item = form.save(commit=False)
+        item.client = request.user
+        item.is_published = False
+        item.save()
+        _tell_team_about_review(request, item)
+        messages.success(request, "Thank you for the review. We read every one.")
+        return redirect("portal:home")
+    return render(request, "portal/review.html", {
+        "form": form, "can_review": can_review, "earlier": request.user.reviews.order_by("-created").first(),
+    })
+
+
+def _tell_team_about_review(request, item):
+    from hq.models import MailSettings
+
+    to = MailSettings.load().addresses() or [settings.STUDIO["email"]]
+    link = request.build_absolute_uri(reverse("admin:studio_testimonial_change", args=[item.pk]))
+    who = request.user.get_full_name() or request.user.email
+    allowed = "Yes, it may go on the site." if item.permission else "No. Keep it private (don't publish it)."
+    body = (
+        f"{who} ({request.user.email}) wrote a review:\n\n{item.quote}\n\n"
+        f"Name to show: {item.name}\nRole: {item.role or '-'}\nCountry: {item.country or '-'}\n"
+        f"Permission to publish: {allowed}\n\nOpen it: {link}\n"
+    )
+    EmailMessage(f"New review from {who}", body, settings.DEFAULT_FROM_EMAIL, to).send(fail_silently=True)
 
 
 @_client_only

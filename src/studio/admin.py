@@ -73,9 +73,11 @@ class FAQAdmin(admin.ModelAdmin):
 
 @admin.register(Testimonial)
 class TestimonialAdmin(admin.ModelAdmin):
-    list_display = ("name", "role", "country", "permission", "is_published", "order")
+    list_display = ("name", "role", "country", "client", "permission", "is_published", "order", "created")
     list_editable = ("is_published", "order")
-    fields = ("quote", "name", "role", "country", "permission", "is_published", "order")
+    list_filter = ("is_published", "permission")
+    fields = ("quote", "name", "role", "country", "client", "permission", "is_published", "order")
+    readonly_fields = ("client",)
 
 
 @admin.register(TeamMember)

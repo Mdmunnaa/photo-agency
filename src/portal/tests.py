@@ -856,3 +856,77 @@ class AuditTests(TestCase):
         self.client.post(reverse("portal:thread", args=[self.project.pk]), {"body": "Here are the photos"})
         self.assertEqual(mail.outbox[-1].to, ["one@team.test", "two@team.test"])
         self.assertIn("Here are the photos", mail.outbox[-1].body)
+
+
+@override_settings(STUDIO={
+    "name": "Zen Edits", "email": "studio@example.com", "whatsapp": "", "location": "Savar", "legal_entity": "Edumi", "site_url": "",
+})
+class ReviewTests(TestCase):
+    """Clients write reviews in the portal; nothing reaches the site until the team publishes it."""
+
+    def setUp(self):
+        from studio.models import Testimonial
+
+        self.Testimonial = Testimonial
+        self.anna = make_client()
+        self.anna.last_name = "Miller"
+        self.anna.save()
+        self.project = Project.objects.create(client=self.anna, title="Spring catalog")
+        self.client.force_login(self.anna)
+        self.data = {"quote": "Clean clipping paths on 300 shoes, back the next morning.", "name": "Anna M.",
+                     "role": "Owner, Miller Goods", "country": "United States", "permission": "on"}
+
+    def test_only_after_a_delivery(self):
+        page = self.client.get(reverse("portal:home"))
+        self.assertNotContains(page, reverse("portal:review"))
+        self.client.post(reverse("portal:review"), self.data)
+        self.assertFalse(self.Testimonial.objects.exists())
+        self.assertContains(self.client.get(reverse("portal:review")), "Nothing to review yet")
+
+    def test_review_is_saved_hidden_and_the_team_is_told(self):
+        self.project.status = Project.Status.DELIVERED
+        self.project.save()
+        page = self.client.get(reverse("portal:home"))
+        self.assertContains(page, reverse("portal:review"))
+        self.assertContains(self.client.get(reverse("portal:review")), 'value="Anna M."')
+        response = self.client.post(reverse("portal:review"), self.data)
+        self.assertRedirects(response, reverse("portal:home"))
+        item = self.Testimonial.objects.get()
+        self.assertEqual((item.client, item.permission, item.is_published), (self.anna, True, False))
+        self.assertFalse(self.Testimonial.for_site().exists())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Permission to publish: Yes", mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].to, ["studio@example.com"])
+        # Asked once: the prompt goes away after a review.
+        self.assertNotContains(self.client.get(reverse("portal:home")), reverse("portal:review"))
+
+    def test_without_permission_it_stays_private(self):
+        self.project.status = Project.Status.CLOSED
+        self.project.save()
+        data = dict(self.data)
+        del data["permission"]
+        self.client.post(reverse("portal:review"), data)
+        item = self.Testimonial.objects.get()
+        self.assertFalse(item.permission)
+        self.assertIn("Keep it private", mail.outbox[0].body)
+        item.is_published = True
+        from django.core.exceptions import ValidationError
+
+        with self.assertRaises(ValidationError):
+            item.full_clean()
+
+    def test_short_reviews_and_floods_are_refused(self):
+        self.project.status = Project.Status.DELIVERED
+        self.project.save()
+        short = self.client.post(reverse("portal:review"), dict(self.data, quote="Great"))
+        self.assertContains(short, "at least a sentence")
+        for _ in range(4):
+            self.client.post(reverse("portal:review"), self.data)
+        self.assertEqual(self.Testimonial.objects.count(), 3)
+
+    def test_other_clients_and_staff(self):
+        User.objects.create_user("boss", "boss@example.com", "x", is_staff=True)
+        self.client.force_login(User.objects.get(username="boss"))
+        self.assertEqual(self.client.get(reverse("portal:review")).status_code, 302)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("portal:review")).status_code, 302)

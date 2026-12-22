@@ -9,6 +9,13 @@
   <a class="btn-main" href="{% url 'portal:new_project' %}">Start a project</a>
 </div>
 
+{% if ask_review %}
+<div class="review-ask">
+  <p><strong>Happy with your edits?</strong> A few words from you help other stores decide to try us.</p>
+  <a class="btn-ghost" href="{% url 'portal:review' %}">Write a review</a>
+</div>
+{% endif %}
+
 {% if projects %}
 <div class="list-card">
   {% for p in projects %}
