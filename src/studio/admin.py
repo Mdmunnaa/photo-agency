@@ -43,7 +43,7 @@ class PortfolioItemAdmin(admin.ModelAdmin):
     list_filter = ("service", "is_demo", "featured")
     list_editable = ("featured", "order")
     fieldsets = (
-        (None, {"fields": ("title", "service", "file_name", "what_we_did", "turnaround", "featured", "order")}),
+        (None, {"fields": ("title", "service", "what_we_did", "turnaround", "featured", "order")}),
         ("Hero extras", {"classes": ("collapse",), "fields": ("pen_path",)}),
         ("Photos", {
             "description": "Upload the original and the retouched version of the same photo.",
