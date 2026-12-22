@@ -163,6 +163,30 @@ class MailSettings(models.Model):
         return [a.strip() for a in self.forward_to.replace(",", "\n").splitlines() if "@" in a.strip()]
 
 
+class MailSender(models.Model):
+    """An address of ours that HQ can send from, and who in the team may use it. The master admin
+    (a superuser) sets these up; superusers may send from every one of them."""
+
+    email = models.EmailField(unique=True)
+    name = models.CharField(
+        max_length=80, blank=True,
+        help_text="Shown as the sender and used to sign, like Matilda. Empty: signed with the name of whoever writes.",
+    )
+    everyone = models.BooleanField(default=False, help_text="Everyone in the team may send from it.")
+    users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="mail_senders")
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "email"]
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def label(self):
+        return f"{self.name} <{self.email}>" if self.name else self.email
+
+
 class MailThread(models.Model):
     """A conversation with one outside address, in and out."""
 
@@ -179,6 +203,9 @@ class MailThread(models.Model):
     )
     last_at = models.DateTimeField(default=timezone.now, db_index=True)
     created = models.DateTimeField(default=timezone.now)
+    # Who is writing a reply right now, so a colleague doesn't answer the same mail at the same time.
+    replying_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    replying_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-last_at"]

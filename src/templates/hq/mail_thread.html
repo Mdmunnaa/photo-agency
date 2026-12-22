@@ -52,11 +52,17 @@
   </details>
   {% endfor %}
 </div>
-<form class="panel mail-reply" method="post" enctype="multipart/form-data">
+<div class="mail-live" data-mail-live data-url="{% url 'hq:mail_live' thread.pk %}" data-seen="{{ seen }}" hidden>
+  <span class="mail-live__dot" aria-hidden="true"></span><span data-mail-live-text></span>
+  <button type="button" class="mini-btn" data-mail-live-show hidden>Show it</button>
+</div>
+<form class="panel mail-reply" method="post" enctype="multipart/form-data" data-mail-reply data-mail-thread="{{ thread.pk }}">
   {% csrf_token %}
   <input type="hidden" name="thread" value="{{ thread.pk }}">
+  <input type="hidden" name="seen" value="{{ seen }}">
   <div class="panel__head">
     <h2>Reply to {{ thread.who }}</h2>
+    {% include "hq/_mail_from.html" with id="reply-sender" %}
     {% if templates %}
     <label class="mail-tpl-select"><span class="visually-hidden">Start from a template</span>
       <select data-tpl-select><option value="">Use a template</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select>
@@ -74,7 +80,7 @@
     <button class="mini-btn" type="submit" formaction="{% url 'hq:mail_preview' %}" formtarget="_blank" formnovalidate>Preview</button>
     <button class="btn-main btn-small" type="submit">Send reply</button>
   </div>
-  <p class="side-empty mt-2">Sent from {{ STUDIO.email }} with the logo, your signature and their last message quoted below. Your colleague sees it here too. <a href="{% url 'hq:mail_templates' %}">Templates</a></p>
+  <p class="side-empty mt-2">Sent from the address chosen above, with the logo, the signature and their last message quoted below. Your colleague sees it here too, and sees when you're writing. <a href="{% url 'hq:mail_templates' %}">Templates</a></p>
 </form>
 {{ templates|json_script:"mail-templates" }}
 {% endblock %}

@@ -1073,3 +1073,35 @@ a.mini-btn { text-decoration: none; display: inline-block; }
 .hq-nav__alerts svg { width: 16px; height: 16px; flex: none; }
 .hq-nav__alerts:hover { color: var(--ink); border-color: var(--ink); }
 .hq-nav__alerts[aria-pressed="true"] { color: var(--blue-text); border-style: solid; border-color: var(--blue); background: #F1F4FF; }
+
+/* HQ Email: send-from address, colleague writing, send-from settings */
+.mail-reply .panel__head { flex-wrap: wrap; gap: 10px; }
+.mail-from { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: .875rem; color: var(--ink-2, #555); }
+.mail-from span { font-weight: 600; }
+.mail-from select { width: auto; max-width: 320px; font-size: .875rem; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 6px; background: #fff; }
+.mail-compose .mail-from { margin-bottom: 4px; }
+.mail-live { display: flex; align-items: center; gap: 10px; max-width: 920px; margin: 0 0 12px; padding: 10px 14px; border-radius: 8px; background: #fff6e0; color: #6b4a00; font-size: .9rem; font-weight: 500; }
+.mail-live[hidden] { display: none; }
+.mail-live.is-new { background: #e8f1ff; color: #1d3f78; }
+.mail-live .mini-btn { margin-left: auto; }
+.mail-live__dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; animation: mail-live-pulse 1.4s ease-in-out infinite; }
+@keyframes mail-live-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .mail-live__dot { animation: none; } }
+.senders__list { list-style: none; margin: 0 0 16px; padding: 0; }
+.senders__list li + li { border-top: 1px solid var(--hairline); }
+.senders__row { display: grid; grid-template-columns: minmax(180px, 1.1fr) minmax(160px, 1fr) minmax(200px, 2fr) auto; gap: 12px 18px; align-items: start; padding: 14px 0; }
+.senders__addr { padding-top: 6px; word-break: break-all; }
+.senders__name { display: grid; gap: 4px; margin: 0; }
+.senders__name span, .senders__add label > span, .senders__who legend { font-size: .78rem; font-weight: 600; color: #666; }
+.senders__name input, .senders__add input { width: 100%; padding: 7px 10px; border: 1px solid var(--hairline); border-radius: 6px; font: inherit; font-size: .9rem; }
+.senders__who { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.senders__who legend { width: 100%; padding: 0; margin-bottom: 2px; float: left; }
+.senders__who label { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; margin: 0; }
+.senders__note { width: 100%; font-size: .78rem; color: #777; }
+.senders__tools { display: flex; gap: 8px; align-items: center; padding-top: 4px; }
+.senders__add { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(160px, 1fr) auto; gap: 12px 18px; align-items: end; padding-top: 14px; border-top: 1px solid var(--hairline); }
+.senders__add label { display: grid; gap: 4px; margin: 0; }
+.senders__at { display: flex; align-items: center; border: 1px solid var(--hairline); border-radius: 6px; overflow: hidden; background: #fff; }
+.senders__at input { border: 0; border-radius: 0; min-width: 0; }
+.senders__at i { font-style: normal; padding: 0 10px; color: #666; background: #f6f6f6; align-self: stretch; display: grid; place-items: center; font-size: .85rem; }
+@media (max-width: 900px) { .senders__row, .senders__add { grid-template-columns: 1fr; } }

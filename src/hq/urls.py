@@ -30,6 +30,7 @@ urlpatterns = [
     path("mail/message/<int:pk>/html/", views.mail_html, name="mail_html"),
     path("ses-events/", views.ses_events, name="ses_events"),
     path("mail/<int:pk>/", views.mail_thread, name="mail_thread"),
+    path("mail/<int:pk>/live/", views.mail_live, name="mail_live"),
     path("contacts/", views.contacts, name="contacts"),
     path("contacts/import/", views.contacts_import, name="contacts_import"),
     path("campaigns/", views.campaigns, name="campaigns"),
