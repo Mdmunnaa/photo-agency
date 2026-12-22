@@ -1,0 +1,51 @@
+{% extends "studio/guides/_base.html" %}
+{% load studio_tags %}
+{% block guide_body %}
+<p>Product photos on a white background are the standard for online stores. They load into any page layout, they put the product's own colors in front of the buyer, and marketplaces such as Amazon require them for the main image. The hard part is getting the background truly white, the edges clean, and every photo in the catalog looking the same.</p>
+
+<h2 id="why-pure-white">"White" means #FFFFFF</h2>
+<p>To a camera, a white paper backdrop is usually light grey: RGB 240 or 245, not 255. On a white web page that shows up as a grey box around the product, and Amazon's checks for the main image look for pure white, RGB 255, 255, 255. So the goal is a background that measures #FFFFFF everywhere, without the product turning washed out.</p>
+
+<h2 id="shoot">How to shoot for a white background</h2>
+<ol>
+  <li><strong>Separate the product from the backdrop.</strong> Place it a meter or more in front of the white sweep, so the background light doesn't spill onto it and its shadow falls away.</li>
+  <li><strong>Light the background separately.</strong> One or two lights aimed at the backdrop, about one stop brighter than the light on the product, push it close to white in camera.</li>
+  <li><strong>Light the product on its own.</strong> A large softbox from the front or side gives even light without hard reflections.</li>
+  <li><strong>Lock everything.</strong> Use a tripod, manual exposure and a fixed white balance, so every photo in the set matches.</li>
+  <li><strong>Shoot RAW and leave room.</strong> A little space around the product lets the editor crop every photo to the same margins.</li>
+</ol>
+<p>Even a good setup leaves grey corners, a soft shadow or a white edge blending into the product. That is normal: the white is finished in editing.</p>
+
+<h2 id="edit">How the white is finished in Photoshop</h2>
+<p>Turning up brightness until the background clips to white also brightens the product and wipes out light edges. The clean way is to separate the product first, then set the background:</p>
+<ol>
+  <li>Cut the product out with a <a href="{% url 'studio:service_detail' 'clipping-path' %}">clipping path</a> (hard edges) or a mask (hair, fur, glass).</li>
+  <li>Fill the background layer with #FFFFFF.</li>
+  <li>Keep or add a soft shadow on its own layer if your store allows it, so the product doesn't look like a sticker.</li>
+  <li>Crop to the same canvas and margins for every product.</li>
+  <li>Correct color against a reference, then export in sRGB.</li>
+</ol>
+
+<h2 id="check">A 30-second check for grey patches</h2>
+<p>Open the photo in Photoshop and add a Threshold adjustment layer. Drag the slider all the way to 255. Every pixel that isn't pure white turns black. A clean result shows only the product and its shadow in black; grey corners, a halo along the edge or a smudge in the background show up immediately. Delete the adjustment layer before you save.</p>
+<p>Without Photoshop, use any color picker on the background: it should read 255, 255, 255 or #FFFFFF in several places, including the corners.</p>
+
+<h2 id="marketplaces">What stores ask for</h2>
+<ul>
+  <li><strong>Amazon:</strong> pure white for the main image, product filling about 85% of the frame, nothing added on top. Full list in our <a href="{% url 'studio:guide_detail' 'amazon-product-image-requirements' %}">Amazon image checklist</a>.</li>
+  <li><strong>eBay:</strong> at least 500 pixels on the longest side, and no added borders, text or watermarks.</li>
+  <li><strong>Shopify and other web stores:</strong> no fixed rule, but most themes show products square, so a square canvas such as 2048 × 2048 pixels keeps collection pages tidy.</li>
+</ul>
+
+<h2 id="shadows">Shadow or no shadow?</h2>
+<p>A completely bare product on white can look like it's floating. A soft shadow under it gives it weight and makes a catalog feel more premium. Check your marketplace's rules for the main image, and keep the same shadow direction and softness across all products. We can keep the natural shadow, add a <a href="{% url 'studio:service_detail' 'shadows-and-reflections' %}">drop shadow or a reflection</a>, or leave it pure white.</p>
+
+<h2 id="outsource">When to hand it over</h2>
+<p>A few photos a month are easy to finish yourself. Once it's dozens or hundreds, the time goes into edges and consistency. That's what our <a href="{% url 'studio:service_detail' 'background-removal' %}">background removal service</a> is for: every product cut out by hand, set on #FFFFFF, checked at 200% and sized the same, usually back in 24 hours.</p>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><a href="https://sellercentral.amazon.com/help/hub/reference/external/G1881" rel="noopener" target="_blank">Amazon Seller Central: Product image requirements</a></li>
+  <li><a href="https://www.ebay.com/help/policies/listing-policies/picture-policy?id=4370" rel="noopener" target="_blank">eBay: Picture policy</a></li>
+</ul>
+{% endblock %}

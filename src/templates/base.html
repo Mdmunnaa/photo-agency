@@ -23,7 +23,7 @@
   {% block head %}{% endblock %}
   {% org_schema %}{% block schema %}{% endblock %}
   {# Chrome starts loading a public page while the pointer rests on its link, so the click opens it at once. #}
-  <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/account/*","/portal/*","/hq/*","/admin/*","/setup/*","/media/*"]}}]},"eagerness":"moderate"}]}</script>
+  <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"\/*"},{"not":{"href_matches":["\/account\/*","\/portal\/*","\/hq\/*","\/admin\/*","\/setup\/*","\/media\/*"]}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -48,6 +48,8 @@
               {% for s in nav_services %}
               <li><a href="{{ s.get_absolute_url }}" style="--hue: {{ s.color }}">{{ s.title }}</a></li>
               {% endfor %}
+              <li><a href="{% url 'studio:product_photo_editing' %}">For product photos</a></li>
+              <li><a href="{% url 'studio:clothing_photo_editing' %}">For clothing photos</a></li>
               <li class="is-all"><a href="{% url 'studio:services' %}">All services</a></li>
             </ul>
           </li>
@@ -95,12 +97,15 @@
           <h2 class="footer-title">Services</h2>
           <ul class="footer-list">
             {% for s in nav_services %}<li><a href="{{ s.get_absolute_url }}">{{ s.title }}</a></li>{% endfor %}
+            <li><a href="{% url 'studio:product_photo_editing' %}">Product photo editing</a></li>
+            <li><a href="{% url 'studio:clothing_photo_editing' %}">Clothing photo editing</a></li>
           </ul>
         </div>
         <div class="col-6 col-md-4 col-lg-2">
           <h2 class="footer-title">Studio</h2>
           <ul class="footer-list">
             <li><a href="{% url 'studio:outsourcing' %}">Outsourcing for agencies</a></li>
+            <li><a href="{% url 'studio:guides' %}">Guides</a></li>
             <li><a href="{% url 'studio:work' %}">Our work</a></li>
             <li><a href="{% url 'studio:process' %}">How we work</a></li>
             <li><a href="{% url 'studio:pricing' %}">Pricing</a></li>

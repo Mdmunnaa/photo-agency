@@ -1000,3 +1000,49 @@ dd { margin-left: 0; }
 
 /* A field for form robots only: off screen, skipped by keyboards and screen readers. */
 .hp-wrap { position: absolute !important; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+
+/* ---------- Long text on service, landing and guide pages ---------- */
+.longform { max-width: 44em; font-size: 1.0625rem; line-height: 1.7; color: var(--slate); }
+.longform > :first-child { margin-top: 0; }
+.longform h2 { font-size: 1.5rem; font-stretch: 112%; color: var(--ink); margin: 48px 0 14px; line-height: 1.25; scroll-margin-top: 100px; }
+.longform h3 { font-size: 1.1875rem; color: var(--ink); margin: 32px 0 10px; line-height: 1.3; }
+.longform h3 a { color: inherit; }
+.longform p { margin: 0 0 16px; }
+.longform ul, .longform ol { padding-left: 1.3em; margin: 0 0 18px; }
+.longform li { margin-bottom: 8px; }
+.longform li::marker { color: var(--blue); font-weight: 700; }
+.longform a { color: var(--blue-text, var(--blue)); }
+.longform strong { color: var(--ink); }
+.longform .note { background: var(--mist); border-left: 4px solid var(--blue); border-radius: 0 var(--r) var(--r) 0; padding: 14px 18px; font-size: .9375rem; }
+.longform .checks { list-style: none; padding: 0; }
+.longform .checks li { position: relative; padding-left: 30px; }
+.longform .checks li::before { content: ""; position: absolute; left: 0; top: .45em; width: 18px; height: 18px; border-radius: 50%; background: var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E") center / 12px no-repeat; }
+.longform .sources { font-size: .9375rem; }
+.table-wrap { overflow-x: auto; margin: 0 0 20px; }
+.level-table { width: 100%; border-collapse: collapse; font-size: .9375rem; margin: 8px 0 20px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.level-table th, .level-table td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.level-table thead th { background: var(--mist); color: var(--ink); font-size: .8125rem; }
+.level-table tbody th { color: var(--ink); width: 9em; }
+.level-table tr:last-child th, .level-table tr:last-child td { border-bottom: 0; }
+
+/* ---------- Guides ---------- */
+.guide-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+.guide-card { display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-lg); padding: 22px 22px 20px; color: var(--ink); text-decoration: none; transition: border-color .18s ease, transform .18s ease; }
+.guide-card:hover { border-color: var(--blue); transform: translateY(-2px); }
+.guide-card__img { display: block; margin: -8px -8px 6px; border-radius: 12px; overflow: hidden; background: var(--mist); aspect-ratio: 4 / 3; }
+.guide-card__img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.guide-card__title { font-weight: 750; font-size: 1.125rem; line-height: 1.3; }
+.guide-card__text { color: var(--slate); font-size: .9375rem; line-height: 1.55; flex: 1; }
+.guide-card .link-arrow { font-size: .9375rem; }
+.guide-meta { margin: 18px 0 0; font-size: .875rem; color: var(--slate); }
+.longform--guide h2:first-child { margin-top: 0; }
+.guide-aside { position: sticky; top: 96px; background: var(--mist); border-radius: var(--r-lg); padding: 26px; }
+.guide-aside__title { font-size: 1.25rem; margin: 0 0 8px; }
+.guide-aside p { color: var(--slate); font-size: .9375rem; margin: 0 0 16px; }
+.guide-aside__sub { font-size: .9375rem; margin: 24px 0 8px; }
+.guide-aside__list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: .9375rem; }
+.guide-aside__list a { color: var(--blue-text, var(--blue)); font-weight: 650; }
+.guide-aside__list span { color: var(--slate); }
+.mini-card__name small { display: block; font-weight: 500; font-size: .8125rem; opacity: .8; }
+@media (max-width: 991.98px) { .guide-aside { position: static; } }
+.sec--tight { padding-top: 8px; padding-bottom: 8px; }

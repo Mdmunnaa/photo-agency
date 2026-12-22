@@ -103,14 +103,97 @@ def pricing(request):
 
 
 def service_detail(request, slug):
+    from django.template import TemplateDoesNotExist
+    from django.template.loader import get_template
+
+    from .content import SERVICE_FAQS, guides_for_service
+
     service = get_object_or_404(Service.objects.prefetch_related("prices"), slug=slug, is_active=True)
     items = [i for i in _portfolio() if i.service_id == service.id]
     others = Service.objects.filter(is_active=True).exclude(pk=service.pk)
+    more = f"studio/service_more/{service.slug}.html"
+    try:
+        get_template(more)
+    except TemplateDoesNotExist:
+        more = None
     return render(
         request,
         "studio/service_detail.html",
-        {"service": service, "items": items, "others": others},
+        {
+            "service": service, "items": items, "others": others, "more_template": more,
+            "faqs": SERVICE_FAQS.get(service.slug, []), "guides": guides_for_service(service.slug),
+        },
     )
+
+
+# Landing pages for the two biggest kinds of work. Each shows the real before/after pairs of the
+# services it covers (by service slug).
+LANDINGS = {
+    "product": {
+        "template": "studio/landing/product_photo_editing.html",
+        "services": ["background-removal", "clipping-path", "shadows-and-reflections", "jewelry-retouching", "color-correction"],
+    },
+    "clothing": {
+        "template": "studio/landing/clothing_photo_editing.html",
+        "services": ["ghost-mannequin", "color-correction", "beauty-retouching"],
+        # Only the clothing photos of these services (no kitchens or sofas from color correction).
+        "only": ("ghost", "shirt", "denim", "blouse", "tee", "dress"),
+    },
+}
+
+
+def _landing(request, key):
+    page = LANDINGS[key]
+    services = [s for s in active_services() if s.slug in page["services"]]
+    order = {slug: i for i, slug in enumerate(page["services"])}
+    services.sort(key=lambda s: order[s.slug])
+    ids = {s.id for s in services}
+    items = sorted((i for i in _portfolio() if i.service_id in ids), key=lambda i: (order[i.service.slug], i.order))
+    if page.get("only"):
+        items = [i for i in items if any(w in (i.before_src or "").lower() for w in page["only"])]
+    from django.conf import settings
+
+    from .content import GUIDES, LANDING_FAQS
+    from .templatetags.studio_tags import usd
+
+    from_price = lowest_price()
+    facts = {
+        "from_price": usd(from_price) if from_price is not None else "a low price",
+        "team_size": settings.STUDIO.get("team_size", ""), "daily_capacity": settings.STUDIO.get("daily_capacity", ""),
+    }
+    return render(request, page["template"], {
+        "services": services, "items": items[:6], "from_price": from_price,
+        "faqs": [(q.format(**facts), a.format(**facts)) for q, a in LANDING_FAQS[key]],
+        "guides": [g for g in GUIDES if set(g["services"]) & set(page["services"])],
+    })
+
+
+def product_photo_editing(request):
+    return _landing(request, "product")
+
+
+def clothing_photo_editing(request):
+    return _landing(request, "clothing")
+
+
+def guides(request):
+    from .content import GUIDES
+
+    return render(request, "studio/guides/index.html", {"guides": GUIDES})
+
+
+def guide_detail(request, slug):
+    from .content import GUIDES, GUIDES_BY_SLUG
+
+    guide = GUIDES_BY_SLUG.get(slug)
+    if guide is None:
+        raise Http404
+    services = {s.slug: s for s in active_services()}
+    return render(request, f"studio/guides/{slug}.html", {
+        "guide": guide,
+        "related_services": [services[s] for s in guide["services"] if s in services],
+        "more_guides": [g for g in GUIDES if g["slug"] != slug],
+    })
 
 
 def work(request):

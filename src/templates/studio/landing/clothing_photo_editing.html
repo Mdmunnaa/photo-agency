@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load studio_tags %}
+{% block title %}Clothing Photo Editing for Fashion Brands | {{ STUDIO.name }}{% endblock %}
+{% block description %}Clothing and fashion photo editing: ghost mannequin, color matching and color variants, wrinkle and lint cleanup, model retouching. By hand, usually back in 24 hours.{% endblock %}
+{% block schema %}{% url 'studio:clothing_photo_editing' as here %}{% breadcrumb_schema "Clothing photo editing" here %}{% faq_pairs_schema faqs %}{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container-xl">
+    <h1 class="page-hero__title">Clothing photo editing for fashion brands</h1>
+    <p class="page-hero__lead">Ghost mannequin, flat lays and on-model shots, edited by hand so every garment shows its real shape and color. For apparel brands, online fashion stores and the studios that shoot for them.</p>
+    <div class="page-hero__actions">
+      <a class="btn-main" href="{% url 'studio:free_test' %}?service=ghost-mannequin">Try 1 photo free</a>
+      <a class="btn-ghost" href="#examples">See real examples</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">What we do to clothing photos</h2>
+        <p class="sec-lead">Everything between the shoot and the product page.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="longform">
+          <h3><a href="{% url 'studio:service_detail' 'ghost-mannequin' %}">Ghost mannequin</a></h3>
+          <p>The mannequin removed and the inside of the neck added back, so tops, dresses, jackets and trousers look worn, with no one wearing them.</p>
+          <h3>Cleanup</h3>
+          <p>Lint, loose threads, dust, pins, clips and tags you don't want removed, and wrinkles from packing smoothed while the fabric keeps its texture.</p>
+          <h3><a href="{% url 'studio:service_detail' 'color-correction' %}">Color matching and color variants</a></h3>
+          <p>Colors matched to the real garment, the main reason fashion buyers send items back. Shoot one color of a style and we make the others.</p>
+          <h3><a href="{% url 'studio:service_detail' 'beauty-retouching' %}">On-model retouching</a></h3>
+          <p>Skin and hair cleaned up naturally, the garment smoothed where it creased, and the background evened out.</p>
+          <h3>Consistent crops</h3>
+          <p>The same size, margins, alignment and white background for every item, so a category page looks like one shoot.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if items %}
+<section class="sec sec--alabaster" id="examples">
+  <div class="container-xl">
+    <div class="sec-head">
+      <h2 class="sec-title">Real before and after</h2>
+      <p class="sec-lead">Work from our own team. Drag the line across each photo to compare.</p>
+    </div>
+    <div class="row g-4 g-lg-5">
+      {% for item in items %}
+      <div class="col-lg-6">
+        <figure class="work-card">
+          {% include "partials/compare.html" with item=item ratio="wide" sizes="(min-width: 992px) 46vw, 92vw" %}
+          <figcaption>
+            <span class="work-card__title">{{ item.title }}</span>
+            {% if item.steps %}<ul class="work-card__steps">{% for step in item.steps %}<li>{{ step }}</li>{% endfor %}</ul>{% endif %}
+          </figcaption>
+        </figure>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">How a season goes</h2>
+        <p class="sec-lead">From the first test to the full collection.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="longform">
+          <ol>
+            <li><strong>Free test.</strong> Send one garment's photos and your style notes. You get it back edited, free.</li>
+            <li><strong>Your style saved.</strong> Crop, margins, background, shadow and naming go on a checklist we use for every batch.</li>
+            <li><strong>Batches overnight.</strong> Upload after the shoot; files are usually back in 24 hours, or 12 hours on rush.</li>
+            <li><strong>Changes free.</strong> If something is off, tell us and we fix it before you pay.</li>
+          </ol>
+          <p>Shooting the photos yourself? Our guide to <a href="{% url 'studio:guide_detail' 'ghost-mannequin-photography' %}">ghost mannequin photography</a> shows the setup, and if you sell on Amazon, check its <a href="{% url 'studio:guide_detail' 'amazon-product-image-requirements' %}">image rules</a> for clothing first.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--alabaster">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">Questions</h2>
+        <p class="sec-lead">More in the <a href="{% url 'studio:faq' %}">full FAQ</a>.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="qa">
+          {% for q, a in faqs %}
+          <details class="qa__item"{% if forloop.first %} open{% endif %}>
+            <summary>{{ q }}</summary>
+            <p>{{ a }}</p>
+          </details>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if guides %}{% include "studio/guides/_cards.html" with guides=guides title="Guides for fashion sellers" %}{% endif %}
+{% endblock %}

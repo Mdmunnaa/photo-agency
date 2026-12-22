@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% load studio_tags %}
+{% block title %}Product Photo Editing Service for E-commerce | {{ STUDIO.name }}{% endblock %}
+{% block description %}Product photo editing for online stores: background removal to pure white, clipping paths, shadows, color and jewelry retouching by hand. Amazon and Shopify ready.{% endblock %}
+{% block schema %}{% url 'studio:product_photo_editing' as here %}{% breadcrumb_schema "Product photo editing" here %}{% faq_pairs_schema faqs %}{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container-xl">
+    <h1 class="page-hero__title">Product photo editing for e-commerce</h1>
+    <p class="page-hero__lead">Photos from your shoot, edited by hand in Photoshop and sized for the store they're going to: Amazon, Shopify, eBay, your own site or print. Our own team of {{ STUDIO.team_size }} retouchers, usually back in 24 hours{% if from_price is not None %}, from {{ from_price|usd }} per photo{% endif %}.</p>
+    <div class="page-hero__actions">
+      <a class="btn-main" href="{% url 'studio:free_test' %}">Try 1 photo free</a>
+      <a class="btn-ghost" href="#examples">See real examples</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="sec-head">
+      <h2 class="sec-title">What we do to product photos</h2>
+      <p class="sec-lead">Pick what your photos need. Most catalogs use two or three of these together.</p>
+    </div>
+    <div class="mini-grid">
+      {% for s in services %}
+      <a class="mini-card {{ s.color|on_hue }}" style="--hue: {{ s.color }}" href="{{ s.get_absolute_url }}">
+        <span class="mini-card__img"><img src="{{ s.image_src|img_w:480 }}" alt="{{ s.title }}" loading="lazy" decoding="async" width="480" height="360"></span>
+        <span class="mini-card__name">{{ s.title }}{% if s.from_price is not None %} <small>from {{ s.from_price|usd }}</small>{% endif %}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if items %}
+<section class="sec sec--alabaster" id="examples">
+  <div class="container-xl">
+    <div class="sec-head">
+      <h2 class="sec-title">Real before and after</h2>
+      <p class="sec-lead">Work from our own team. Drag the line across each photo to compare.</p>
+    </div>
+    <div class="row g-4 g-lg-5">
+      {% for item in items %}
+      <div class="col-lg-6">
+        <figure class="work-card">
+          {% include "partials/compare.html" with item=item ratio="wide" sizes="(min-width: 992px) 46vw, 92vw" %}
+          <figcaption>
+            <span class="work-card__title">{{ item.title }}</span>
+            {% if item.steps %}<ul class="work-card__steps">{% for step in item.steps %}<li>{{ step }}</li>{% endfor %}</ul>{% endif %}
+          </figcaption>
+        </figure>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="sec-more"><a class="link-arrow" href="{% url 'studio:work' %}">All our work</a></p>
+  </div>
+</section>
+{% endif %}
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">Ready for the store it's going to</h2>
+        <p class="sec-lead">Each marketplace has its own rules. Tell us where the photos go and we edit to them.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="longform">
+          <h3>Amazon</h3>
+          <p>Main images on pure white (RGB 255, 255, 255), the product filling about 85% of the frame, nothing added on top, and at least 1,000 pixels on the longest side so zoom works. Our <a href="{% url 'studio:guide_detail' 'amazon-product-image-requirements' %}">Amazon image checklist</a> has the full list.</p>
+          <h3>Shopify and your own store</h3>
+          <p>Most themes show products square, so we deliver a square canvas, often 2048 × 2048 pixels, with the same margins for every product, so collection pages line up.</p>
+          <h3>eBay and Google Shopping</h3>
+          <p>Clean product photos with no added text, borders or watermarks, which both stores reject, and large enough to look sharp on any screen.</p>
+          <h3>Print and catalogs</h3>
+          <p>Layered PSD or TIFF files with the <a href="{% url 'studio:service_detail' 'clipping-path' %}">clipping path</a> saved, in the color profile your printer asks for.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--dark">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-5">
+        <h2 class="sec-title">Why stores send us their photos</h2>
+        <p class="sec-lead">The edit should be invisible. Shoppers should only notice the product.</p>
+      </div>
+      <div class="col-lg-7">
+        <ul class="checklist">
+          <li><b>By hand</b> Hard edges cut with the Pen tool, hair and fur masked, never a one-click tool.</li>
+          <li><b>Checked twice</b> A second person checks every photo at 200% before it leaves.</li>
+          <li><b>The same every time</b> Crop, margins, shadow and color kept identical across your catalog.</li>
+          <li><b>Overnight</b> Send in the evening in the US or Europe, have the files in the morning.</li>
+          <li><b>Up to {{ STUDIO.daily_capacity }} a day</b> New collections and big catalogs without a waiting list.</li>
+          <li><b>Private</b> Only our own employees see your photos, and we delete them 30 days after delivery.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--alabaster">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">Questions</h2>
+        <p class="sec-lead">More in the <a href="{% url 'studio:faq' %}">full FAQ</a>.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="qa">
+          {% for q, a in faqs %}
+          <details class="qa__item"{% if forloop.first %} open{% endif %}>
+            <summary>{{ q }}</summary>
+            <p>{{ a }}</p>
+          </details>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if guides %}{% include "studio/guides/_cards.html" with guides=guides title="Guides for online sellers" %}{% endif %}
+{% endblock %}

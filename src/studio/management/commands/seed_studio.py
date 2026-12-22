@@ -19,19 +19,35 @@ def unsplash(photo_id, width=1600):
 SERVICES = [
     {
         "slug": "clipping-path",
-        "seo_title": "Clipping Path & Background Removal Service",
-        "meta_description": "Hand-drawn clipping paths, background removal and image masking for hair and fur, on white or transparent. Back in 24 hours.",
-        "title": "Clipping path and background removal",
-        "tab_label": "Cutouts",
+        "seo_title": "Clipping Path Service: Hand-Drawn in Photoshop",
+        "meta_description": "Clipping paths drawn by hand with the Pen tool, saved in PSD or TIFF, with separate paths for recoloring. Back in 24 hours.",
+        "title": "Clipping path",
+        "tab_label": "Clipping path",
         "color": "#3A5BFF",
-        "summary": "Products, people and anything else cut out by hand with the pen tool, on pure white or transparent, with clean edges that hold up when zoomed in.",
-        "intro": "Automatic background removers are fast, but they leave soft halos, chew through laces and straps, and guess wrong on anything see-through. We trace every product, person or object by hand with Photoshop's pen tool, so the edge sits exactly where it should. For hair, fur and see-through fabric we use image masking instead of a path, so fine edges stay soft and real.",
-        "included": "Hand-drawn path around the product, person or object\nSeparate paths for parts you may want to recolor, like soles or straps\nPure white (#FFFFFF) or transparent background\nCrop, straighten and resize to your marketplace's rules\nPath kept inside the file so your team can reuse it",
-        "deliverables": "JPG on white, transparent PNG, PSD or TIFF with the path saved",
+        "summary": "A path drawn by hand with the Pen tool around every product and saved in the file, so it can be cut out, recolored or placed in any layout again.",
+        "intro": "Automatic tools leave soft halos, chew through laces and straps, and can't save a path you can reuse. We draw every clipping path by hand with Photoshop's pen tool, so the edge sits exactly where it should, and save it in the PSD or TIFF for your team. Products with hair, fur or see-through parts get image masking for those edges.",
+        "included": "Hand-drawn path around the product, person or object\nSeparate paths for parts you may want to recolor, like soles or straps\nPath kept inside the file so your team can reuse it\nPure white (#FFFFFF) or transparent background if you need it\nCrop, straighten and resize to your marketplace's rules",
+        "deliverables": "PSD or TIFF with the path saved, plus JPG on white or transparent PNG",
         "turnaround": "Usually back in 24 hours",
         "ideal_for": "Online stores, catalogs, photographers and agencies: products, models and portraits",
         "image_url": unsplash("1542291026-7eec264c27ff"),
         "order": 1,
+    },
+    {
+        "slug": "background-removal",
+        "seo_title": "Background Removal Service for Product Photos",
+        "meta_description": "Product background removal by hand: pure white #FFFFFF for Amazon, transparent PNG or any color. Hair and fur masked.",
+        "title": "Background removal",
+        "tab_label": "Background",
+        "color": "#8A5CF6",
+        "summary": "Products cut out by hand and placed on pure white, transparent or a color you choose, with clean edges that pass marketplace checks.",
+        "intro": "We take the background out of your product photos by hand in Photoshop and replace it with pure white (#FFFFFF), a transparent background or a color you choose. Hard edges are cut with the pen tool, and hair, fur and see-through parts are masked, so nothing looks pasted on. Every photo is cropped and sized the same, ready for Amazon, Shopify or your own store.",
+        "included": "Background removed by hand, no one-click tools\nPure white (#FFFFFF), transparent or a color you choose\nHair, fur and see-through parts masked, not cut\nCropped, centered and sized for your store\nNatural shadow kept if you want it",
+        "deliverables": "JPG on white, transparent PNG or WebP, layered PSD",
+        "turnaround": "Usually back in 24 hours",
+        "ideal_for": "Amazon, Shopify and eBay sellers, online stores and product photographers",
+        "image_url": unsplash("1584917865442-de89df76afd3"),
+        "order": 2,
     },
     {
         "slug": "ghost-mannequin",
@@ -47,7 +63,7 @@ SERVICES = [
         "turnaround": "Usually back in 24 hours",
         "ideal_for": "Clothing brands, fashion stores and lookbook studios",
         "image_url": unsplash("1591047139829-d91aecb6caea"),
-        "order": 2,
+        "order": 3,
     },
     {
         "slug": "jewelry-retouching",
@@ -63,7 +79,7 @@ SERVICES = [
         "turnaround": "24 to 48 hours, depending on detail",
         "ideal_for": "Jewelers, watch sellers and auction houses",
         "image_url": unsplash("1515562141207-7a88fb7ce338"),
-        "order": 3,
+        "order": 4,
     },
     {
         "slug": "color-correction",
@@ -79,7 +95,7 @@ SERVICES = [
         "turnaround": "Usually back in 24 hours",
         "ideal_for": "Clothing, home goods, eyewear, and photographers who want a consistent look",
         "image_url": unsplash("1521572163474-6864f9cf17ab"),
-        "order": 4,
+        "order": 5,
     },
     {
         "slug": "shadows-and-reflections",
@@ -95,7 +111,7 @@ SERVICES = [
         "turnaround": "Usually back in 24 hours",
         "ideal_for": "Cosmetics, electronics, packaging and drinkware",
         "image_url": unsplash("1556228578-0d85b1a4d571"),
-        "order": 5,
+        "order": 6,
     },
     {
         "slug": "beauty-retouching",
@@ -111,7 +127,7 @@ SERVICES = [
         "turnaround": "24 to 48 hours",
         "ideal_for": "Model shots, lookbooks, headshots, and beauty, portrait and wedding photographers",
         "image_url": unsplash("1534528741775-53994a69daeb"),
-        "order": 6,
+        "order": 7,
     },
 ]
 
@@ -210,7 +226,12 @@ class Command(BaseCommand):
         from importlib import import_module
 
         prices = import_module("studio.migrations.0002_serviceprice").STARTING_PRICES
+        # Background removal has its own page now; the clipping path row is that page's only price.
+        moved = {("clipping-path", "Background removal"): ("background-removal", ""), ("clipping-path", "Clipping path"): ("clipping-path", "")}
         for order, (slug, label, note, simple, medium, complex_) in enumerate(prices, 1):
+            if (slug, label) in moved:
+                slug, label = moved[(slug, label)]
+                note = ""
             if slug in services:
                 ServicePrice.objects.update_or_create(
                     service=services[slug], label=label,

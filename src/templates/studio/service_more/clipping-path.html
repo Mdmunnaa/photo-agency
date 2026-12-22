@@ -1,0 +1,44 @@
+{% load studio_tags %}
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">What a clipping path is</h2>
+        <p class="sec-lead">An outline around the product, saved inside the file, so it can be cut out again any time.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="longform">
+          <p>A clipping path is a vector outline drawn around the product with Photoshop's Pen tool. Everything inside the path stays, everything outside it goes. Because the path is saved in the PSD or TIFF, you or your designer can switch the background, drop the product into a catalog page in InDesign, or make a new version for another store months later, without paying for the cutout again.</p>
+          <p>That is the difference from plain <a href="{% url 'studio:service_detail' 'background-removal' %}">background removal</a>, where you get the finished photo on white or transparent. If you only need the photo for one shop, background removal is enough. If the photo will be reused in print, packaging or layouts, the saved path is worth the small extra cost. Our guide on <a href="{% url 'studio:guide_detail' 'clipping-path-vs-background-removal' %}">clipping path vs background removal vs image masking</a> explains it with examples.</p>
+
+          <h3>When you need one</h3>
+          <ul>
+            <li>Print catalogs, brochures and packaging, where the designer places products in a layout.</li>
+            <li>One product on several backgrounds: white for a marketplace, a color for your own store, a scene for an ad.</li>
+            <li>Products you want to recolor later, with separate paths for the parts that change, like a strap or a sole.</li>
+            <li>Large catalogs where the same photos are reused for years.</li>
+          </ul>
+
+          <h3>How we draw it</h3>
+          <ol>
+            <li>The retoucher zooms in to 300% and draws the path by hand with the Pen tool, a little inside the edge so no background shows as a halo.</li>
+            <li>Gaps you can see through, like the space between chair legs or inside a handle, get their own paths and are cut out.</li>
+            <li>Anchor points are kept few and smooth, so curves stay clean when the product is printed large.</li>
+            <li>The path is named and saved in the file, and a second person checks the edges at 200% before the file leaves.</li>
+          </ol>
+
+          <h3>Price depends on the shape</h3>
+          <p>A phone or a box with straight edges is quick. A bicycle or a chair with many thin parts and holes takes much longer. We tell you the level of your photos after the free test.</p>
+          <table class="level-table">
+            <thead><tr><th scope="col">Level</th><th scope="col">Typical products</th></tr></thead>
+            <tbody>
+              <tr><td>Simple</td><td>Boxes, books, phones, bottles</td></tr>
+              <tr><td>Medium</td><td>Shoes, mugs, bags with handles</td></tr>
+              <tr><td>Complex</td><td>Chairs, bicycles, jewelry, several items in one shot</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

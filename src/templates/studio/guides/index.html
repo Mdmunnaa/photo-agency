@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load studio_tags %}
+{% block title %}Product Photo Editing Guides | {{ STUDIO.name }}{% endblock %}
+{% block description %}Practical guides for online sellers and studios: Amazon image rules, white backgrounds, clipping paths and ghost mannequin photography.{% endblock %}
+{% block schema %}{% url 'studio:guides' as guides_url %}{% breadcrumb_schema "Guides" guides_url %}{% endblock %}
+
+{% block content %}
+{% include "partials/page_hero.html" with title="Guides" lead="What we have learned from editing product photos for online stores, written down: the rules marketplaces set, how to shoot so the edit goes well, and which service fits which photo." %}
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="guide-cards guide-cards--index">
+      {% for g in guides %}
+      <a class="guide-card" href="{% url 'studio:guide_detail' g.slug %}">
+        <span class="guide-card__img"><img src="{{ g.image|img_w:480 }}" alt="" loading="{% if forloop.counter < 3 %}eager{% else %}lazy{% endif %}" decoding="async" width="480" height="360"></span>
+        <span class="guide-card__title">{{ g.title }}</span>
+        <span class="guide-card__text">{{ g.description }}</span>
+        <span class="link-arrow">Read the guide</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

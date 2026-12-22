@@ -1,0 +1,29 @@
+{% load studio_tags %}
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">A product that stands on something</h2>
+        <p class="sec-lead">A cutout on plain white can look like a sticker. A soft shadow or a reflection gives it weight.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="longform">
+          <h3>Four kinds of shadow</h3>
+          <ul>
+            <li><strong>Natural shadow</strong>: the shadow from your own photo, kept when the background is removed.</li>
+            <li><strong>Drop shadow</strong>: a soft shadow added under the product when the original is missing or messy.</li>
+            <li><strong>Reflection</strong>: a mirror image under the product, for glass, bottles, cosmetics, shoes and electronics.</li>
+            <li><strong>Floating shadow</strong>: a shadow a little below the product, so it seems to hover.</li>
+          </ul>
+
+          <h3>The same light across your catalog</h3>
+          <p>On a category page, a shadow that falls left on one product and right on the next looks wrong even if each photo is fine on its own. We set the direction, softness and strength once and use them for every photo in the batch, and save them in your style notes for the next one.</p>
+
+          <h3>Kept on its own layer</h3>
+          <p>In the layered PSD the shadow sits on a separate layer, so you can turn it off, soften it or use the photo without it. Before you use shadows on a marketplace main image, check that store's own rules: our <a href="{% url 'studio:guide_detail' 'white-background-product-photos' %}">white background guide</a> explains the common ones.</p>
+          <p>Shadows are usually added to <a href="{% url 'studio:service_detail' 'background-removal' %}">background removal</a>, and priced per photo on top of it.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
