@@ -32,7 +32,7 @@
         <div class="ed" data-ed>
           <div class="ed__bar">
             <span class="ed__lights" aria-hidden="true"><i></i><i></i><i></i></span>
-            <p class="ed__file"><b data-ed-file>{{ first.file_name|default:"product_photo.tif" }}</b> at 100%</p>
+            <p class="ed__file"><b data-ed-file>{{ first.title }}</b></p>
             <div class="ed__tools">
               <button type="button" class="toggle" data-tool="loupe" aria-pressed="false">2&times; loupe</button>
               <button type="button" class="toggle" data-tool="path" aria-pressed="false" {% if not first.pen_path %}hidden{% endif %}>Pen path</button>
@@ -51,7 +51,7 @@
               <div class="ed__stage" data-ed-stage>
                 {% for item in hero_items %}
                 <div class="ed__slide {% if forloop.first %}is-active{% endif %}" data-slide
-                     data-file="{{ item.file_name|default:'product_photo.tif' }}" data-hue="{{ item.service.color }}"
+                     data-file="{{ item.title }}" data-hue="{{ item.service.color }}"
                      data-steps="{{ item.steps|slice:':4'|join:'|' }}" {% if not forloop.first %}aria-hidden="true"{% endif %}>
                   {% if forloop.first %}
                   {% include "partials/compare.html" with item=item ratio="photo" eager=True sizes="(min-width: 1200px) 470px, (min-width: 992px) 440px, 92vw" %}
@@ -173,7 +173,7 @@
           <div class="col-lg-8">
             <div class="lab__stage">
               <div class="lab__stage-bar">
-                <b>{{ item.file_name|default:item.title }}</b>
+                <b>{{ item.title }}</b>
                 <span class="lab__readout">Split <output data-readout>50%</output><button type="button" class="mini-btn" data-reset>Reset</button></span>
               </div>
               {% include "partials/compare.html" with item=item ratio="wide" sizes="(min-width: 1200px) 820px, (min-width: 992px) 64vw, 92vw" %}

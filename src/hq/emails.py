@@ -25,7 +25,7 @@ def build(campaign, contact, base_url):
         text += f"{campaign.button_text}: {campaign.button_url}\n\n"
     studio = settings.STUDIO
     text += (
-        f"--\n{studio['name']}, run by {studio['legal_entity']}, {studio['postal_address']}.\n"
+        f"--\n{studio['name']} is run by {studio['legal_entity']}.\n"
         f"You're getting this because you're in touch with {studio['name']}. "
         f"Unsubscribe: {unsubscribe}\n"
     )
