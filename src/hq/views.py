@@ -583,10 +583,46 @@ def _mail_ok(request, subject, body, extras):
     return True
 
 
+def _tpl_dict(t):
+    return {"id": t.pk, "name": t.name, "subject": t.subject, "body": t.body, "button_text": t.button_text, "button_url": t.button_url}
+
+
+def _turn_order(versions):
+    """A set's versions in the order they take turns: never sent first, then the one sent longest ago."""
+    return sorted(versions, key=lambda t: (t.last_sent_at is not None, t.last_sent_at.timestamp() if t.last_sent_at else 0, t.order, t.pk))
+
+
 def _mail_templates():
+    """The templates to pick from. A set shows once, holding the version whose turn it is."""
     from .models import MailTemplate
 
-    return list(MailTemplate.objects.values("id", "name", "subject", "body", "button_text", "button_url"))
+    out, sets = [], {}
+    for t in MailTemplate.objects.all():
+        if not t.rotation:
+            out.append(_tpl_dict(t))
+            continue
+        if t.rotation not in sets:
+            sets[t.rotation] = []
+            out.append({"set": t.rotation})  # filled in below, in the set's place
+        sets[t.rotation].append(t)
+    for i, item in enumerate(out):
+        if "set" in item:
+            versions = sets[item["set"]]
+            nxt = _turn_order(versions)[0]
+            out[i] = {**_tpl_dict(nxt), "name": f"{item['set']} ({len(versions)} versions)" if len(versions) > 1 else item["set"],
+                      "version": versions.index(nxt) + 1, "versions": len(versions)}
+    return out
+
+
+def _template_sent(request):
+    """The mail just sent started from this template: in a set, the next mail gets the next version."""
+    from .models import MailTemplate
+
+    pk = (request.POST.get("template") or "").strip()
+    if pk.isdigit():
+        tpl = MailTemplate.objects.filter(pk=int(pk)).first()
+        if tpl:
+            tpl.mark_sent()
 
 
 MAIL_TABS = [
@@ -797,6 +833,7 @@ def mail_thread(request, pk):
                 log.exception("Mail reply failed")
                 messages.error(request, f"Not sent: {getattr(exc, 'text', str(exc))[:200]}")
             else:
+                _template_sent(request)
                 messages.success(request, f"Sent to {thread.contact_email} from {sender.email if sender else settings.STUDIO['email']}.")
                 return redirect("hq:mail_thread", pk=pk)
         # Not sent: keep what was written so nothing has to be typed again.
@@ -861,6 +898,7 @@ def mail_new(request):
                     log.exception("New mail failed")
                     messages.error(request, f"Not sent: {getattr(exc, 'text', str(exc))[:200]}")
                 else:
+                    _template_sent(request)
                     messages.success(request, f"Sent to {form['to']}.")
                     return redirect("hq:mail_thread", pk=thread.pk)
     return render(request, "hq/mail_new.html", {
@@ -892,7 +930,19 @@ def mail_templates(request):
             obj.delete()
             messages.success(request, f"Deleted “{obj.name}”.")
             return redirect("hq:mail_templates")
-        for field in ("name", "subject", "body", "button_text", "button_url"):
+        if action == "copy" and obj.pk:
+            # A new version of the same mail: same set (a set is made if it had none), then edit the wording.
+            if not obj.rotation:
+                obj.rotation = obj.name[:80]
+                obj.save(update_fields=["rotation"])
+            count = MailTemplate.objects.filter(rotation=obj.rotation).count()
+            copy = MailTemplate.objects.create(
+                name=f"{obj.rotation} {count + 1}"[:80], subject=obj.subject, body=obj.body, button_text=obj.button_text,
+                button_url=obj.button_url, rotation=obj.rotation, order=(MailTemplate.objects.aggregate(m=Max("order"))["m"] or 0) + 1,
+            )
+            messages.success(request, f"Made “{copy.name}”. Change the wording so it reads differently from the others.")
+            return redirect(f"{reverse('hq:mail_templates')}?edit={copy.pk}#tpl-form")
+        for field in ("name", "subject", "body", "button_text", "button_url", "rotation"):
             setattr(obj, field, (request.POST.get(field) or "").strip())
         if not obj.pk:
             obj.order = (MailTemplate.objects.aggregate(m=Max("order"))["m"] or 0) + 1
@@ -905,8 +955,17 @@ def mail_templates(request):
             obj.save()
             messages.success(request, f"Saved “{obj.name}”.")
             return redirect("hq:mail_templates")
+    items = list(MailTemplate.objects.all())
+    sets = {}
+    for t in items:
+        if t.rotation:
+            sets.setdefault(t.rotation, []).append(t)
+    up_next = {_turn_order(v)[0].pk for v in sets.values() if len(v) > 1}
+    for t in items:
+        t.up_next = t.pk in up_next
+        t.set_size = len(sets.get(t.rotation, []))
     return render(request, "hq/mail_templates.html", {
-        "items": MailTemplate.objects.all(), "editing": editing, "nav": "mail", "sender": mail_sender(request.user),
+        "items": items, "editing": editing, "nav": "mail", "sender": mail_sender(request.user), "set_names": sorted(sets),
     })
 
 

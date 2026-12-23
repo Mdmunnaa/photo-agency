@@ -520,6 +520,45 @@ class MailTests(TestCase):
         self.assertEqual(mail.split_quote("Plain\n> quoted\n> more")[0], "Plain")
         self.assertEqual(mail.preview_text("Hi\nthere https://x.example/a\n-- \nMunna\nZen Edits"), "Hi there")
 
+    def test_versions_in_a_set_take_turns(self):
+        from django.core import mail as outbox
+
+        from hq.models import MailTemplate
+
+        for i in (1, 2, 3):
+            MailTemplate.objects.create(name=f"Intro {i}", subject=f"Subject {i}", body=f"Hi {{name}},\n\nVersion {i}.", rotation="Intro", order=100 + i)
+        sent_subjects = []
+        for n in range(5):
+            page = self.client.get(reverse("hq:mail_new"))
+            offered = [t for t in page.context["templates"] if t.get("versions")]
+            self.assertEqual(len(offered), 1)  # the set shows once
+            self.assertEqual(offered[0]["name"], "Intro (3 versions)")
+            tpl = offered[0]
+            self.client.post(reverse("hq:mail_new"), {"to": f"lead{n}@studio.example", "subject": tpl["subject"], "body": tpl["body"], "template": tpl["id"]})
+            sent_subjects.append(outbox.outbox[-1].subject)
+        # Each new mail gets the version used longest ago: 1, 2, 3, then round again.
+        self.assertEqual(sent_subjects, ["Subject 1", "Subject 2", "Subject 3", "Subject 1", "Subject 2"])
+        self.assertEqual(MailTemplate.objects.get(name="Intro 1").sent_count, 2)
+        # A mail that wasn't sent (bad address) doesn't move the set on.
+        before = MailTemplate.objects.get(name="Intro 3").sent_count
+        self.client.post(reverse("hq:mail_new"), {"to": "nope", "subject": "x", "body": "y", "template": MailTemplate.objects.get(name="Intro 3").pk})
+        self.assertEqual(MailTemplate.objects.get(name="Intro 3").sent_count, before)
+        page = self.client.get(reverse("hq:mail_templates"))
+        self.assertContains(page, "Next to go")
+        self.assertContains(page, "Sent 2 times")
+
+    def test_new_version_copies_into_the_set(self):
+        from hq.models import MailTemplate
+
+        tpl = MailTemplate.objects.create(name="Hello studio", subject="Hi", body="Hi {name}")
+        r = self.client.post(reverse("hq:mail_templates"), {"action": "copy", "id": tpl.pk})
+        copy = MailTemplate.objects.exclude(pk=tpl.pk).get(rotation="Hello studio")
+        self.assertRedirects(r, f"{reverse('hq:mail_templates')}?edit={copy.pk}#tpl-form", fetch_redirect_response=False)
+        tpl.refresh_from_db()
+        self.assertEqual(tpl.rotation, "Hello studio")
+        self.assertEqual(copy.name, "Hello studio 2")
+        self.assertEqual(copy.body, "Hi {name}")
+
     def test_templates_page_preview_and_signature(self):
         from hq.models import MailTemplate
 

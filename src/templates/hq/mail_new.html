@@ -14,8 +14,10 @@
   <div class="tpl-pick" data-tpl-list>
     <span class="form-label">Start from a template</span>
     <div class="tpl-chips">{% for t in templates %}<button type="button" class="tpl-chip" data-tpl="{{ t.id }}" aria-pressed="false">{{ t.name }}</button>{% endfor %}</div>
+    <p class="mail-help" data-tpl-note hidden></p>
   </div>
   {% endif %}
+  <input type="hidden" name="template" value="{{ request.POST.template|default:'' }}">
   <div class="row g-3">
     {% if senders|length > 1 %}<div class="col-12">{% include "hq/_mail_from.html" with id="new-sender" %}</div>{% elif senders %}<input type="hidden" name="sender" value="{{ senders.0.pk }}">{% endif %}
     <div class="col-12"><label class="form-label" for="mail-to">To</label><input id="mail-to" type="email" name="to" value="{{ form.to }}" required autocomplete="off" placeholder="name@company.com"></div>

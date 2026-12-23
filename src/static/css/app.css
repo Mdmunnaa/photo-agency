@@ -964,7 +964,7 @@ a.file-row:hover .file-row__dl { background: var(--ink); color: #fff; }
 .tpl-row.is-editing { background: var(--alabaster); }
 .tpl-row__main { flex: 1; min-width: 0; }
 .tpl-row__main b { display: block; }
-.tpl-row__main span { display: block; font-size: .875rem; font-weight: 600; color: var(--slate); }
+.tpl-row__main > span { display: block; font-size: .875rem; font-weight: 600; color: var(--slate); }
 .tpl-row__main p { margin: 6px 0 0; font-size: .8125rem; color: var(--slate); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 a.mini-btn { text-decoration: none; display: inline-block; }
 .tpl-row__actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
@@ -1112,3 +1112,9 @@ a.mini-btn { text-decoration: none; display: inline-block; }
 
 /* A field for form robots only: off screen, skipped by keyboards and screen readers. */
 .hp-wrap { position: absolute !important; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+
+/* HQ email: versions of one mail that take turns. */
+.tpl-row__main b .tpl-set, .tpl-row__main b .tpl-next { display: inline-block; vertical-align: 1px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: .6875rem; font-weight: 650; }
+.tpl-row__main b .tpl-set { background: var(--alabaster); color: var(--slate); border: 1px solid var(--hairline); }
+.tpl-row__main b .tpl-next { background: var(--blue); color: #fff; }
+.tpl-sent { display: block; margin-top: 4px; font-size: .75rem; color: var(--slate); }

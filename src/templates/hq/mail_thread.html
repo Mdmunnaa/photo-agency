@@ -65,7 +65,7 @@
     {% include "hq/_mail_from.html" with id="reply-sender" %}
     {% if templates %}
     <label class="mail-tpl-select"><span class="visually-hidden">Start from a template</span>
-      <select data-tpl-select><option value="">Use a template</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select>
+      <select data-tpl-select><option value="">Use a template</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select><input type="hidden" name="template" value="">
     </label>
     {% endif %}
   </div>
