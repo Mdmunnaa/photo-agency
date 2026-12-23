@@ -1201,6 +1201,14 @@ document.querySelectorAll("[data-mail-files]").forEach(function (input) {
     });
     var more = form.querySelector("[data-mail-button]");
     if (more) more.open = !!(tpl.button_text && tpl.button_url);
+    // Which template the mail starts from: in a set, sending it moves the set on to its next version.
+    var used = form.querySelector('[name="template"]');
+    if (used) used.value = tpl.id;
+    var note = form.querySelector("[data-tpl-note]");
+    if (note) {
+      note.hidden = !tpl.versions || tpl.versions < 2;
+      if (!note.hidden) note.textContent = "Version " + tpl.version + " of " + tpl.versions + ". The next mail you write gets another version, so the same text never goes out twice in a row.";
+    }
     var body = form.querySelector('[name="body"]');
     if (!body) return;
     body.focus();

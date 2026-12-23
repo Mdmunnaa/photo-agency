@@ -315,9 +315,31 @@ class MailTemplate(models.Model):
     button_url = models.URLField(blank=True)
     order = models.PositiveIntegerField(default=0)
     updated = models.DateTimeField(auto_now=True)
+    # Templates with the same set name take turns: each new mail gets the one used longest ago, so the
+    # same text never goes to many people one after another.
+    rotation = models.CharField(
+        "set", max_length=80, blank=True,
+        help_text="Give a few versions of the same mail one set name, like 'Studio introduction'. They take turns.",
+    )
+    sent_count = models.PositiveIntegerField(default=0)
+    last_sent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["order", "name"]
 
     def __str__(self):
         return self.name
+
+    @classmethod
+    def next_in(cls, rotation):
+        """The version of a set to use now: never sent, or sent longest ago."""
+        return (
+            cls.objects.filter(rotation=rotation)
+            .order_by(models.F("last_sent_at").asc(nulls_first=True), "order", "pk")
+            .first()
+        )
+
+    def mark_sent(self):
+        from django.utils import timezone
+
+        MailTemplate.objects.filter(pk=self.pk).update(sent_count=models.F("sent_count") + 1, last_sent_at=timezone.now())

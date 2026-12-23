@@ -3,7 +3,7 @@
 {% block content %}
 <p class="crumb"><a href="{% url 'hq:mail' %}">Email</a></p>
 <div class="app-head">
-  <div><h1 class="app-title">Email templates</h1><p class="app-lead">Saved emails to start from, in New email and in replies. {name} becomes the person's first name, and anything in [square brackets] has to be filled in before it can be sent.</p></div>
+  <div><h1 class="app-title">Email templates</h1><p class="app-lead">Saved emails to start from, in New email and in replies. {name} becomes the person's first name, and anything in [square brackets] has to be filled in before it can be sent. Versions in one set take turns: each new mail gets the version used longest ago.</p></div>
 </div>
 <div class="row g-4">
   <div class="col-xl-7">
@@ -11,13 +11,15 @@
       {% for t in items %}
       <div class="tpl-row{% if editing.pk == t.pk %} is-editing{% endif %}">
         <div class="tpl-row__main">
-          <b>{{ t.name }}</b>
+          <b>{{ t.name }}{% if t.rotation and t.set_size > 1 %} <span class="tpl-set">{{ t.rotation }}</span>{% endif %}{% if t.up_next %} <span class="tpl-next">Next to go</span>{% endif %}</b>
           <span>{{ t.subject|default:"(no subject)" }}</span>
           <p>{{ t.body|truncatechars:140 }}</p>
+          {% if t.sent_count %}<small class="tpl-sent">Sent {{ t.sent_count }} time{{ t.sent_count|pluralize }}, last {{ t.last_sent_at|date:"j M, H:i" }}</small>{% endif %}
         </div>
         <div class="tpl-row__actions">
           <a class="mini-btn" href="?edit={{ t.pk }}#tpl-form">Edit</a>
           <a class="mini-btn" href="{% url 'hq:mail_preview' %}?template={{ t.pk }}" target="_blank" rel="noopener">Preview</a>
+          <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ t.pk }}"><button class="mini-btn" name="action" value="copy" title="A new version in the same set, to reword">New version</button></form>
           <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ t.pk }}"><button class="mini-btn mini-btn--quiet" name="action" value="delete">Delete</button></form>
         </div>
       </div>
@@ -32,6 +34,8 @@
       {% if editing.pk %}<input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}
       <div class="panel__head"><h2>{% if editing.pk %}Edit “{{ editing.name }}”{% else %}New template{% endif %}</h2>{% if editing.pk %}<a class="mini-btn" href="{% url 'hq:mail_templates' %}">Cancel</a>{% endif %}</div>
       <label><span>Name <small>(only the team sees it)</small></span><input type="text" name="name" value="{{ editing.name|default:'' }}" maxlength="80" required placeholder="Free test ready"></label>
+      <label><span>Set <small>(optional: versions with the same set take turns, so the same mail never goes to many people in a row)</small></span><input type="text" name="rotation" value="{{ editing.rotation|default:'' }}" maxlength="80" list="tpl-sets" placeholder="Studio introduction"></label>
+      <datalist id="tpl-sets">{% for n in set_names %}<option value="{{ n }}">{% endfor %}</datalist>
       <label><span>Subject</span><input type="text" name="subject" value="{{ editing.subject|default:'' }}" maxlength="200" placeholder="Your free test is ready"></label>
       <label><span>Message</span><textarea name="body" rows="10" required placeholder="Hi {name},">{{ editing.body|default:'' }}</textarea></label>
       <div class="tpl-form__pair">
