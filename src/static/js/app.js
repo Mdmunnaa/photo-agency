@@ -1246,8 +1246,39 @@ document.querySelectorAll("[data-mail-files]").forEach(function (input) {
       frame.style.height = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0, 40) + "px";
     } catch (e) { /* not ours to read: keep the default height */ }
   }
+  // The earlier mail quoted under a reply is folded away, like in Gmail, with a button to show it.
+  var QUOTES = "div.gmail_quote, blockquote[type=cite], #divRplyFwdMsg, #appendonsend, .yahoo_quoted, .moz-cite-prefix";
+  function foldQuote(frame) {
+    try {
+      var doc = frame.contentDocument;
+      if (!doc || frame.dataset.folded) return;
+      var parts = Array.prototype.filter.call(doc.querySelectorAll(QUOTES), function (el) {
+        return !el.parentElement || !el.parentElement.closest(QUOTES);
+      });
+      if (!parts.length) return;
+      // Outlook puts the quote after a marker: fold everything from the marker on.
+      var marker = doc.querySelector("#divRplyFwdMsg, #appendonsend");
+      if (marker) { for (var n = marker.nextElementSibling; n; n = n.nextElementSibling) parts.push(n); }
+      frame.dataset.folded = "1";
+      parts.forEach(function (el) { el.setAttribute("data-hq-fold", ""); el.style.display = "none"; });
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "mail-fold";
+      button.textContent = "Show the earlier message";
+      button.setAttribute("aria-expanded", "false");
+      button.addEventListener("click", function () {
+        var open = button.getAttribute("aria-expanded") !== "true";
+        doc.querySelectorAll("[data-hq-fold]").forEach(function (el) { el.style.display = open ? "" : "none"; });
+        button.setAttribute("aria-expanded", open ? "true" : "false");
+        button.textContent = open ? "Hide the earlier message" : "Show the earlier message";
+        fit(frame);
+      });
+      frame.insertAdjacentElement("afterend", button);
+    } catch (e) { /* not readable: leave it as it is */ }
+  }
   frames.forEach(function (frame) {
     function ready() {
+      foldQuote(frame);
       fit(frame);
       setTimeout(function () { fit(frame); }, 500);
       var doc = frame.contentDocument;
@@ -1391,3 +1422,52 @@ document.querySelectorAll("[data-mail-files]").forEach(function (input) {
   setInterval(check, 8000);
   document.addEventListener("visibilitychange", check);
 })();
+
+/* HQ email: the reply box grows with the text, Ctrl+Enter sends, and a sent form can't be sent twice. */
+(function () {
+  document.querySelectorAll(".mail-reply textarea[name=body], .mail-compose textarea[name=body]").forEach(function (box) {
+    function grow() {
+      box.style.height = "auto";
+      box.style.height = Math.min(Math.max(box.scrollHeight + 2, 180), Math.round(window.innerHeight * 0.7)) + "px";
+    }
+    box.addEventListener("input", grow);
+    grow();
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && box.form) {
+        e.preventDefault();
+        var send = box.form.querySelector('button[type=submit]:not([formaction])');
+        if (send) send.click();
+      }
+    });
+  });
+  document.querySelectorAll("form.mail-reply, form.mail-compose").forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+      var by = e.submitter;
+      if (by && by.hasAttribute("formaction")) return; // Preview opens a new tab; the form stays usable
+      if (form.dataset.sending) { e.preventDefault(); return; }
+      form.dataset.sending = "1";
+      form.querySelectorAll('button[type=submit]:not([formaction])').forEach(function (b) {
+        b.disabled = true;
+        b.dataset.label = b.textContent;
+        b.textContent = "Sending…";
+      });
+    });
+  });
+  // Coming back to the page with the browser's Back button: the buttons work again.
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted) return;
+    document.querySelectorAll("form[data-sending]").forEach(function (form) {
+      delete form.dataset.sending;
+      form.querySelectorAll("button[data-label]").forEach(function (b) { b.disabled = false; b.textContent = b.dataset.label; });
+    });
+  });
+  // Expand or fold every message of a long conversation at once.
+  var toggle = document.querySelector("[data-mail-expand]");
+  if (toggle) toggle.addEventListener("click", function () {
+    var boxes = document.querySelectorAll(".mail-thread > details.mail-msg");
+    var openAll = Array.prototype.some.call(boxes, function (d) { return !d.open; });
+    boxes.forEach(function (d) { d.open = openAll; });
+    toggle.textContent = openAll ? "Fold older messages" : "Open all messages";
+  });
+})();
+

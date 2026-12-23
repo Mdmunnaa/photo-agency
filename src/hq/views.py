@@ -26,7 +26,7 @@ from studio.models import ContactMessage, TrialRequest
 
 from . import emails
 from .forms import CampaignForm, ContactForm, DeadlineForm, ImportForm, PaymentSettingsForm, StatusForm
-from .models import Campaign, Contact
+from .models import Campaign, Contact, SendKey
 
 log = logging.getLogger(__name__)
 User = get_user_model()
@@ -583,6 +583,13 @@ def _mail_ok(request, subject, body, extras):
     return True
 
 
+def _send_key():
+    """A fresh one-time key for a mail form (see SendKey)."""
+    import secrets
+
+    return secrets.token_urlsafe(18)
+
+
 def _tpl_dict(t):
     return {"id": t.pk, "name": t.name, "subject": t.subject, "body": t.body, "button_text": t.button_text, "button_url": t.button_url}
 
@@ -826,6 +833,9 @@ def mail_thread(request, pk):
             messages.error(request, "Write a reply first.")
         elif not sending_ready():
             messages.error(request, "Email sending isn't set up yet, so nothing was sent.")
+        elif not SendKey.claim(request.POST.get("send_key")):
+            messages.info(request, "That reply was already sent.")  # the same form sent twice: once is enough
+            return redirect("hq:mail_thread", pk=pk)
         elif _mail_ok(request, "", body, extras) and _mail_files_ok(request, files):
             try:
                 mail.send(thread, request.user, body, files, sender=sender, **extras)
@@ -857,7 +867,7 @@ def mail_thread(request, pk):
         "client": client,
         "client_project": Project.objects.filter(client=client).order_by("-last_message_at").first() if client else None,
         "sending_ready": sending_ready(), "nav": "mail", "max_mb": MAIL_MAX_MB,
-        "templates": _mail_templates(), "draft": draft if draft.get("thread") == pk else {},
+        "templates": _mail_templates(), "draft": draft if draft.get("thread") == pk else {}, "send_key": _send_key(),
         "team": User.objects.filter(is_staff=True, is_active=True).order_by("first_name", "username"),
     })
 
@@ -884,6 +894,9 @@ def mail_new(request):
                 messages.error(request, "Add a subject and a message.")
             elif not sending_ready():
                 messages.error(request, "Email sending isn't set up yet, so nothing was sent.")
+            elif not SendKey.claim(request.POST.get("send_key")):
+                messages.info(request, f"That email to {form['to']} was already sent.")
+                return redirect("hq:mail")
             elif _mail_ok(request, form["subject"], form["body"], extras) and _mail_files_ok(request, files):
                 contact = User.objects.filter(email__iexact=form["to"]).first()
                 thread = MailThread.objects.create(
@@ -903,7 +916,7 @@ def mail_new(request):
                     return redirect("hq:mail_thread", pk=thread.pk)
     return render(request, "hq/mail_new.html", {
         "form": form, "nav": "mail", "sending_ready": sending_ready(), "max_mb": MAIL_MAX_MB,
-        "from_email": settings.DEFAULT_FROM_EMAIL, "templates": _mail_templates(),
+        "from_email": settings.DEFAULT_FROM_EMAIL, "templates": _mail_templates(), "send_key": _send_key(),
         "senders": mail.senders_for(request.user),
         "chosen_sender": mail.pick_sender(request.user, request.POST.get("sender") if request.method == "POST" else ""),
     })
@@ -1099,7 +1112,8 @@ def mail_file(request, pk):
 MAIL_HTML_CSP = (
     "default-src 'none'; img-src 'self' https: http: data:; style-src 'unsafe-inline' https:; "
     "font-src https: data:; script-src 'none'; form-action 'none'; frame-ancestors 'self'; base-uri 'none'; "
-    "sandbox allow-popups allow-popups-to-escape-sandbox"
+    # allow-same-origin lets HQ's page size the frame to the mail; scripts still never run (no allow-scripts).
+    "sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox"
 )
 
 
