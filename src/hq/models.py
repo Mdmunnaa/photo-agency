@@ -343,3 +343,28 @@ class MailTemplate(models.Model):
         from django.utils import timezone
 
         MailTemplate.objects.filter(pk=self.pk).update(sent_count=models.F("sent_count") + 1, last_sent_at=timezone.now())
+
+
+class SendKey(models.Model):
+    """One key per mail form shown in HQ. A mail is sent only if its key goes in here first, so a
+    double click (or the form sent twice) can never send the same mail twice."""
+
+    key = models.CharField(max_length=40, unique=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    @classmethod
+    def claim(cls, key):
+        """True the first time a key is used; False for every repeat (or a key that isn't one)."""
+        import re
+
+        from django.db import IntegrityError, transaction
+
+        if not key or not re.fullmatch(r"[A-Za-z0-9_-]{16,40}", key):
+            return True  # an old page without a key: send as before
+        try:
+            with transaction.atomic():
+                cls.objects.create(key=key)
+        except IntegrityError:
+            return False
+        return True
+

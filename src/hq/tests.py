@@ -371,8 +371,8 @@ class MailTests(TestCase):
         self.assertNotIn("<table", html)
         self.assertNotIn("instagram.com", html)
         self.assertIn("Hi Sarah,", html)
-        self.assertIn('<a href="https://zenedits.com/portal/">Open your project</a>', html)
-        self.assertIn("Munna<br>Zen Edits", html)
+        self.assertIn('href="https://zenedits.com/portal/" style="color:#2F4FE8;font-weight:bold;">Open your project</a>', html)
+        self.assertIn(">Munna</div>", html)
         self.assertIn("can you do 300 shoes", html)
         self.assertNotIn("won't email you again", html)  # she wrote first: no opt-out line in a reply
         self.assertIn("is run by", html)
@@ -546,6 +546,44 @@ class MailTests(TestCase):
         page = self.client.get(reverse("hq:mail_templates"))
         self.assertContains(page, "Next to go")
         self.assertContains(page, "Sent 2 times")
+
+    def test_a_form_sent_twice_sends_once(self):
+        from django.core import mail as outbox
+
+        from hq import mail
+        from hq.models import MailMessage
+
+        thread = mail.receive(self.raw(attach=False)).thread
+        page = self.client.get(reverse("hq:mail_thread", args=[thread.pk]))
+        key = page.context["send_key"]
+        self.assertGreaterEqual(len(key), 16)
+        before = len(outbox.outbox)
+        for _ in range(2):  # a double click
+            self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "yes bro", "send_key": key})
+        self.assertEqual(len(outbox.outbox), before + 1)
+        self.assertEqual(MailMessage.objects.filter(thread=thread, direction="out").count(), 1)
+        # The next page has a new key, so the next reply goes.
+        key2 = self.client.get(reverse("hq:mail_thread", args=[thread.pk])).context["send_key"]
+        self.assertNotEqual(key, key2)
+        self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "and another", "send_key": key2})
+        self.assertEqual(len(outbox.outbox), before + 2)
+        # New mail too.
+        key3 = self.client.get(reverse("hq:mail_new")).context["send_key"]
+        for _ in range(2):
+            self.client.post(reverse("hq:mail_new"), {"to": "lead@studio.example", "subject": "Hello", "body": "Hi", "send_key": key3})
+        self.assertEqual(len(outbox.outbox), before + 3)
+
+    def test_mail_frame_can_be_sized_but_runs_no_scripts(self):
+        from hq import mail
+        from hq.models import MailMessage
+
+        thread = mail.receive(self.raw(attach=False)).thread
+        self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "Hi"})
+        out = MailMessage.objects.filter(thread=thread, direction="out").first()
+        csp = self.client.get(reverse("hq:mail_html", args=[out.pk]))["Content-Security-Policy"]
+        self.assertIn("sandbox allow-same-origin", csp)
+        self.assertIn("script-src 'none'", csp)
+        self.assertNotIn("allow-scripts", csp)
 
     def test_new_version_copies_into_the_set(self):
         from hq.models import MailTemplate
