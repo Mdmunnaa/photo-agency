@@ -559,8 +559,19 @@ def _mail_extras(request):
     return {
         "button_text": (request.POST.get("button_text") or "").strip()[:60],
         "button_url": (request.POST.get("button_url") or "").strip(),
-        "design": request.POST.get("plain") != "1",
+        "design": request.POST.get("plain") != "1" and request.POST.get("style") != "plain",
+        "style": _style(request),
     }
+
+
+def _style(request):
+    """The look chosen for the mail (Designed unless another is picked); an old form's Plain text box still counts."""
+    from .mail import STYLES
+
+    if request.POST.get("plain") == "1":
+        return "plain"
+    style = request.POST.get("style") or "designed"
+    return style if style in dict(STYLES) else "designed"
 
 
 def _mail_ok(request, subject, body, extras):
@@ -880,7 +891,7 @@ def mail_new(request):
     from . import mail
     from .models import MailThread
 
-    form = {"to": request.GET.get("to", ""), "subject": "", "body": "", "button_text": "", "button_url": "", "design": True}
+    form = {"to": request.GET.get("to", ""), "subject": "", "body": "", "button_text": "", "button_url": "", "design": True, "style": "designed"}
     if request.method == "POST":
         extras = _mail_extras(request)
         form = {**{k: (request.POST.get(k) or "").strip() for k in ("to", "subject", "body")}, **extras}
@@ -997,7 +1008,8 @@ def mail_preview(request):
     thread = None
     if request.method == "POST":
         data = {k: request.POST.get(k) or "" for k in ("subject", "body", "button_text", "button_url")}
-        design = request.POST.get("plain") != "1"
+        style = _style(request)
+        design = style != "plain"
         if request.POST.get("thread"):
             thread = MailThread.objects.filter(pk=request.POST["thread"]).first()
         to = thread.contact_email if thread else (request.POST.get("to") or "").strip()
@@ -1007,10 +1019,10 @@ def mail_preview(request):
     else:
         tpl = get_object_or_404(MailTemplate, pk=request.GET.get("template"))
         data = {k: getattr(tpl, k) for k in ("subject", "body", "button_text", "button_url")}
-        design, name = True, "Alex"
+        design, name, style = True, "Alex", (request.GET.get("style") if request.GET.get("style") in ("designed", "simple") else "designed")
     quote = thread.messages.filter(direction="in").last() if thread else None
     sender = mail.pick_sender(request.user, request.POST.get("sender"), thread) if request.method == "POST" else None
-    built = mail.compose(user=request.user, name=name, quote=quote, design=design, signer=sender.name if sender else "", first_contact=quote is None, **data)
+    built = mail.compose(user=request.user, name=name, quote=quote, design=design, signer=sender.name if sender else "", first_contact=quote is None, style=style, **data)
     if not design:
         return render(request, "hq/mail_preview_plain.html", {"built": built})
     response = HttpResponse(built.html)

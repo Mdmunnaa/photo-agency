@@ -78,11 +78,11 @@
   <div class="mail-reply__foot">
     <label class="mini-btn mail-attach">Attach files <input type="file" name="files" multiple hidden data-mail-files></label>
     <span class="mail-reply__files" data-mail-files-list>Up to {{ max_mb }} MB in all</span>
-    <label class="mail-plain"><input type="checkbox" name="plain" value="1" {% if draft and not draft.design %}checked{% endif %}> Plain text</label>
+    {% if draft.style %}{% include "hq/_mail_style.html" with chosen=draft.style %}{% elif draft and not draft.design %}{% include "hq/_mail_style.html" with chosen="plain" %}{% else %}{% include "hq/_mail_style.html" with chosen="designed" %}{% endif %}
     <button class="mini-btn" type="submit" formaction="{% url 'hq:mail_preview' %}" formtarget="_blank" formnovalidate>Preview</button>
     <button class="btn-main btn-small" type="submit">Send reply</button>
   </div>
-  <p class="side-empty mt-2">Sent from the address chosen above as a personal-looking mail, with your signature and their last message quoted below. Ctrl+Enter sends. Your colleague sees it here too, and sees when you're writing. <a href="{% url 'hq:mail_templates' %}">Templates</a></p>
+  <p class="side-empty mt-2">Sent from the address chosen above in the look you pick (Designed, Simple or Plain), with your signature and their last message quoted below. Ctrl+Enter sends. Your colleague sees it here too, and sees when you're writing. <a href="{% url 'hq:mail_templates' %}">Templates</a></p>
 </form>
 {{ templates|json_script:"mail-templates" }}
 {% endblock %}

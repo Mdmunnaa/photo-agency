@@ -362,10 +362,11 @@ class MailTests(TestCase):
         thread.save()
         self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {
             "body": "Hi {name},\n\nYour photos are ready.", "button_text": "Open your project", "button_url": "https://zenedits.com/portal/",
+            "style": "simple",
         })
         sent = outbox.outbox[-1]
         html = sent.alternatives[0][0]
-        # One email laid out like a typed mail (no logo picture, no layout tables, no social links), so Gmail
+        # Simple: one email laid out like a typed mail (no logo picture, no layout tables, no social links), so Gmail
         # keeps it out of Promotions: her first name, the link, the sender's signature and her mail quoted.
         self.assertNotIn("<img", html)
         self.assertNotIn("<table", html)
@@ -382,10 +383,25 @@ class MailTests(TestCase):
         # HQ keeps the message itself, without the signature or the quote.
         self.assertEqual(MailMessage.objects.get(direction="out").body, "Hi Sarah,\n\nYour photos are ready.\n\nOpen your project: https://zenedits.com/portal/")
 
-        # Plain text: no HTML part, signature still there.
+        # Plain text: no HTML part, signature still there (the new choice and an old form's box).
         self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "Thanks!", "plain": "1"})
         self.assertEqual(outbox.outbox[-1].alternatives, [])
         self.assertIn("Munna", outbox.outbox[-1].body)
+        self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {"body": "Thanks again!", "style": "plain"})
+        self.assertEqual(outbox.outbox[-1].alternatives, [])
+
+        # Designed is the default: the logo, the card and the button, as before.
+        self.client.post(reverse("hq:mail_thread", args=[thread.pk]), {
+            "body": "Hi {name},\n\nAll done.", "button_text": "Open your project", "button_url": "https://zenedits.com/portal/",
+        })
+        designed = outbox.outbox[-1].alternatives[0][0]
+        self.assertIn("/static/img/email-logo.png", designed)
+        self.assertIn("background:#3A5BFF", designed)
+        self.assertIn("instagram.com", designed)
+        self.assertIn("is run by", designed)
+        self.assertNotIn("won't email you again", designed)
+        page = self.client.get(reverse("hq:mail_thread", args=[thread.pk]))
+        self.assertContains(page, '<option value="designed" selected>')
 
         # A template blank left in stops the send, and the reply is kept for the next try.
         count = len(outbox.outbox)

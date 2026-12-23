@@ -1128,3 +1128,7 @@ a.mini-btn { text-decoration: none; display: inline-block; }
 .mail-msg[open] > .mail-msg__head { border-bottom: 1px solid transparent; }
 
 @media (max-width: 767.98px) { .mail-fold { margin-left: 14px; } }
+.mail-style { display: inline-flex; align-items: center; gap: 8px; font-size: .8125rem; font-weight: 650; color: var(--slate); }
+.mail-style select { font: inherit; font-size: .8125rem; font-weight: 600; color: var(--ink); background: #fff; border: 1px solid var(--hairline); border-radius: 6px; padding: 6px 8px; }
+.mail-reply__foot .mail-style { margin-left: auto; }
+
