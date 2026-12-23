@@ -340,6 +340,11 @@ class MailTests(TestCase):
         thread = MailThread.objects.get()
         self.assertRedirects(r, reverse("hq:mail_thread", args=[thread.pk]))
         self.assertEqual(outbox.outbox[-1].subject, "Photo editing for your clients")
+        # A first mail to someone who hasn't written to us says how to stop hearing from us, and where we are.
+        first = outbox.outbox[-1]
+        self.assertIn("won't email you again", first.alternatives[0][0])
+        self.assertIn("won't email you again", first.body)
+        self.assertIn("is run by", first.body)
         self.assertEqual(self.client.post(reverse("hq:mail_new"), {"to": "not-an-email", "subject": "x", "body": "y"}).status_code, 200)
 
         self.client.post(reverse("hq:mail_settings"), {"forward_to": "a@gmail.com\nb@gmail.com, nonsense"})
@@ -360,12 +365,17 @@ class MailTests(TestCase):
         })
         sent = outbox.outbox[-1]
         html = sent.alternatives[0][0]
-        # One email: the logo, her first name, the button, the sender's signature and her mail quoted.
-        self.assertIn("/static/img/email-logo.png", html)
+        # One email laid out like a typed mail (no logo picture, no layout tables, no social links), so Gmail
+        # keeps it out of Promotions: her first name, the link, the sender's signature and her mail quoted.
+        self.assertNotIn("<img", html)
+        self.assertNotIn("<table", html)
+        self.assertNotIn("instagram.com", html)
         self.assertIn("Hi Sarah,", html)
-        self.assertIn('href="https://zenedits.com/portal/"', html)
-        self.assertIn("<b>Munna</b>", html)
+        self.assertIn('<a href="https://zenedits.com/portal/">Open your project</a>', html)
+        self.assertIn("Munna<br>Zen Edits", html)
         self.assertIn("can you do 300 shoes", html)
+        self.assertNotIn("won't email you again", html)  # she wrote first: no opt-out line in a reply
+        self.assertIn("is run by", html)
         self.assertIn("Open your project: https://zenedits.com/portal/", sent.body)
         self.assertIn("-- \nMunna\nZen Edits", sent.body)
         self.assertIn("> Hi, can you do 300 shoes?", sent.body)

@@ -23,13 +23,13 @@
     <div class="col-12">
       <label class="form-label" for="mail-body">Message</label>
       <textarea id="mail-body" name="body" rows="11" required aria-describedby="mail-body-help">{{ form.body }}</textarea>
-      <p class="mail-help" id="mail-body-help">{name} becomes their first name. Fill in anything in [square brackets] before sending. Your name and the Zen Edits signature are added at the end.</p>
+      <p class="mail-help" id="mail-body-help">{name} becomes their first name. Fill in anything in [square brackets] before sending. Your name and the Zen Edits signature are added at the end. The mail looks like one you typed yourself, so Gmail treats it as a personal message.</p>
     </div>
     <div class="col-12">{% include "hq/_mail_options.html" %}</div>
     <div class="col-12"><label class="form-label" for="mail-files">Attachments <small>(optional, up to {{ max_mb }} MB in all)</small></label><input id="mail-files" type="file" name="files" multiple></div>
   </div>
   <div class="form-foot mail-compose__foot">
-    <label class="mail-plain"><input type="checkbox" name="plain" value="1" {% if not form.design %}checked{% endif %}> Plain text, no logo</label>
+    <label class="mail-plain"><input type="checkbox" name="plain" value="1" {% if not form.design %}checked{% endif %}> Plain text only</label>
     <span class="mail-compose__send">
       <button type="submit" class="mini-btn" formaction="{% url 'hq:mail_preview' %}" formtarget="_blank" formnovalidate>Preview</button>
       <button type="submit" class="btn-main">Send</button>

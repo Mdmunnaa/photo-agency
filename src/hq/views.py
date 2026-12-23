@@ -938,7 +938,7 @@ def mail_preview(request):
         design, name = True, "Alex"
     quote = thread.messages.filter(direction="in").last() if thread else None
     sender = mail.pick_sender(request.user, request.POST.get("sender"), thread) if request.method == "POST" else None
-    built = mail.compose(user=request.user, name=name, quote=quote, design=design, signer=sender.name if sender else "", **data)
+    built = mail.compose(user=request.user, name=name, quote=quote, design=design, signer=sender.name if sender else "", first_contact=quote is None, **data)
     if not design:
         return render(request, "hq/mail_preview_plain.html", {"built": built})
     response = HttpResponse(built.html)

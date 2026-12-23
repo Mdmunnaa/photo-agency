@@ -246,9 +246,13 @@ class Composed:
     stored: str  # what HQ keeps and shows: the message and its button, without signature or quote
 
 
-def compose(*, user, body, subject="", button_text="", button_url="", name="", quote=None, design=True, signer=""):
+OPT_OUT = "Not the right person, or not interested? Just reply and say so, and we won't email you again."
+
+
+def compose(*, user, body, subject="", button_text="", button_url="", name="", quote=None, design=True, signer="", first_contact=False):
     """Build an email from HQ: {name} filled in, button, signature, and the mail being answered quoted under it.
-    `signer` is the name to sign with when the mail goes out from a named address (like Matilda)."""
+    `signer` is the name to sign with when the mail goes out from a named address (like Matilda).
+    `first_contact`: they haven't written to us yet, so the mail says how to stop hearing from us."""
     studio = settings.STUDIO
     first = (name.split() or ["there"])[0]
     body = (body or "").replace("{name}", first).strip()
@@ -262,6 +266,9 @@ def compose(*, user, body, subject="", button_text="", button_url="", name="", q
     main = "\n\n".join(parts)
     stored = main + (f"\n\n{button[0]}: {button[1]}" if button else "") + (f"\n\n{closing}" if closing else "")
     text = f"{stored}\n\n-- \n{sender}\n{studio['name']}\n{site}/"
+    if first_contact:
+        text += f"\n\n{OPT_OUT}"
+    text += f"\n{studio['name']} is run by {studio['legal_entity']}, {studio['postal_address']}."
     quote_head = ""
     if quote is not None:
         quote_head = f"On {timezone.localtime(quote.created):%a, %d %b %Y at %H:%M}, {quote.from_name or quote.from_email} wrote:"
@@ -277,6 +284,7 @@ def compose(*, user, body, subject="", button_text="", button_url="", name="", q
             "sender": sender,
             "quote_head": quote_head,
             "quote": paragraphs_html(quote.body[:4000]) if quote is not None else [],
+            "first_contact": first_contact,
             **email_context(),
         })
     return Composed(subject, text, html, stored)
@@ -299,6 +307,7 @@ def send(thread, user, body, files=(), subject=None, to=None, button_text="", bu
     built = compose(
         user=user, body=body, subject=subject, button_text=button_text, button_url=button_url,
         name=person_name(to, thread.contact_name), quote=last_in, design=design, signer=sender.name if sender else "",
+        first_contact=last_in is None,
     )
     domain = settings.STUDIO["site_url"].split("//")[-1].strip("/") or "zenedits.com"
     message_id = make_msgid(domain=domain)
