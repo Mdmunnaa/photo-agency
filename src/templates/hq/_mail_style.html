@@ -1,0 +1,9 @@
+{% comment %}How the mail looks. Expects `chosen` (designed, simple or plain); Designed when empty.{% endcomment %}
+<label class="mail-style"><span>Look</span>
+  <select name="style" aria-describedby="mail-style-help">
+    <option value="designed"{% if not chosen or chosen == "designed" %} selected{% endif %}>Designed: logo, card, button</option>
+    <option value="simple"{% if chosen == "simple" %} selected{% endif %}>Simple: like a typed mail</option>
+    <option value="plain"{% if chosen == "plain" %} selected{% endif %}>Plain text only</option>
+  </select>
+</label>
+<span class="visually-hidden" id="mail-style-help">Simple mail is more likely to land in Gmail's Primary tab; Designed shows the logo and button.</span>

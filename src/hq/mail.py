@@ -249,7 +249,13 @@ class Composed:
 OPT_OUT = "Not the right person, or not interested? Just reply and say so, and we won't email you again."
 
 
-def compose(*, user, body, subject="", button_text="", button_url="", name="", quote=None, design=True, signer="", first_contact=False):
+# How a mail from HQ looks: the designed layout (logo, card, button), a simple one that reads like a typed
+# mail (Gmail is more likely to put it under Primary), or plain text only.
+STYLES = [("designed", "Designed: logo, card and button"), ("simple", "Simple: like a typed mail"), ("plain", "Plain text only")]
+STYLE_TEMPLATES = {"designed": "hq/email/direct_branded.html", "simple": "hq/email/direct.html"}
+
+
+def compose(*, user, body, subject="", button_text="", button_url="", name="", quote=None, design=True, signer="", first_contact=False, style=None):
     """Build an email from HQ: {name} filled in, button, signature, and the mail being answered quoted under it.
     `signer` is the name to sign with when the mail goes out from a named address (like Matilda).
     `first_contact`: they haven't written to us yet, so the mail says how to stop hearing from us."""
@@ -273,9 +279,10 @@ def compose(*, user, body, subject="", button_text="", button_url="", name="", q
     if quote is not None:
         quote_head = f"On {timezone.localtime(quote.created):%a, %d %b %Y at %H:%M}, {quote.from_name or quote.from_email} wrote:"
         text += f"\n\n{quote_head}\n" + "\n".join(f"> {line}" for line in quote.body[:4000].splitlines())
+    style = style if style in STYLE_TEMPLATES or style == "plain" else ("designed" if design else "plain")
     html = ""
-    if design:
-        html = render_to_string("hq/email/direct.html", {
+    if style != "plain":
+        html = render_to_string(STYLE_TEMPLATES[style], {
             "subject": subject,
             "paragraphs": paragraphs_html(main),
             "closing": closing,
@@ -296,7 +303,7 @@ def email_context():
     return {"STUDIO": settings.STUDIO, "site_url": site, "site_host": site.split("//")[-1], "logo": site + static(LOGO)}
 
 
-def send(thread, user, body, files=(), subject=None, to=None, button_text="", button_url="", design=True, sender=None):
+def send(thread, user, body, files=(), subject=None, to=None, button_text="", button_url="", design=True, sender=None, style=None):
     """Send a reply in a thread (or the first mail of a new one), from `sender` (one of our addresses;
     the default one if not given). Raises if the email service refuses."""
     sender = sender or default_sender(thread, user)
@@ -307,7 +314,7 @@ def send(thread, user, body, files=(), subject=None, to=None, button_text="", bu
     built = compose(
         user=user, body=body, subject=subject, button_text=button_text, button_url=button_url,
         name=person_name(to, thread.contact_name), quote=last_in, design=design, signer=sender.name if sender else "",
-        first_contact=last_in is None,
+        first_contact=last_in is None, style=style,
     )
     domain = settings.STUDIO["site_url"].split("//")[-1].strip("/") or "zenedits.com"
     message_id = make_msgid(domain=domain)
