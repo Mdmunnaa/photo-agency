@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load studio_tags %}
 {% block title %}About us | {{ STUDIO.name }}{% endblock %}
 {% block description %}{{ STUDIO.name }} is a photo editing studio in {{ STUDIO.location }} with its own team of {{ STUDIO.team_size }} trained retouchers. Who we are and how we work.{% endblock %}
 
@@ -50,6 +51,29 @@
 </section>
 {% endif %}
 
+<section class="sec {% if team %}sec--paper{% else %}sec--alabaster{% endif %}" id="at-a-glance">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-5">
+        <h2 class="sec-title">{{ STUDIO.name }} at a glance</h2>
+        <p class="sec-lead">The short version, for anyone comparing studios.</p>
+      </div>
+      <div class="col-lg-7">
+        <dl class="spec spec--boxed">
+          <div><dt>What we do</dt><dd>Photo editing and retouching by hand in Photoshop: clipping paths, background removal, ghost mannequin, jewelry and watch retouching, color correction, shadows and beauty retouching.</dd></div>
+          <div><dt>Who it's for</dt><dd>Online stores, product and fashion photographers, and agencies, mostly in the US, the UK and Europe.</dd></div>
+          <div><dt>Team</dt><dd>{{ STUDIO.team_size }} retouchers, employed and trained in our studio in {{ STUDIO.location }}</dd></div>
+          <div><dt>Capacity</dt><dd>Up to {{ STUDIO.daily_capacity }} photos a day</dd></div>
+          <div><dt>Turnaround</dt><dd>Most batches within 24 hours, 12 hours on request</dd></div>
+          {% if from_price is not None %}<div><dt>Price</dt><dd>Per photo, from {{ from_price|usd }}. See <a href="{% url 'studio:pricing' %}">pricing</a>.</dd></div>{% endif %}
+          <div><dt>Free test</dt><dd>1 photo, free account, no card needed. <a href="{% url 'studio:free_test' %}">Try it</a>.</dd></div>
+          <div><dt>Quality</dt><dd>Every file checked by a second person; revisions free</dd></div>
+          <div><dt>Privacy</dt><dd>NDA on request; files deleted 30 days after delivery</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="sec sec--dark">
   <div class="container-xl">
     <div class="row g-5 align-items-center">

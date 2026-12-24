@@ -5,6 +5,7 @@ from django.views.generic import TemplateView
 
 from studio.sitemaps import GuideSitemap, ServiceSitemap, StaticSitemap
 from hq.views import unsubscribe
+from studio.agents import llms_txt
 from studio.views import indexnow_key, media, setup_admin
 
 from django.contrib.admin.forms import AdminAuthenticationForm  # noqa: E402
@@ -26,6 +27,7 @@ urlpatterns = [
     re_path(r"^(?P<key>[0-9a-f]{32})\.txt$", indexnow_key, name="indexnow_key"),
     path("sitemap.xml", sitemap, {"sitemaps": {"pages": StaticSitemap, "services": ServiceSitemap, "guides": GuideSitemap}}, name="sitemap"),
     path("robots.txt", TemplateView.as_view(template_name="robots.txt", content_type="text/plain")),
+    path("llms.txt", llms_txt, name="llms_txt"),
     path("media/<path:name>", media, name="media"),
     path("setup/<str:token>/", setup_admin, name="setup_admin"),
     path("hq/", include("hq.urls")),
