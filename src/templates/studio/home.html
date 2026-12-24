@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load studio_tags %}
 {% block body_class %}page-home{% endblock %}
+{% block schema %}{% website_schema %}{% endblock %}
 
 {% block head %}{% if hero_items %}{% with first=hero_items.0 %}
   <link rel="preload" as="image" href="{{ first.after_src|img_w:960 }}" {% with ss=first.after_src|img_srcset:"480,720,960,1280" %}{% if ss %}imagesrcset="{{ ss }}" imagesizes="(min-width: 1200px) 470px, (min-width: 992px) 440px, 92vw" {% endif %}{% endwith %}fetchpriority="high">

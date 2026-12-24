@@ -93,6 +93,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "studio.middleware.ServerTiming",
     "studio.middleware.CanonicalHost",
+    "studio.agents.MarkdownForAgents",
     "django.middleware.security.SecurityMiddleware",
     "studio.middleware.AnonymousPageCache",
     "django.contrib.sessions.middleware.SessionMiddleware",

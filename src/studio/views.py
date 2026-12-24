@@ -96,10 +96,44 @@ def services(request):
     return render(request, "studio/services.html", {"services": active_services()})
 
 
+def price_questions(services, lowest):
+    """Plain answers to the price questions people (and AI assistants) ask, built from the live prices."""
+    from .templatetags.studio_tags import usd
+
+    name = settings.STUDIO["name"]
+    starts = [f"{s.title.lower()} from {usd(s.from_price)}" for s in services if s.from_price is not None]
+    pairs = []
+    if lowest is not None and starts:
+        pairs.append((
+            "How much does photo editing cost per image?",
+            f"At {name} you pay per photo, from {usd(lowest)}. Starting prices: {', '.join(starts)}. "
+            "A simple product on white costs the least; hair, lace, jewelry and fine detail cost more. "
+            "The exact price per photo comes with your free test.",
+        ))
+    pairs += [
+        ("Are bigger batches cheaper?",
+         "Yes. Every job is priced on its own, and the price per photo is lower for bigger batches and for "
+         "steady monthly volume. From about 2,000 photos a month you can also have a retoucher who works only "
+         "on your photos, for a fixed monthly price."),
+        ("What is included in the price?",
+         "The edit, a check by a second retoucher before delivery, free revisions until the photo matches your "
+         "brief, and the file types you ask for: layered PSD, TIFF, transparent PNG, JPG or WebP. Extras like "
+         "shadows, color variants or retouching on top of a cutout are priced per photo and listed in your quote "
+         "before we start."),
+        ("How do I pay?",
+         "By invoice in US dollars, per batch or once a month, paid by card or bank transfer. The free test needs "
+         "no card."),
+    ]
+    return pairs
+
+
 def pricing(request):
     services = list(active_services())
     rows = [price for s in services for price in s.prices.all()]
-    return render(request, "studio/pricing.html", {"price_rows": rows, "from_price": lowest_price()})
+    lowest = lowest_price()
+    return render(request, "studio/pricing.html", {
+        "price_rows": rows, "from_price": lowest, "price_faqs": price_questions(services, lowest),
+    })
 
 
 def service_detail(request, slug):
@@ -219,7 +253,7 @@ def faq(request):
 
 
 def about(request):
-    return render(request, "studio/about.html", {"team": TeamMember.objects.all()})
+    return render(request, "studio/about.html", {"team": TeamMember.objects.all(), "from_price": lowest_price()})
 
 
 def free_test(request):

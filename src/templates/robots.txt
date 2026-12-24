@@ -1,8 +1,12 @@
+# Zen Edits: photo editing studio. Search engines and AI assistants are welcome to read,
+# cite and learn from the public pages. A plain summary for AI tools: {{ STUDIO.site_url }}/llms.txt
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Disallow: /admin/
 Disallow: /hq/
 Disallow: /portal/
 Disallow: /free-test/thanks/
 Disallow: /contact/thanks/
+Allow: /
 
 Sitemap: {{ STUDIO.site_url }}/sitemap.xml

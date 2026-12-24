@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load studio_tags %}
 {% block title %}Photo Editing Prices{% if from_price is not None %} from {{ from_price|usd }} per Photo{% endif %} | {{ STUDIO.name }}{% endblock %}
+{% block schema %}{% faq_pairs_schema price_faqs %}{% endblock %}
 {% block description %}Photo editing and retouching from {% if from_price is not None %}{{ from_price|usd }}{% else %}a few cents{% endif %} per photo. Starting prices for clipping paths, background removal, ghost mannequin, jewelry, color and shadows.{% endblock %}
 
 {% block content %}
@@ -114,4 +115,26 @@
     </div>
   </div>
 </section>
+{% if price_faqs %}
+<section class="sec sec--alabaster" id="price-questions">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">Price questions</h2>
+        <p class="sec-lead">Something else? <a href="{% url 'studio:contact' %}">Ask us</a>, or read the <a href="{% url 'studio:faq' %}">full FAQ</a>.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="qa">
+          {% for q, a in price_faqs %}
+          <details class="qa__item"{% if forloop.first %} open{% endif %}>
+            <summary>{{ q }}</summary>
+            <p>{{ a }}</p>
+          </details>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

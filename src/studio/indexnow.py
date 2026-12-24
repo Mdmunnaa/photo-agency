@@ -17,9 +17,11 @@ def base_url():
 
 def site_urls():
     """Every public page in the sitemap, as full addresses."""
-    from .sitemaps import ServiceSitemap, StaticSitemap
+    from .sitemaps import GuideSitemap, ServiceSitemap, StaticSitemap
 
     pages = StaticSitemap()
+    guides = GuideSitemap()
     urls = [base_url() + pages.location(name) for name in pages.items()]
     urls += [base_url() + s.get_absolute_url() for s in ServiceSitemap().items()]
+    urls += [base_url() + guides.location(g) for g in guides.items()]
     return urls

@@ -167,8 +167,23 @@ def org_schema():
         "logo": f"{site}/static/img/logo-512.png",
         "image": f"{site}/static/img/og-image.png",
         "email": studio.get("email"),
+        "description": (
+            f"{studio.get('name')} is a photo editing studio in {studio.get('location')} whose own team of "
+            f"{studio.get('team_size')} retouchers edits product, clothing, jewelry and portrait photos by hand "
+            "in Photoshop for online stores, photographers and agencies."
+        ),
+        "disambiguatingDescription": "A done-for-you photo editing and retouching service, not a photo editing app.",
+        "alternateName": [studio.get("name", "").replace(" ", ""), site.split("//")[-1]],
+        "foundingDate": "2026",
         "address": address,
         "areaServed": AREA_SERVED,
+        "availableLanguage": ["English", "Bengali"],
+        "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer service",
+            "email": studio.get("email"),
+            "availableLanguage": ["English", "Bengali"],
+        },
         "knowsAbout": [
             "Photo editing", "Clipping path", "Background removal", "Image masking", "Ghost mannequin",
             "Jewelry retouching", "Color correction", "Drop shadow", "Beauty retouching",
@@ -178,12 +193,29 @@ def org_schema():
         data["telephone"] = studio["phone_link"]
     if studio.get("owner"):
         data["founder"] = {"@type": "Person", "name": studio["owner"]}
+    if studio.get("legal_entity"):
+        data["parentOrganization"] = {"@type": "Organization", "name": studio["legal_entity"]}
     team = "".join(c for c in str(studio.get("team_size") or "") if c.isdigit())
     if team:
         data["numberOfEmployees"] = {"@type": "QuantitativeValue", "minValue": int(team)}
     if studio.get("social"):
         data["sameAs"] = [url for _, url in studio["social"]]
     return _json_ld(data)
+
+
+@register.simple_tag
+def website_schema():
+    """The site itself, so search engines and AI tools tie the name Zen Edits to this address."""
+    studio, site = _site()
+    return _json_ld({
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": f"{site}/#website",
+        "name": studio.get("name"),
+        "url": f"{site}/",
+        "inLanguage": "en",
+        "publisher": {"@id": f"{site}/#studio"},
+    })
 
 
 @register.simple_tag
