@@ -1,0 +1,64 @@
+{% extends "studio/guides/_base.html" %}
+{% load studio_tags %}
+{% block guide_body %}
+<p>Flat lay photography shows clothing laid flat on a surface and shot from directly above. It needs no mannequin and no model, it's quick to set up, and it suits t-shirts, baby clothes, sweaters, accessories and outfit sets. Done carelessly it looks like laundry on the floor. Here is how to shoot it so the garment looks shaped and the whole collection looks like one set.</p>
+
+<h2 id="when">Flat lay or ghost mannequin?</h2>
+<div class="table-wrap">
+<table class="level-table">
+  <thead><tr><th scope="col"></th><th scope="col">Flat lay</th><th scope="col">Ghost mannequin</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Looks like</th><td>The garment laid flat, seen from above</td><td>The garment worn by an invisible body</td></tr>
+    <tr><th scope="row">Gear</th><td>A surface and a camera above it</td><td>A mannequin with removable parts</td></tr>
+    <tr><th scope="row">Best for</th><td>T-shirts, kids' clothes, knitwear, accessories, outfit sets</td><td>Fitted tops, dresses, jackets, shirts</td></tr>
+    <tr><th scope="row">Shows fit</th><td>Less</td><td>More</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Many stores use both: ghost mannequin for the main photo of fitted clothing, flat lay for basics and for styled sets. Our <a href="{% url 'studio:guide_detail' 'ghost-mannequin-photography' %}">ghost mannequin photography guide</a> covers the other method.</p>
+
+<h2 id="gear">What you need</h2>
+<ul>
+  <li><strong>A large, flat surface:</strong> a white board, a sheet of foam board or a table covered with seamless paper, bigger than the largest garment.</li>
+  <li><strong>A way to hold the camera above it:</strong> a tripod with a horizontal arm, a copy stand, or a camera on a stand looking straight down.</li>
+  <li><strong>Soft, even light:</strong> two softboxes on either side at the same height and power, or a large window light with a white reflector on the other side.</li>
+  <li><strong>Styling kit:</strong> a steamer, a lint roller, pins, double-sided tape and tissue paper.</li>
+</ul>
+
+<h2 id="styling">Styling the garment</h2>
+<ol>
+  <li>Steam out every crease first. Wrinkles are much faster to remove before the shoot than after.</li>
+  <li>Lay it straight and symmetrical: shoulders level, sleeves at the same angle, hem straight.</li>
+  <li>Put tissue paper inside the body and sleeves to give it a little volume, so it doesn't look ironed into the floor.</li>
+  <li>Shape the waist slightly and fold or angle the sleeves the same way for every item in the collection.</li>
+  <li>Roll off lint and loose threads, and tuck away tags you don't want to show.</li>
+</ol>
+
+<h2 id="camera">Camera and light</h2>
+<ul>
+  <li><strong>Shoot straight down.</strong> The camera's sensor must be parallel to the surface, or the garment gets wider at one end. A small spirit level on the camera helps.</li>
+  <li><strong>Use a medium focal length</strong>, around 50 mm on a full-frame camera, from far enough away that the whole garment fits with a margin.</li>
+  <li><strong>Close down the aperture</strong> to about f/8 so the whole garment, including thick knits, is sharp.</li>
+  <li><strong>Lock exposure and white balance</strong> and shoot a grey card at the start, so every photo in the set matches.</li>
+  <li><strong>Keep the same height and framing</strong> for every item, and mark the corners of the frame on the surface with tape.</li>
+</ul>
+
+<h2 id="editing">What happens in editing</h2>
+<ol>
+  <li>The garment is cut out and the background set to white, or kept as a clean colored surface if that is your style.</li>
+  <li>The photo is straightened and the garment made symmetrical where it isn't.</li>
+  <li>Remaining creases, lint, pins and threads are removed, keeping the fabric's texture.</li>
+  <li>Color is matched to the real garment, and <a href="{% url 'studio:service_detail' 'color-correction' %}">other colorways</a> can be made from one photo.</li>
+  <li>A soft natural shadow is kept or added, so the garment sits on the surface rather than floating.</li>
+  <li>Every photo is cropped to the same canvas and margins.</li>
+</ol>
+
+<h2 id="mistakes">Common mistakes</h2>
+<ul>
+  <li>Shooting at a slight angle, so the garment looks like a trapezoid.</li>
+  <li>One light stronger than the other, leaving one side grey.</li>
+  <li>Different sleeve positions and folds across the collection.</li>
+  <li>A background that isn't evenly lit, which shows as patches once the store page is white.</li>
+</ul>
+<p>Shoot the collection, then send it to us for <a href="{% url 'studio:service_detail' 'background-removal' %}">background removal</a>, cleanup and color, with every photo in the same crop.</p>
+{% endblock %}

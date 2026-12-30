@@ -1,0 +1,58 @@
+{% extends "studio/guides/_base.html" %}
+{% load studio_tags %}
+{% block guide_body %}
+<p>A product cut out onto pure white can look like a sticker floating on the page. A shadow under it puts it back on the ground. The trouble is that Photoshop's built-in Drop Shadow effect makes graphics look raised off the page, not products standing on a surface. Here is how to build a shadow that looks real, and how to keep it the same across a whole catalog.</p>
+
+<h2 id="types">Four kinds of shadow</h2>
+<ul>
+  <li><strong>Natural shadow:</strong> the real shadow from your shoot, kept when the background is removed. The most believable, if the light was good.</li>
+  <li><strong>Contact shadow:</strong> a thin, dark, soft line where the product touches the ground. It's what stops a product from floating.</li>
+  <li><strong>Cast shadow:</strong> the longer shadow thrown away from the light, softer and lighter the further it falls.</li>
+  <li><strong>Reflection:</strong> a faded mirror image under the product, used for glass, cosmetics, shoes and electronics.</li>
+</ul>
+<p>Most product photos need a contact shadow and a soft cast shadow together. Before you add any of them, check what the store you sell on allows for the main image.</p>
+
+<h2 id="setup">Before you start</h2>
+<ol>
+  <li>Cut the product out onto its own layer, with a <a href="{% url 'studio:service_detail' 'clipping-path' %}">clipping path</a> or a mask.</li>
+  <li>Put a white (or your background color) layer at the bottom.</li>
+  <li>Create an empty layer between them for each part of the shadow, so you can change or hide each one later.</li>
+  <li>Decide where the light comes from and keep that direction for the whole catalog.</li>
+</ol>
+
+<h2 id="contact">The contact shadow</h2>
+<ol>
+  <li>On a new layer under the product, pick a soft round brush in black at about 30% opacity.</li>
+  <li>Paint a thin line along the part of the product that touches the ground: the sole of a shoe, the base of a bottle, the legs of a chair.</li>
+  <li>Apply a small Gaussian Blur (<b>Filter &gt; Blur &gt; Gaussian Blur</b>) so the line has no hard edge.</li>
+  <li>Lower the layer opacity until it looks like weight rather than a drawn line. It should be darkest right at the contact point.</li>
+</ol>
+
+<h2 id="cast">The cast shadow</h2>
+<ol>
+  <li>Duplicate the product layer and fill the copy with black, keeping its shape (Ctrl or Cmd-click the layer thumbnail to select its outline, then fill on a new layer).</li>
+  <li>Move it under the product and use <b>Edit &gt; Transform &gt; Distort</b> to lay it flat on the ground, pointing away from your light.</li>
+  <li>Blur it with Gaussian Blur. Larger, softer light means a softer shadow.</li>
+  <li>Add a layer mask and draw a black-to-white gradient so the shadow fades as it gets further from the product.</li>
+  <li>Bring the opacity down until it's barely there. On white, most product shadows look right somewhere between 15% and 40%.</li>
+</ol>
+
+<h2 id="reflection">A reflection</h2>
+<ol>
+  <li>Duplicate the product layer and flip it with <b>Edit &gt; Transform &gt; Flip Vertical</b>.</li>
+  <li>Move it down so its base touches the base of the product exactly. For products photographed from slightly above, skew it so the bottom edges line up.</li>
+  <li>Add a layer mask with a gradient so the reflection fades out quickly.</li>
+  <li>Lower the opacity, and blur it a little if the surface should look satin rather than mirror.</li>
+</ol>
+
+<h2 id="consistent">Keeping a catalog consistent</h2>
+<ul>
+  <li>Write down the settings that worked: light direction, blur amount, opacity, how far the cast shadow reaches. Use the same numbers on every photo.</li>
+  <li>Keep the shadows on their own layers in the PSD, so you can turn them off for a marketplace that wants none.</li>
+  <li>Place every product at the same height in the frame, so the shadows line up on a category page.</li>
+  <li>Compare a few finished photos side by side before you do the rest of the batch.</li>
+</ul>
+
+<h2 id="send-out">Doing a whole catalog</h2>
+<p>One shadow takes a few minutes; matching hundreds of them is the hard part. Our <a href="{% url 'studio:service_detail' 'shadows-and-reflections' %}">shadow and reflection service</a> builds natural, drop or reflection shadows to the same settings across your whole batch, on their own layers so you can still change them.</p>
+{% endblock %}

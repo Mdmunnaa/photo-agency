@@ -13,6 +13,7 @@ urlpatterns = [
     path("photo-editing-outsourcing/", views.outsourcing, name="outsourcing"),
     path("product-photo-editing/", views.product_photo_editing, name="product_photo_editing"),
     path("clothing-photo-editing/", views.clothing_photo_editing, name="clothing_photo_editing"),
+    path("image-masking-service/", views.image_masking, name="image_masking"),
     path("guides/", views.guides, name="guides"),
     path("guides/<slug:slug>/", views.guide_detail, name="guide_detail"),
     path("how-we-work/", views.Page.as_view(template_name="studio/process.html"), name="process"),
