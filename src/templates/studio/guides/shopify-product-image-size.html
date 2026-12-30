@@ -1,0 +1,58 @@
+{% extends "studio/guides/_base.html" %}
+{% load studio_tags %}
+{% block guide_body %}
+<p>Shopify accepts almost any image you upload, which is exactly why so many stores end up with collection pages where every product is a different size and shape. Here is what Shopify itself says about product images, what we recommend on top of it, and a checklist to run before you upload a catalog.</p>
+
+<h2 id="quick-answer">The short answer</h2>
+<div class="table-wrap">
+<table class="level-table">
+  <tbody>
+    <tr><th scope="row">Best size for square photos</th><td>2048 × 2048 pixels</td></tr>
+    <tr><th scope="row">Largest size Shopify accepts</th><td>5000 × 5000 pixels, or 25 megapixels</td></tr>
+    <tr><th scope="row">File size</th><td>Smaller than 20 MB</td></tr>
+    <tr><th scope="row">File types</th><td>PNG or JPEG are best; TIFF, BMP, GIF, SVG, HEIC and WebP are accepted too</td></tr>
+    <tr><th scope="row">Shape</th><td>The same aspect ratio for every product photo</td></tr>
+  </tbody>
+</table>
+</div>
+<p>These numbers come from Shopify's own help page on product media types. Shopify makes smaller versions of every image for the different places your theme shows it, so you upload one large, clean file per photo.</p>
+
+<h2 id="aspect-ratio">Pick one shape and keep it</h2>
+<p>Shopify's advice is to use a consistent aspect ratio for all images, so they display at the same size. In practice:</p>
+<ul>
+  <li><strong>Square (1:1)</strong> is the safe choice. Most themes show products in square tiles, and a 2048 × 2048 square works on the product page, in collections and on mobile.</li>
+  <li><strong>Portrait (4:5 or 3:4)</strong> suits clothing and anything tall. If you choose it, use it for every product and check that your theme's collection grid is set to the same ratio.</li>
+  <li>Never mix them in one collection. One landscape photo in a grid of squares gets letterboxed or cropped.</li>
+</ul>
+
+<h2 id="framing">Make the products line up</h2>
+<p>The same canvas size isn't enough if one product fills the frame and the next is tiny in the middle. Decide on a margin and keep it:</p>
+<ul>
+  <li>Center the product and leave the same space on all sides, or the same space above and below for tall items.</li>
+  <li>Keep products of the same type at the same scale, so a mug doesn't look bigger than a vase on a collection page.</li>
+  <li>Use the same background, pure white or one exact color, for every main photo.</li>
+  <li>If you add shadows, use the same direction and softness on every product.</li>
+</ul>
+
+<h2 id="file">File type, size and color</h2>
+<ul>
+  <li>Shopify lists PNG first, then JPEG. For photos, a high-quality JPEG is usually far smaller than a PNG and looks the same; use PNG when you need transparency.</li>
+  <li>Export in the sRGB color profile. Other profiles can make colors look dull or shifted in the browser.</li>
+  <li>Stay well under the 20 MB limit. A 2048 × 2048 photo saved as a good-quality JPEG is usually a small fraction of that.</li>
+  <li>Name files after the product, such as <code>linen-shirt-blue-front.jpg</code>, instead of <code>IMG_4021.jpg</code>.</li>
+</ul>
+
+<h2 id="alt-text">Alt text</h2>
+<p>Shopify lets you add alt text to every product image. Describe what the photo shows in plain words: "Blue linen shirt, front view" rather than a list of keywords. It helps shoppers using screen readers and helps search engines understand the image.</p>
+
+<h2 id="checklist">Checklist before you upload</h2>
+<ol>
+  <li>Every photo has the same aspect ratio, ideally 2048 × 2048 for square.</li>
+  <li>Products are centered with the same margins and at a sensible scale.</li>
+  <li>Backgrounds are the same everywhere; check that white is really #FFFFFF.</li>
+  <li>Files are JPEG or PNG, in sRGB, well under 20 MB.</li>
+  <li>File names and alt text describe the product.</li>
+  <li>Photos of the other colors of a product match the first one in light and crop.</li>
+</ol>
+<p>Selling on Amazon too? Its rules are stricter for the main image; see our <a href="{% url 'studio:guide_detail' 'amazon-product-image-requirements' %}">Amazon product image checklist</a>. Want the whole catalog done for you? We deliver photos <a href="{% url 'studio:product_photo_editing' %}">edited for Shopify</a>: square, same margins, background removed, color matched and named the way you ask.</p>
+{% endblock %}

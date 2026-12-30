@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load studio_tags %}
+{% block title %}Image Masking Service: Hair, Fur & Glass Cutouts | {{ STUDIO.name }}{% endblock %}
+{% block description %}Image masking by hand in Photoshop for photos with hair, fur, lace, feathers and glass: natural edges on white, transparent or a new background. Free test photo.{% endblock %}
+{% block schema %}{% url 'studio:image_masking' as here %}{% breadcrumb_schema "Image masking" here %}{% faq_pairs_schema faqs %}{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container-xl">
+    <h1 class="page-hero__title">Image masking for hair, fur and glass</h1>
+    <p class="page-hero__lead">Photos with soft or see-through edges, masked by hand in Photoshop so loose hair, fur trims, lace and glass keep a natural edge on white, transparent or any new background. Our own team of {{ STUDIO.team_size }} retouchers, usually back in 24 hours.</p>
+    <div class="page-hero__actions">
+      <a class="btn-main" href="{% url 'studio:free_test' %}">Try 1 photo free</a>
+      <a class="btn-ghost" href="#how">How we do it</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">What needs a mask</h2>
+        <p class="sec-lead">A clipping path follows a line. These edges aren't lines, so a path either cuts them off or leaves the old background stuck between them.</p>
+      </div>
+      <div class="col-lg-8">
+        <dl class="spec spec--boxed">
+          <div><dt>Hair</dt><dd>Models, portraits, headshots and wigs, with the flyaway strands kept instead of trimmed into a helmet.</dd></div>
+          <div><dt>Fur and fluff</dt><dd>Pets, fur trims, faux fur, plush toys, mohair and fluffy knitwear.</dd></div>
+          <div><dt>Fine fabric</dt><dd>Lace, tulle, chiffon, fringes and feathers, where the background shows through.</dd></div>
+          <div><dt>Glass and clear plastic</dt><dd>Bottles, glasses, vases and packaging that should stay see-through on a new background, with their own reflections.</dd></div>
+          <div><dt>Mixed products</dt><dd>A hard edge with a soft part, like a chair with a sheepskin throw: a path for the hard part, a mask for the soft one.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--alabaster" id="how">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">How we mask</h2>
+        <p class="sec-lead">The same steps we teach in our <a href="{% url 'studio:guide_detail' 'hair-masking-photoshop' %}">hair masking guide</a>, done by people who do it all day.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="longform"><ol>
+          <li><b>Pick the method for each edge.</b> Hard parts get a <a href="{% url 'studio:service_detail' 'clipping-path' %}">clipping path</a>, soft parts a mask.</li>
+          <li><b>Build the mask from the photo.</b> From the color channels and Photoshop's Select and Mask, then refined by brush along the edge.</li>
+          <li><b>Remove the color fringe.</b> The old background's color is taken out of semi-transparent hair and fur, so nothing looks pasted on.</li>
+          <li><b>Check on dark and light.</b> A second retoucher checks every edge at 200% on black, on white and on your background.</li>
+          <li><b>Deliver a file you can still edit.</b> The mask stays in a layered PSD, alongside the finished image.</li>
+        </ol></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--paper">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">What you get</h2>
+      </div>
+      <div class="col-lg-8">
+        <dl class="spec spec--boxed">
+          <div><dt>Files</dt><dd>Layered PSD with the mask, transparent PNG or WebP, and JPG on white or a color.</dd></div>
+          <div><dt>Background</dt><dd>Pure white (#FFFFFF), transparent, a color you pick, or a new background you send.</dd></div>
+          <div><dt>Turnaround</dt><dd>Usually 24 hours. Rush in 12 hours; for very large batches we agree a date before we start.</dd></div>
+          <div><dt>Price</dt><dd>Per photo, by how much soft edge there is to mask. You get the exact price with your free test.</dd></div>
+          <div><dt>Revisions</dt><dd>Free, until the edges are the way you asked.</dd></div>
+        </dl>
+        <p class="sec-more">Only need the product on white, with no hair or glass? <a class="link-arrow" href="{% url 'studio:service_detail' 'background-removal' %}">Background removal</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--alabaster">
+  <div class="container-xl">
+    <div class="row g-5">
+      <div class="col-lg-4">
+        <h2 class="sec-title">Questions</h2>
+        <p class="sec-lead">More in the <a href="{% url 'studio:faq' %}">full FAQ</a>.</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="qa">
+          {% for q, a in faqs %}
+          <details class="qa__item"{% if forloop.first %} open{% endif %}>
+            <summary>{{ q }}</summary>
+            <p>{{ a }}</p>
+          </details>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if guides %}{% include "studio/guides/_cards.html" with guides=guides title="Guides on cutting out photos" %}{% endif %}
+{% endblock %}

@@ -10,7 +10,7 @@ class StaticSitemap(Sitemap):
     def items(self):
         return [
             "studio:home", "studio:services", "studio:outsourcing", "studio:product_photo_editing",
-            "studio:clothing_photo_editing", "studio:guides", "studio:work", "studio:pricing", "studio:process",
+            "studio:clothing_photo_editing", "studio:image_masking", "studio:guides", "studio:work", "studio:pricing", "studio:process",
             "studio:about", "studio:faq", "studio:free_test", "studio:contact",
             "studio:privacy", "studio:terms", "studio:refunds",
         ]
@@ -21,7 +21,7 @@ class StaticSitemap(Sitemap):
     def priority(self, item):
         return {
             "studio:home": 1.0, "studio:outsourcing": 0.8, "studio:product_photo_editing": 0.8,
-            "studio:clothing_photo_editing": 0.8,
+            "studio:clothing_photo_editing": 0.8, "studio:image_masking": 0.8,
         }.get(item, 0.6)
 
 

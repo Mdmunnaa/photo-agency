@@ -144,8 +144,25 @@ LANDING_FAQS = {
          "Yes. Our own team of {team_size} retouchers can edit up to {daily_capacity} photos a day, with the same "
          "crop, margins, background and color for every product."),
         ("Do you use AI or automatic tools?",
-         "No. Every photo is edited by hand in Photoshop and checked by a second person at 200% before it is sent "
-         "back."),
+         "Only for rough first steps, like a first selection. The cutout, the cleanup and the final look are done by "
+         "hand in Photoshop, and a second person checks every photo at 200% before it is sent back."),
+    ],
+    "masking": [
+        ("What is image masking?",
+         "A way of cutting a subject out of its background by building the edge from the photo itself, instead of "
+         "drawing it as a path. It keeps single hairs, fur, lace and the transparency of glass, which a path can't."),
+        ("Do I need masking or a clipping path?",
+         "A clipping path for hard, clear edges like shoes, furniture or electronics; masking for hair, fur, fluffy or "
+         "see-through parts. Many photos need both, and we use each where it fits."),
+        ("Can glass stay see-through on a new background?",
+         "Yes. Glass and clear plastic are masked so the new background shows through them, and their own highlights "
+         "and reflections are kept."),
+        ("How much does image masking cost?",
+         "It's priced per photo by how much soft edge there is: a model with long, loose hair takes longer than a "
+         "bottle. You get the exact price with your free test, and it is lower for big batches."),
+        ("Do you use AI or automatic tools?",
+         "Only for a rough first selection. Every edge is then refined by hand in Photoshop and checked by a second "
+         "person at 200% on dark and light backgrounds."),
     ],
     "clothing": [
         ("What do I need to shoot for ghost mannequin photos?",
@@ -221,6 +238,61 @@ GUIDES = [
         "updated": date(2026, 12, 22),
         "image": "/static/img/work/tee-ghost-after.webp",
         "services": ["ghost-mannequin", "color-correction"],
+    },
+]
+
+GUIDES += [
+    {
+        "slug": "shopify-product-image-size",
+        "title": "Shopify product image size: what to upload",
+        "seo_title": "Shopify Product Image Size: 2048 x 2048 and the Rules",
+        "description": "The Shopify product image size that displays best (2048 x 2048), the 5000 px and 20 MB "
+                       "limits, file types, aspect ratio and a checklist before you upload.",
+        "lead": "What Shopify itself says about product photos, what to add on top so your collection pages line "
+                "up, and a checklist to run before you upload.",
+        "published": date(2026, 12, 30),
+        "updated": date(2026, 12, 30),
+        "image": "/static/img/work/skincare-color-after.webp",
+        "services": ["background-removal", "shadows-and-reflections", "color-correction"],
+    },
+    {
+        "slug": "hair-masking-photoshop",
+        "title": "How to cut out hair in Photoshop (hair masking)",
+        "seo_title": "Hair Masking in Photoshop: Cut Out Hair Step by Step",
+        "description": "How to cut out hair in Photoshop with Select and Mask, Refine Hair and channel masking, "
+                       "remove the color fringe, and check the edge before you deliver.",
+        "lead": "Hair is the hardest thing to cut out. Here's how to mask it so every strand stays and nothing "
+                "looks pasted on.",
+        "published": date(2026, 12, 30),
+        "updated": date(2026, 12, 30),
+        "image": "/static/img/work/denim-portrait-beauty-after.webp",
+        "services": ["background-removal", "beauty-retouching", "clipping-path"],
+    },
+    {
+        "slug": "product-drop-shadow",
+        "title": "How to add a natural drop shadow to product photos",
+        "seo_title": "Product Drop Shadow in Photoshop: Natural, Not Floating",
+        "description": "How to add a realistic drop shadow, contact shadow and reflection to product photos in "
+                       "Photoshop, and keep them the same across a whole catalog.",
+        "lead": "Photoshop's Drop Shadow effect makes products float. Here's how to build a shadow that puts them "
+                "back on the ground.",
+        "published": date(2026, 12, 30),
+        "updated": date(2026, 12, 30),
+        "image": "/static/img/work/perfume-shadow-after.webp",
+        "services": ["shadows-and-reflections", "background-removal"],
+    },
+    {
+        "slug": "flat-lay-photography",
+        "title": "Flat lay photography for clothing: how to shoot and edit",
+        "seo_title": "Flat Lay Photography for Clothing: Shoot and Edit",
+        "description": "How to shoot clothing flat lays: gear, styling, camera and light, how the photos are edited, "
+                       "and when to use flat lay instead of ghost mannequin.",
+        "lead": "Clothing laid flat and shot from above: quick to set up, but easy to get wrong. Here's how to make "
+                "a whole collection look shaped and consistent.",
+        "published": date(2026, 12, 30),
+        "updated": date(2026, 12, 30),
+        "image": "/static/img/work/shirt-color-after.webp",
+        "services": ["background-removal", "color-correction", "ghost-mannequin"],
     },
 ]
 

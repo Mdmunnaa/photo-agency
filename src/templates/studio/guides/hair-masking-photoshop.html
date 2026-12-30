@@ -1,0 +1,51 @@
+{% extends "studio/guides/_base.html" %}
+{% load studio_tags %}
+{% block guide_body %}
+<p>Hair is the hardest thing to cut out of a photo. A pen path can only follow a line, and hair is thousands of loose strands with background showing between them. The way to keep it natural is a mask built from the photo itself, then refined by hand. This guide walks through how we do it in Photoshop, what to check before you call it done, and when it's worth sending out.</p>
+
+<h2 id="path-or-mask">Path or mask?</h2>
+<p>Use a <a href="{% url 'studio:service_detail' 'clipping-path' %}">clipping path</a> for hard edges such as a shoulder, a jacket or a chair. Use a mask for anything soft or see-through: hair, fur, feathers, lace, tulle, smoke and glass. Most portraits need both: a path or a firm selection for the body, and a mask for the hair. Our <a href="{% url 'studio:guide_detail' 'clipping-path-vs-background-removal' %}">clipping path vs background removal vs image masking</a> guide explains the difference in more detail.</p>
+
+<h2 id="select-and-mask">Step by step with Select and Mask</h2>
+<ol>
+  <li><strong>Start with a selection.</strong> Choose <b>Select &gt; Subject</b>. It gives a rough selection of the person or animal, good enough as a starting point.</li>
+  <li><strong>Open Select and Mask.</strong> Choose <b>Select &gt; Select and Mask</b>. Set the view to <b>On Black</b> or <b>On White</b>, whichever is the opposite of the hair, so stray strands and halos are easy to see.</li>
+  <li><strong>Pick the refine mode.</strong> In newer versions of Photoshop, <b>Object Aware</b> usually handles hair on busy backgrounds better, and <b>Color Aware</b> works well when the background is plain and different in color from the hair.</li>
+  <li><strong>Press Refine Hair.</strong> The button in the options bar finds the hair edge automatically and is often enough for a clean studio shot.</li>
+  <li><strong>Paint the edge with the Refine Edge Brush.</strong> Brush along the outline of the hair, a little inside and a little outside, so Photoshop looks for strands in that zone. Use a brush about as wide as the flyaway hair, not wider.</li>
+  <li><strong>Turn on Smart Radius</strong> under Edge Detection and raise the radius a little. It widens the search on soft areas and keeps it tight on hard ones.</li>
+  <li><strong>Leave the global sliders alone at first.</strong> Smooth and Feather soften the whole edge and blur fine strands. Use <b>Shift Edge</b> only to pull the edge slightly inward if a light line remains.</li>
+  <li><strong>Remove the color fringe.</strong> Under Output Settings, turn on <b>Decontaminate Colors</b>. It replaces the old background color that sits in semi-transparent hair, which is what makes cutouts look pasted.</li>
+  <li><strong>Output to a New Layer with Layer Mask.</strong> You keep the original untouched and can still paint the mask by hand afterwards.</li>
+</ol>
+
+<h2 id="channels">When Select and Mask isn't enough: channel masking</h2>
+<p>Dark hair on a dark background, or blond hair against a pale sky, often defeats the automatic tools. Then the mask is built from a color channel:</p>
+<ol>
+  <li>Open the Channels panel and look at Red, Green and Blue one by one. Pick the one with the most contrast between the hair and the background; for skies it's often Blue.</li>
+  <li>Duplicate that channel, so the photo itself isn't changed.</li>
+  <li>Use Levels or Curves on the copy to push the background to white and the hair to black, without crushing the fine strands.</li>
+  <li>Paint the inside of the subject solid black (or white, depending on the direction you need) with a hard brush.</li>
+  <li>Invert if needed, load the channel as a selection and add it as a layer mask, combined with a firm selection for the body.</li>
+</ol>
+<p>It takes longer, but it keeps strands that no automatic tool sees.</p>
+
+<h2 id="check">How to check the result</h2>
+<ul>
+  <li>Put a solid color layer under the cutout and switch it between black, white and the background you will actually use. A mask that looks clean on white can show a halo on dark grey.</li>
+  <li>Zoom to 200% and follow the whole hairline. Look for chunks of background trapped between strands and for strands that stop in a hard line.</li>
+  <li>Compare the hair's outline with the original photo. It should keep its own shape and volume, not look trimmed.</li>
+  <li>Check the color of the edge strands. If they are lighter or tinted like the old background, decontaminate again or paint the color back with a soft brush set to Color mode.</li>
+</ul>
+
+<h2 id="shooting-tips">Shooting tips that make masking easier</h2>
+<ul>
+  <li>Shoot against a plain backdrop in a color that contrasts with the hair: mid grey works for most hair colors.</li>
+  <li>Light the background evenly and keep the subject a little away from it, so it doesn't pick up the background's color.</li>
+  <li>A rim or hair light from behind separates the strands from the background.</li>
+  <li>Shoot sharp. Motion blur and a shallow focus on the hair make every mask softer.</li>
+</ul>
+
+<h2 id="send-out">When to send it out</h2>
+<p>One portrait is a good exercise. A shoot of two hundred model photos for a store, all with clean hair on pure white and the same look, is a week of careful work. That is where an <a href="{% url 'studio:image_masking' %}">image masking service</a> earns its price: the edges are done by hand, checked by a second person, and come back in a layered file you can still edit.</p>
+{% endblock %}

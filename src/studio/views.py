@@ -167,6 +167,11 @@ LANDINGS = {
         "template": "studio/landing/product_photo_editing.html",
         "services": ["background-removal", "clipping-path", "shadows-and-reflections", "jewelry-retouching", "color-correction"],
     },
+    "masking": {
+        "template": "studio/landing/image_masking.html",
+        "services": ["background-removal", "clipping-path", "beauty-retouching"],
+        "examples": False,  # no masking samples of our own yet: say what we do instead of showing other work
+    },
     "clothing": {
         "template": "studio/landing/clothing_photo_editing.html",
         "services": ["ghost-mannequin", "color-correction", "beauty-retouching"],
@@ -185,6 +190,8 @@ def _landing(request, key):
     items = sorted((i for i in _portfolio() if i.service_id in ids), key=lambda i: (order[i.service.slug], i.order))
     if page.get("only"):
         items = [i for i in items if any(w in (i.before_src or "").lower() for w in page["only"])]
+    if page.get("examples") is False:
+        items = []
     from django.conf import settings
 
     from .content import GUIDES, LANDING_FAQS
@@ -208,6 +215,10 @@ def product_photo_editing(request):
 
 def clothing_photo_editing(request):
     return _landing(request, "clothing")
+
+
+def image_masking(request):
+    return _landing(request, "masking")
 
 
 def guides(request):

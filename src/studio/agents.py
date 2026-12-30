@@ -100,6 +100,7 @@ def llms_text():
         f"- [Photo editing for agencies]({url('studio:outsourcing')}): white-label outsourcing for studios and agencies",
         f"- [Product photo editing]({url('studio:product_photo_editing')}): editing for online store product photos",
         f"- [Clothing photo editing]({url('studio:clothing_photo_editing')}): ghost mannequin, flat lay and model photos",
+        f"- [Image masking]({url('studio:image_masking')}): hair, fur, lace and glass cut out by hand with natural edges",
         f"- [Our work]({url('studio:work')}): before and after examples edited by the team",
         f"- [How we work]({url('studio:process')}): how photos are sent, edited, checked and delivered",
         f"- [About]({url('studio:about')}): who we are and where the studio is",
